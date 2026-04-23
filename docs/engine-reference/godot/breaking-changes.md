@@ -1,8 +1,26 @@
 # Godot — Breaking Changes
 
-Last verified: 2026-02-12
+Last verified: 2026-04-20
 
 Changes between Godot versions, focused on post-LLM-cutoff changes (4.4+).
+
+## 4.6 Patch Releases (Feb–Apr 2026 — NO BREAKING CHANGES)
+
+Both 4.6.1 and 4.6.2 are maintenance releases. No API changes. Notable bug fixes:
+
+| Fix | Version | Relevance |
+|-----|---------|-----------|
+| `RichTextLabel` drag selection after double-click | 4.6.2 | Dialogue/text UI |
+| `StyleBoxTexture` LCD batching flag | 4.6.2 | Textured UI panels |
+| `AudioStreamWAV` EOF with LIST INFO tags | 4.6.2 | WAV music/SFX assets |
+| `AudioStreamPlaybackMicrophone` shutdown crash | 4.6.2 | Audio cleanup |
+| `String::split` crash on empty string | 4.6.2 | Dialogue parsing |
+| `Control` drag-resize with non-zero `pivot_offset_ratio` | 4.6.2 | UI layout |
+| `NodePath` hash collision for similar paths | 4.6.1 | Scene references |
+| Unique resources from inherited scenes | 4.6.1 | Scene hierarchy |
+| Jolt: transform update reliability | 4.6.1 | 3D only — N/A for 2D projects |
+
+---
 
 ## 4.5 → 4.6 (Jan 2026 — POST-CUTOFF, HIGH RISK)
 

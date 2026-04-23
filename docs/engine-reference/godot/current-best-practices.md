@@ -1,6 +1,6 @@
 # Godot — Current Best Practices
 
-Last verified: 2026-02-12 | Engine: Godot 4.6
+Last verified: 2026-04-20 | Engine: Godot 4.6.2
 
 Practices that are **new or changed** since the model's training data (~4.3).
 This supplements (not replaces) the agent's built-in knowledge.
@@ -78,9 +78,13 @@ This supplements (not replaces) the agent's built-in knowledge.
 - **Dedicated 2D navigation server**: No longer proxied through 3D NavigationServer
   - Reduces export binary size for 2D-only games
 
-## UI (4.6)
+## UI (4.6.2 patch)
 
-- **Dual-focus system**: Mouse/touch focus is now separate from keyboard/gamepad focus
+- **`RichTextLabel`**: Drag selection after double-click now works correctly — safe to use for scrollable dialogue text
+- **`StyleBoxTexture`**: LCD batching flag fixed — use for period-textured UI panels without rendering artifacts
+- **`AudioStreamWAV`**: LIST INFO tag EOF handling fixed — WAV files with metadata now load cleanly
+
+## UI (4.6)
   - Visual feedback differs depending on input method
   - Consider this when designing custom focus behavior
 

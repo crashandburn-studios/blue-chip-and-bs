@@ -5,7 +5,7 @@
 | **Engine Version** | Godot 4.6 |
 | **Release Date** | January 2026 |
 | **Project Pinned** | 2026-02-12 |
-| **Last Docs Verified** | 2026-02-12 |
+| **Last Docs Verified** | 2026-04-20 |
 | **LLM Knowledge Cutoff** | May 2025 |
 
 ## Knowledge Gap Warning
@@ -21,6 +21,8 @@ Always cross-reference this directory before suggesting Godot API calls.
 | 4.4 | ~Mid 2025 | MEDIUM | Jolt physics option, FileAccess return types, shader texture type changes |
 | 4.5 | ~Late 2025 | HIGH | Accessibility (AccessKit), variadic args, @abstract, shader baker, SMAA |
 | 4.6 | Jan 2026 | HIGH | Jolt default, glow rework, D3D12 default on Windows, IK restored |
+| 4.6.1 | Feb 2026 | LOW | Maintenance — no API changes (NodePath hash fix, unique resource fix) |
+| 4.6.2 | Apr 2026 | LOW | Maintenance — no API changes (RichTextLabel, AudioStreamWAV, Control fixes) |
 
 ## Verified Sources
 
