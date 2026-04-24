@@ -18,7 +18,7 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 | # | System Name | Category | Priority | Status | Design Doc | Depends On |
 |---|-------------|----------|----------|--------|------------|------------|
 | 1 | Dialogue System | Narrative | MVP | **Approved** | design/gdd/dialogue-system.md | NPC/Character System, Save/Load |
-| 2 | Artwork System | Economy | MVP | Not Started | — | — |
+| 2 | Artwork System | Economy | MVP | **Approved** | design/gdd/artwork-system.md | — |
 | 3 | NPC / Character System | Core | MVP | Not Started | — | — |
 | 4 | Scene / Act System | Core | MVP | Not Started | — | — |
 | 5 | Location / Navigation System | Core | MVP | Not Started | — | Scene/Act, NPC/Character |
@@ -33,6 +33,9 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 | 14 | Audio System | Audio | Vertical Slice | Not Started | — | — |
 | 15 | Art Critics System (inferred) | Progression | Alpha | Not Started | — | Show Outcome, Reputation |
 | 16 | Rival Curator System (inferred) | Progression | Alpha | Not Started | — | NPC/Character, Reputation, Artwork |
+| 17 | Player Identity System (inferred) | Core | Vertical Slice | Not Started | — | NPC/Character, Economy |
+| 18 | Show Organization System (inferred) | Gameplay | MVP stub / VS full | Not Started | — | Show Outcome, Economy, NPC/Character |
+| 19 | Artwork Transport System (inferred) | Gameplay | MVP stub / VS full | Not Started | — | Artwork, Acquisition, Economy, NPC/Character |
 
 ---
 
@@ -113,10 +116,11 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 | 10 | Reputation System | Vertical Slice | Core | M |
 | 11 | Economy System | Vertical Slice | Core | M |
 | 12 | Acquisition System | Vertical Slice | Feature | M |
-| 13 | Social Events System | Vertical Slice | Feature | M |
-| 14 | Audio System | Vertical Slice | Presentation | S |
-| 15 | Art Critics System | Alpha | Polish | M |
-| 16 | Rival Curator System | Alpha | Polish | M |
+| 13 | Player Identity System | Vertical Slice | Core | M — design before Reputation and Economy (modifies starting conditions) |
+| 14 | Social Events System | Vertical Slice | Feature | M |
+| 15 | Audio System | Vertical Slice | Presentation | S |
+| 16 | Art Critics System | Alpha | Polish | M |
+| 17 | Rival Curator System | Alpha | Polish | M |
 
 *Effort: S = 1 session, M = 2–3 sessions. A "session" is one focused design conversation producing a complete GDD.*
 
@@ -138,6 +142,8 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 | Reputation System | Design | Hidden score must feel responsive without being gameable or opaque — the game's concept cites this explicitly as a tuning risk | Prototype NPC dialogue reaction to reputation changes before finalizing formulas; keep surfacing indirect (dialogue cues only) |
 | Show Outcome System | Design | Supporting multiple show types (gallery, PR event, themed) while keeping the system non-complex risks scope creep | Define the minimum variant set in the GDD; add types as named configuration variants, not new code paths |
 | Social Events System | Scope | "Party meets interesting contacts" can grow into a second relationship system that duplicates Dialogue System complexity | Design it as a thin wrapper on Dialogue System sessions with a specialized event context, not a new conversation engine |
+| Show Organization System | Scope / Tone | Catering, performance artist booking, champagne quality — the comedy mini-sim must stay light and not become a resource management game. Pillar 4 (Flow Over Friction) is at risk if any element becomes a blocking optimization. | Every Show Org element is a modifier on Show Outcome, never a hard gate. Bad catering embarrasses, never prevents a show. |
+| Artwork Transport System | Scope / Design | The risk/comedy elements (stolen van, friend who knows a guy) must stay narratively motivated. Risk of feeling punishing if artwork loss is common or unrecoverable without authored fallback. | Every LOST_TRANSIT outcome needs an authored NPC callback scene. Transport failure is comedy and consequence, not arbitrary loss. |
 | Loft / Wall Arrangement | Design / Feel | Does hanging art feel satisfying as a play moment, or is it purely cosmetic? The prototype didn't test this directly | Prototype loft placement interaction before full GDD authoring — low-effort vertical slice question |
 
 ---
@@ -146,10 +152,10 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 
 | Metric | Count |
 |--------|-------|
-| Total systems identified | 16 |
+| Total systems identified | 19 |
 | Design docs started | 1 |
-| Design docs approved | 1 |
-| MVP systems designed | 1 / 9 |
+| Design docs approved | 2 |
+| MVP systems designed | 2 / 9 |
 | Vertical Slice systems designed | 0 / 5 |
 | Alpha systems designed | 0 / 2 |
 
