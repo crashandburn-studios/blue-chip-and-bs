@@ -1,0 +1,234 @@
+# ADR-0002: Save/Load System Architecture
+
+## Status
+Proposed
+
+## Date
+2026-04-24
+
+## Engine Compatibility
+
+| Field | Value |
+|-------|-------|
+| **Engine** | Godot 4.6 |
+| **Domain** | Core |
+| **Knowledge Risk** | HIGH — Godot 4.4–4.6 are post-LLM-cutoff |
+| **References Consulted** | `docs/engine-reference/godot/VERSION.md`, `docs/engine-reference/godot/breaking-changes.md`, `docs/engine-reference/godot/current-best-practices.md` |
+| **Post-Cutoff APIs Used** | `FileAccess.store_string()` returns `bool` since 4.4 (was `void`) — return value must be checked; this pattern requires Godot 4.4 or later |
+| **Verification Required** | (1) Confirm `user://save/` directory is created before first write on PC and Mac; (2) Test `FileAccess.get_open_error()` returns a meaningful error on permission failure; (3) Test atomic write (`.tmp` → rename) completes correctly on Mac; (4) Test full save/load round-trip with complete `DialogueMemory` after 3 NPC sessions |
+
+## ADR Dependencies
+
+| Field | Value |
+|-------|-------|
+| **Depends On** | ADR-0001 — defines `DialogueMemory.serialize()` / `deserialize()` interface consumed here as the first registered serializer |
+| **Enables** | Reputation, Player Economy, Scene/Act system persistence — all future systems register their own serializers against the contract defined here |
+| **Blocks** | Any implementation story that requires game state to persist across play sessions |
+| **Ordering Note** | ADR-0001 must be Accepted before this ADR can be Accepted |
+
+## Context
+
+### Problem Statement
+`DialogueMemory` (ADR-0001) must persist NPC trust, flags, session results, and `world_state` across play sessions. No save mechanism exists yet. Future systems (Reputation, Player Economy) will also need persistence — the save system must be extensible without requiring changes to itself when new systems are added.
+
+### Constraints
+- Godot 4.6 / GDScript only
+- Single save slot — story game with one continuous playthrough
+- Auto-save only — no manual save UI required at this stage
+- `DialogueMemory.serialize()` / `deserialize()` interface is fixed (ADR-0001); must be consumed as-is
+- Saves occur on session exit and scene/act transitions — never mid-session (GDD Rule 1.6)
+- Save file must be human-readable and version-controlled diff-friendly
+- Save file must not use engine-serialised binary format — must survive Godot version bumps
+
+### Requirements
+- Persist `DialogueMemory` across play sessions
+- Extensible: future systems register serializers without modifying `SaveSystem`
+- Auto-save on dialogue session exit (`session_completed` signal) and scene transitions
+- Atomic write: save file must not be left in a corrupted state on mid-write crash
+- Handle failed writes gracefully — log failure, emit signal; never silently drop a save
+- Human-readable JSON format consistent with dialogue content files (ADR-0001)
+
+## Decision
+
+**JSON save file in `user://save/game.json` with atomic write and a registration-based serializer pattern.**
+
+A `SaveSystem` Autoload manages a single save file. Systems register serialize/deserialize callable pairs at startup; `SaveSystem` calls them on save/load without knowing about any specific system. Auto-save is triggered by `GameCoordinator` (a node in the root scene) connecting `DialogueManager.session_completed` to `SaveSystem.save_game()` — keeping both Autoloads decoupled.
+
+Writes use an atomic pattern: write to `game.json.tmp` first, then rename over `game.json` only on success. This prevents corruption if the game crashes mid-write.
+
+### Architecture
+
+```
+user://
+  save/
+    game.json          ← active save (only present after first successful save)
+    game.json.tmp      ← transient write target (renamed to game.json on success)
+
+src/core/
+  save_system.gd       ← Autoload; owns file I/O and serializer registry
+  game_coordinator.gd  ← Root scene node; connects SaveSystem to auto-save triggers
+```
+
+### Save File Format
+
+```json
+{
+  "version": 1,
+  "timestamp": "2026-04-24T14:32:00",
+  "systems": {
+    "dialogue_memory": { ... serialized by DialogueMemory.serialize() ... }
+  }
+}
+```
+
+`version` is checked on load. Version mismatch → load fails with `load_failed` signal and a descriptive reason. Migration paths are added here as needed when the schema evolves.
+
+`timestamp` uses local time by default (`Time.get_datetime_string_from_system()`). Pass `utc: true` if cloud sync or cross-timezone ordering becomes a requirement.
+
+### Key Interfaces
+
+**`SaveSystem` Autoload:**
+```gdscript
+const SAVE_VERSION := 1
+const SAVE_PATH := "user://save/game.json"
+const SAVE_TMP_PATH := "user://save/game.json.tmp"
+
+# Register a system's serializer pair. Called once per system at _ready.
+# Asserts on duplicate key — silent overwrite would cause data loss.
+func register_serializer(
+    key: String,
+    serialize_fn: Callable,    # () -> Dictionary
+    deserialize_fn: Callable   # (Dictionary) -> void
+) -> void:
+    assert(not _serializers.has(key), "SaveSystem: duplicate serializer key '%s'" % key)
+    _serializers[key] = { "serialize": serialize_fn, "deserialize": deserialize_fn }
+
+func save_game() -> bool       # Returns false on write failure; emits save_failed
+func load_game() -> bool       # Returns false on missing/version-mismatch; emits load_failed
+func has_save() -> bool        # True if game.json exists (not .tmp)
+func delete_save() -> void
+
+signal save_completed
+signal load_completed
+signal save_failed(reason: String)
+signal load_failed(reason: String)
+```
+
+**Atomic write implementation:**
+```gdscript
+func save_game() -> bool:
+    DirAccess.make_dir_recursive_absolute("user://save")
+    var file := FileAccess.open(SAVE_TMP_PATH, FileAccess.WRITE)
+    if file == null:
+        var err := FileAccess.get_open_error()
+        save_failed.emit("Cannot open save file for writing (error %d)" % err)
+        return false
+    var payload := {
+        "version": SAVE_VERSION,
+        "timestamp": Time.get_datetime_string_from_system(),
+        "systems": {}
+    }
+    for key in _serializers:
+        payload["systems"][key] = _serializers[key]["serialize"].call()
+    # store_string returns bool since Godot 4.4 — was void in 4.3 and earlier
+    var ok := file.store_string(JSON.stringify(payload, "\t"))
+    file.close()
+    if not ok:
+        save_failed.emit("store_string failed — disk may be full")
+        return false
+    # Rename .tmp over active save only after confirmed write
+    var dir := DirAccess.open("user://save/")
+    if dir == null or dir.rename("game.json.tmp", "game.json") != OK:
+        save_failed.emit("Atomic rename failed")
+        return false
+    save_completed.emit()
+    return true
+```
+
+**`DialogueMemory` registers itself on startup:**
+```gdscript
+# dialogue_memory.gd
+func _ready() -> void:
+    SaveSystem.register_serializer("dialogue_memory", serialize, deserialize)
+```
+
+**`GameCoordinator` connects auto-save triggers:**
+```gdscript
+# game_coordinator.gd
+func _ready() -> void:
+    DialogueManager.session_completed.connect(_on_session_completed)
+    # SceneActSystem.scene_transition_requested.connect(_on_scene_transition)  # when written
+
+func _on_session_completed(_npc_id: String, _session_id: String, _result: Dictionary) -> void:
+    SaveSystem.save_game()
+```
+
+## Alternatives Considered
+
+### Alternative A: Godot ConfigFile
+- **Description**: Godot's built-in `.ini`-like format with a stable API.
+- **Pros**: Built-in, no custom parser needed, simple key/section API.
+- **Cons**: Flat key-value structure is poorly suited to nested NPC state (flags dictionary, session results array). Encoding `DialogueMemory`'s nested structure requires manual flattening and reconstruction. Inconsistent with dialogue content format (ADR-0001 uses JSON for session files).
+- **Rejection Reason**: Structural mismatch with `DialogueMemory` schema; inconsistency with the project's established JSON convention.
+
+### Alternative B: Binary `var_to_bytes` / `bytes_to_var`
+- **Description**: Godot's native binary serialisation, storing GDScript Variants directly.
+- **Pros**: Fast, no parsing step, compact.
+- **Cons**: Not human-readable — save files cannot be inspected or debugged without custom tooling. Not guaranteed stable across engine versions (binary encoding may change). Not diff-friendly for version control. Does not survive a Godot upgrade.
+- **Rejection Reason**: Violates the human-readable and engine-version-safe requirements.
+
+## Consequences
+
+### Positive
+- Registration pattern keeps `SaveSystem` unaware of game-specific systems — adding a new persisted system is a one-line change in that system's `_ready()`
+- JSON is human-readable, debuggable, and diff-friendly
+- Atomic write protects against save corruption on crash or force-quit
+- Consistent format with dialogue content files (ADR-0001)
+- `FileAccess.get_open_error()` provides specific error codes for platform-specific failures (permissions, disk full)
+
+### Negative
+- JSON is synchronous — large saves block the main thread. Acceptable at current scope; revisit if save file grows beyond ~100 KB
+- No save-slot management UI needed now, but if multiple slots are added later the `SAVE_PATH` constant must become parameterised — not a refactor, but a planned extension point
+- `.tmp` file visible in `user://save/` between write start and atomic rename — cosmetic only, not user-facing
+
+### Risks
+- **Save file grows at scale**: Estimated < 50 KB for full NPC roster. Profile at content-complete milestone. If > 100 KB, consider async write via `Thread`.
+- **`store_string` returns `false` on disk-full silently**: Mitigated by checking the return value and emitting `save_failed` with reason. Players on low-disk machines need this feedback path.
+- **Rename failure after successful write**: If `DirAccess.rename()` fails after `store_string` succeeds, the `.tmp` file has the valid save and `game.json` is stale. The `save_failed` signal fires; on next launch, `has_save()` checks for `game.json` (not `.tmp`) and will return stale state. Add a startup check: if `.tmp` exists and `game.json` is older (or missing), attempt the rename before loading.
+- **Timestamp local vs. UTC**: Default is local time. Acceptable for single-slot local save. If cloud sync is added, switch to `utc: true`.
+
+## GDD Requirements Addressed
+
+| GDD System | Requirement | How This ADR Addresses It |
+|---|---|---|
+| `dialogue-system.md` | NPC state (flags, trust, session results) and `world_state` persist on session exit | `SaveSystem` calls `DialogueMemory.serialize()` on `session_completed`; result written to `user://save/game.json` |
+| `dialogue-system.md` | Session state writes on exit only — not mid-session (Rule 1.6) | Auto-save connected to `session_completed` signal, not to mid-session events |
+| `dialogue-system.md` | Save/Load system is an upstream hard dependency | This ADR satisfies that dependency; dialogue system implementation stories are now unblocked |
+
+## Performance Implications
+- **CPU**: Negligible — save is triggered at session exit (turn-based, not per-frame). JSON serialisation of a full NPC roster estimated < 5 ms.
+- **Memory**: Save payload held in memory briefly during write. No persistent memory cost.
+- **Load Time**: JSON parsing at game start estimated < 10 ms for full save file. Not on the critical load path.
+- **Network**: N/A — single-player local save.
+
+## Migration Plan
+No existing save code. New implementation starts from scratch in `src/core/save_system.gd`.
+
+If save schema changes in a future version, increment `SAVE_VERSION` and add a migration block to `load_game()`:
+```gdscript
+if data["version"] < SAVE_VERSION:
+    data = _migrate(data, data["version"], SAVE_VERSION)
+```
+
+## Validation Criteria
+- `SaveSystem.save_game()` returns `true` and `game.json` exists after a normal save
+- `SaveSystem.load_game()` round-trips `DialogueMemory` state correctly: serialize → save → load → deserialize produces identical trust, flags, and session results
+- If `game.json.tmp` exists at startup and `game.json` is missing or older, the rename is attempted and `game.json` is recovered
+- If `FileAccess.open()` returns `null`, `save_failed` is emitted with the `FileAccess.get_open_error()` code
+- If `store_string()` returns `false`, `save_failed` is emitted and `game.json` is not updated (`.tmp` left in place)
+- Duplicate `register_serializer` key triggers an assert in debug builds
+- `SaveSystem` and `DialogueManager` have no direct reference to each other — connection is only via `GameCoordinator`
+
+## Related Decisions
+- ADR-0001 — defines `DialogueMemory.serialize()` / `deserialize()` consumed by this system
+- `design/gdd/dialogue-system.md` — Rule 1.6 (session state writes on exit only) drives the save trigger design

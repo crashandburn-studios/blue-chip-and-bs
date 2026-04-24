@@ -43,7 +43,28 @@ last_updated: ""
 # interface: how other systems access this state (read-only property, method call,
 #   signal, shared resource, etc.) — this is the contract other ADRs depend on.
 
-state_ownership: []
+state_ownership:
+  - state: dialogue_memory
+    status: active
+    owner_system: dialogue-system
+    adr: docs/architecture/adr-0001-dialogue-system-implementation.md
+    interface: "DialogueMemory Resource — read via get_trust(npc_id), get_flags(npc_id), get_world_state(); write via set_flag(), set_world_flag(). Serialised by Save/Load system via serialize()/deserialize()."
+    write_access: dialogue-system-only
+    referenced_by:
+      - docs/architecture/adr-0001-dialogue-system-implementation.md
+    added: 2026-04-24
+    revised: ""
+
+  - state: world_state
+    status: active
+    owner_system: scene-act-system
+    adr: docs/architecture/adr-0001-dialogue-system-implementation.md
+    interface: "world_state flat Dictionary { flag_id: bool } — written by Scene/Act system on act transitions; read by dialogue system via DialogueMemory.get_world_state(). Dialogue system must not claim ownership or write to world_state directly."
+    write_access: scene-act-system-only
+    referenced_by:
+      - docs/architecture/adr-0001-dialogue-system-implementation.md
+    added: 2026-04-24
+    revised: ""
 
 # Example:
 #
@@ -71,7 +92,51 @@ state_ownership: []
 #
 # pattern options: signal | direct_call | event_bus | shared_resource | rpc | none
 
-interfaces: []
+interfaces:
+  - contract: dialogue_session_completed
+    status: active
+    pattern: signal
+    producer: dialogue-system
+    consumers:
+      - reputation-system
+      - show-outcome-system
+    adr: docs/architecture/adr-0001-dialogue-system-implementation.md
+    signal_signature: "session_completed(npc_id: String, session_id: String, result: Dictionary)"
+    notes: "Downstream systems must connect to this signal; they must not poll DialogueMemory directly for session completion state."
+    referenced_by:
+      - docs/architecture/adr-0001-dialogue-system-implementation.md
+    added: 2026-04-24
+    revised: ""
+
+  - contract: dialogue_trust_changed
+    status: active
+    pattern: signal
+    producer: dialogue-system
+    consumers:
+      - ui-system
+      - reputation-system
+    adr: docs/architecture/adr-0001-dialogue-system-implementation.md
+    signal_signature: "trust_changed(npc_id: String, old_value: int, new_value: int)"
+    notes: "UI and Reputation must respond to trust changes via this signal; they must not read trust directly from DialogueMemory per-frame."
+    referenced_by:
+      - docs/architecture/adr-0001-dialogue-system-implementation.md
+    added: 2026-04-24
+    revised: ""
+
+  - contract: save_system_events
+    status: active
+    pattern: signal
+    producer: save-system
+    consumers:
+      - ui-system
+      - any system that needs to respond to save success or failure
+    adr: docs/architecture/adr-0002-save-load-system.md
+    signal_signature: "save_completed() / save_failed(reason: String) / load_completed() / load_failed(reason: String)"
+    notes: "Systems must not poll for save state; connect to these signals to respond to save/load events."
+    referenced_by:
+      - docs/architecture/adr-0002-save-load-system.md
+    added: 2026-04-24
+    revised: ""
 
 # Example:
 #
@@ -131,7 +196,28 @@ performance_budgets: []
 # Register an API decision when the choice is non-obvious and other ADRs might
 # make a different choice for the same purpose without knowing this was decided.
 
-api_decisions: []
+api_decisions:
+  - purpose: dialogue_content_format
+    status: active
+    api: JSON files (assets/data/dialogue/[npc_id]/[session_id].json)
+    not: ".dialogue DSL (nathanhoad plugin), .tres Resource files for session data"
+    adr: docs/architecture/adr-0001-dialogue-system-implementation.md
+    reason: "JSON is human-readable, diff-friendly, editable without Godot Editor, and supports the three-field condition format (type/op/value) required by the two-class lock system."
+    referenced_by:
+      - docs/architecture/adr-0001-dialogue-system-implementation.md
+    added: 2026-04-24
+    revised: ""
+
+  - purpose: save_file_format
+    status: active
+    api: JSON at user://save/game.json (atomic write via .tmp)
+    not: "binary var_to_bytes, Godot ConfigFile, direct ResourceSaver.save() for game state"
+    adr: docs/architecture/adr-0002-save-load-system.md
+    reason: "Human-readable, engine-version-safe, consistent with dialogue content format. Atomic write (.tmp → rename) prevents corruption on mid-write crash."
+    referenced_by:
+      - docs/architecture/adr-0002-save-load-system.md
+    added: 2026-04-24
+    revised: ""
 
 # Example:
 #
@@ -157,7 +243,20 @@ api_decisions: []
 # Register a pattern when an ADR explicitly bans it AND other ADRs might
 # unknowingly use it (i.e., it's a tempting but wrong approach for this project).
 
-forbidden_patterns: []
+forbidden_patterns:
+  - pattern: dialogue_manager_scene_coupling
+    status: active
+    description: "DialogueManager (Autoload) must never hold direct references to scene-tree nodes or call get_node() into the active scene. All communication with the active scene is via signals and method parameters only."
+    why: "Direct scene-tree references in an Autoload create hidden dependencies that break when scenes change and make the state machine untestable in isolation."
+    adr: docs/architecture/adr-0001-dialogue-system-implementation.md
+    added: 2026-04-24
+
+  - pattern: direct_user_filesystem_write
+    status: active
+    description: "Systems must not write directly to user:// (FileAccess.open for writing, ResourceSaver.save, etc.). All persistence must go through SaveSystem.register_serializer() and SaveSystem.save_game()."
+    why: "Direct writes bypass atomic write protection, duplicate-key checks, and version tracking. A mid-write crash on a direct write produces an unrecoverable corrupted save."
+    adr: docs/architecture/adr-0002-save-load-system.md
+    added: 2026-04-24
 
 # Example:
 #

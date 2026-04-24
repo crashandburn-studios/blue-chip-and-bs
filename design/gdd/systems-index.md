@@ -1,0 +1,165 @@
+# Systems Index: Blue Chip and Bullsh*t
+
+> **Status**: Approved
+> **Created**: 2026-04-24
+> **Last Updated**: 2026-04-24
+> **Source Concept**: design/gdd/game-concept.md
+
+---
+
+## Overview
+
+Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its mechanical scope is deliberately narrow: the core verb is *listen, then respond* — dialogue is the primary action, and every other system exists to give those conversations consequence. The Scout → Acquire → Hang → Show loop provides the session-level rhythm, with the loft wall as the player's accumulated self-portrait. Reputation stays hidden; social fallout is how the world tells you how you're doing. Sim pressure (debt, critics, rival curators) enters gradually across acts, always in service of story rather than mechanical optimization. The system set reflects Pillar 4 (Flow Over Friction): no grinding, no dead ends — only complications, comedy, and consequences.
+
+---
+
+## Systems Enumeration
+
+| # | System Name | Category | Priority | Status | Design Doc | Depends On |
+|---|-------------|----------|----------|--------|------------|------------|
+| 1 | Dialogue System | Narrative | MVP | **Approved** | design/gdd/dialogue-system.md | NPC/Character System, Save/Load |
+| 2 | Artwork System | Economy | MVP | Not Started | — | — |
+| 3 | NPC / Character System | Core | MVP | Not Started | — | — |
+| 4 | Scene / Act System | Core | MVP | Not Started | — | — |
+| 5 | Location / Navigation System | Core | MVP | Not Started | — | Scene/Act, NPC/Character |
+| 6 | Loft / Wall Arrangement System | Gameplay | MVP | Not Started | — | Artwork, NPC/Character |
+| 7 | Show Outcome System | Gameplay | MVP | Not Started | — | Dialogue, Reputation, Loft/Wall, Economy |
+| 8 | Save / Load System | Persistence | MVP | Not Started | — | (ADR-0002 written; GDD for gameplay contract needed) |
+| 9 | UI System | UI | MVP | Not Started | — | Dialogue (screen spec'd), Economy, Loft/Wall, Show Outcome |
+| 10 | Reputation System | Progression | Vertical Slice | Not Started | — | NPC/Character, Scene/Act |
+| 11 | Economy System | Economy | Vertical Slice | Not Started | — | Artwork, Scene/Act |
+| 12 | Acquisition System | Gameplay | Vertical Slice | Not Started | — | Dialogue, Artwork, Economy |
+| 13 | Social Events System | Gameplay | Vertical Slice | Not Started | — | Dialogue, NPC/Character, Location/Nav, Reputation |
+| 14 | Audio System | Audio | Vertical Slice | Not Started | — | — |
+| 15 | Art Critics System (inferred) | Progression | Alpha | Not Started | — | Show Outcome, Reputation |
+| 16 | Rival Curator System (inferred) | Progression | Alpha | Not Started | — | NPC/Character, Reputation, Artwork |
+
+---
+
+## Categories
+
+| Category | Description | Systems in This Game |
+|----------|-------------|----------------------|
+| **Core** | Foundation systems everything depends on | NPC/Character, Scene/Act, Location/Navigation |
+| **Gameplay** | The mechanics that make the loop satisfying | Loft/Wall, Show Outcome, Acquisition, Social Events |
+| **Progression** | How the player's standing evolves | Reputation, Art Critics, Rival Curator |
+| **Economy** | Resources and their exchange | Artwork catalog, Economy (cash/debt) |
+| **Persistence** | Save state and continuity | Save/Load |
+| **Narrative** | Story and dialogue delivery | Dialogue System |
+| **UI** | Player-facing information displays | UI System |
+| **Audio** | Sound and music | Audio System |
+
+---
+
+## Priority Tiers
+
+| Tier | Definition | Target Milestone | Design Urgency |
+|------|------------|------------------|----------------|
+| **MVP** | Required for one complete Scout → Acquire → Hang → Show loop. Without these, the core hypothesis can't be tested. | First playable prototype | Design FIRST |
+| **Vertical Slice** | Required for a complete, polished 2-act experience. Full reputation system, social pressure, period audio. | Vertical slice / demo | Design SECOND |
+| **Alpha** | All features present in rough form. Critics, rivals, full debt mechanics. | Alpha milestone | Design THIRD |
+| **Full Vision** | Content-complete, polished, full narrative arc. | Beta / Release | Design as needed |
+
+---
+
+## Dependency Map
+
+### Foundation Layer (no dependencies)
+
+1. **Artwork System** — pure data catalog of artwork objects with social metadata; everything that can be hung, acquired, or shown depends on this
+2. **NPC / Character System** — character identity, availability state, and persistent non-dialogue state; every system that refers to a named character needs this
+3. **Scene / Act System** — owns `world_state` (flat `{ flag_id: bool }` dictionary); manages act containers and scene transitions; Dialogue System's world_state writes go through here
+4. **Save / Load System** — infrastructure; serializer registration pattern (ADR-0002); no game system depends on it, but all systems *register with* it
+5. **Audio System** — no gameplay dependencies; fires on events emitted by other systems
+
+### Core Layer (depends on Foundation)
+
+1. **Dialogue System** ✓ — depends on: NPC/Character (character IDs + availability), Save/Load (DialogueMemory persistence)
+2. **Reputation System** — depends on: NPC/Character (tracks whose opinion matters), Scene/Act (act-based scoring windows)
+3. **Economy System** — depends on: Artwork (prices + ownership), Scene/Act (act-based financial events, loan shark deadline windows)
+4. **Location / Navigation System** — depends on: Scene/Act (which locations available per act), NPC/Character (who is at which location)
+
+### Feature Layer (depends on Core)
+
+1. **Acquisition System** — depends on: Dialogue (negotiation outcome), Artwork (catalog + ownership transfer), Economy (price paid, cash deducted)
+2. **Loft / Wall Arrangement System** — depends on: Artwork (objects being hung), NPC/Character (visitor presence model for show reactions)
+3. **Show Outcome System** — depends on: Dialogue (world_state flags, NPC trust levels), Reputation (current score), Loft/Wall (what's hung and how), Economy (financial resolution: show revenue, critic fees)
+4. **Social Events System** — depends on: Dialogue (conversations at events), NPC/Character (who attends), Location/Navigation (event location), Reputation (standing affects who approaches you)
+
+### Presentation Layer (depends on Features)
+
+1. **UI System** — surfaces all gameplay systems; Dialogue screen specified in ADR-0001/GDD; remaining surfaces: cash HUD, location nameplate, loft management view, artwork inspection, end-of-show screen
+
+### Polish Layer
+
+1. **Art Critics System** — depends on: Show Outcome (attends shows, reactions shape critical results), Reputation (critic opinions update the composite score)
+2. **Rival Curator System** — depends on: NPC/Character (they are characters), Reputation (competing scores), Artwork (competing for same pieces)
+
+---
+
+## Recommended Design Order
+
+| Order | System | Priority | Layer | Est. Effort |
+|-------|--------|----------|-------|-------------|
+| 1 | Dialogue System | MVP | Core | **Done** |
+| 2 | Artwork System | MVP | Foundation | S |
+| 3 | NPC / Character System | MVP | Foundation | S |
+| 4 | Scene / Act System | MVP | Foundation | M |
+| 5 | Location / Navigation System | MVP | Core | S |
+| 6 | Loft / Wall Arrangement System | MVP | Feature | M |
+| 7 | Show Outcome System | MVP | Feature | M |
+| 8 | Save / Load System | MVP | Persistence | S (ADR done; GDD is scoping what/when) |
+| 9 | UI System | MVP | Presentation | M |
+| 10 | Reputation System | Vertical Slice | Core | M |
+| 11 | Economy System | Vertical Slice | Core | M |
+| 12 | Acquisition System | Vertical Slice | Feature | M |
+| 13 | Social Events System | Vertical Slice | Feature | M |
+| 14 | Audio System | Vertical Slice | Presentation | S |
+| 15 | Art Critics System | Alpha | Polish | M |
+| 16 | Rival Curator System | Alpha | Polish | M |
+
+*Effort: S = 1 session, M = 2–3 sessions. A "session" is one focused design conversation producing a complete GDD.*
+
+*Systems 2–5 (Artwork, NPC/Character, Scene/Act, Location/Nav) can be designed in parallel — they have no dependencies on each other.*
+
+---
+
+## Circular Dependencies
+
+- **Reputation ↔ Show Outcome**: Show Outcome *reads* Reputation as input (current standing shapes how a show is received), and Show Outcome *writes back* to Reputation (show results update the score). This is the game's intentional feedback loop.
+  **Resolution**: Reputation System is designed first and defines a write interface (`add_reputation_delta(source: String, amount: int)`). Show Outcome calls that interface. Reputation never calls Show Outcome. One-way dependency at implementation time.
+
+---
+
+## High-Risk Systems
+
+| System | Risk Type | Risk Description | Mitigation |
+|--------|-----------|-----------------|------------|
+| Reputation System | Design | Hidden score must feel responsive without being gameable or opaque — the game's concept cites this explicitly as a tuning risk | Prototype NPC dialogue reaction to reputation changes before finalizing formulas; keep surfacing indirect (dialogue cues only) |
+| Show Outcome System | Design | Supporting multiple show types (gallery, PR event, themed) while keeping the system non-complex risks scope creep | Define the minimum variant set in the GDD; add types as named configuration variants, not new code paths |
+| Social Events System | Scope | "Party meets interesting contacts" can grow into a second relationship system that duplicates Dialogue System complexity | Design it as a thin wrapper on Dialogue System sessions with a specialized event context, not a new conversation engine |
+| Loft / Wall Arrangement | Design / Feel | Does hanging art feel satisfying as a play moment, or is it purely cosmetic? The prototype didn't test this directly | Prototype loft placement interaction before full GDD authoring — low-effort vertical slice question |
+
+---
+
+## Progress Tracker
+
+| Metric | Count |
+|--------|-------|
+| Total systems identified | 16 |
+| Design docs started | 1 |
+| Design docs approved | 1 |
+| MVP systems designed | 1 / 9 |
+| Vertical Slice systems designed | 0 / 5 |
+| Alpha systems designed | 0 / 2 |
+
+---
+
+## Next Steps
+
+- [ ] Design Artwork System — `/design-system artwork` (next in order)
+- [ ] Design NPC/Character System — `/design-system npc-character` (can run in parallel with Artwork)
+- [ ] Design Scene/Act System — `/design-system scene-act` (can run in parallel)
+- [ ] Run `/design-review design/gdd/[system].md` after each GDD is complete
+- [ ] Run `/gate-check pre-production` when all MVP systems (2–9) are designed
+- [ ] Prototype loft placement interaction before writing the Loft/Wall GDD (open design risk)
