@@ -1,8 +1,8 @@
 # Active Session State
 
-**Task**: Artwork System GDD — Complete
-**Status**: GDD Approved; systems index updated
-**File**: design/gdd/artwork-system.md
+**Task**: NPC / Character System GDD — In Progress
+**Status**: GDD Complete — All sections written; status set to Review Pending
+**File**: design/gdd/npc-character.md
 **Completed**: 2026-04-24
 
 ## Progress
@@ -13,6 +13,20 @@
 - [x] Phase 4: Priority assignment — user approved
 - [x] Phase 5: Systems index written to design/gdd/systems-index.md
 - [x] Artwork System GDD — all sections complete and approved
+
+## NPC / Character System GDD Sections
+
+- [x] Overview
+- [x] Player Fantasy
+- [x] Detailed Design (Core Rules, Schema, States, Interactions)
+- [x] Formulas
+- [x] Edge Cases
+- [x] Dependencies
+- [x] Tuning Knobs
+- [x] Visual/Audio Requirements
+- [x] UI Requirements
+- [x] Acceptance Criteria
+- [x] Open Questions
 
 ## Artwork System GDD Sections
 

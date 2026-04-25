@@ -19,7 +19,7 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 |---|-------------|----------|----------|--------|------------|------------|
 | 1 | Dialogue System | Narrative | MVP | **Approved** | design/gdd/dialogue-system.md | NPC/Character System, Save/Load |
 | 2 | Artwork System | Economy | MVP | **Approved** | design/gdd/artwork-system.md | — |
-| 3 | NPC / Character System | Core | MVP | Not Started | — | — |
+| 3 | NPC / Character System | Core | MVP | **Review Pending** | design/gdd/npc-character.md | — |
 | 4 | Scene / Act System | Core | MVP | Not Started | — | — |
 | 5 | Location / Navigation System | Core | MVP | Not Started | — | Scene/Act, NPC/Character |
 | 6 | Loft / Wall Arrangement System | Gameplay | MVP | Not Started | — | Artwork, NPC/Character |
@@ -154,7 +154,7 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 |--------|-------|
 | Total systems identified | 19 |
 | Design docs started | 1 |
-| Design docs approved | 2 |
+| Design docs approved | 2 (pending: NPC/Character) |
 | MVP systems designed | 2 / 9 |
 | Vertical Slice systems designed | 0 / 5 |
 | Alpha systems designed | 0 / 2 |
