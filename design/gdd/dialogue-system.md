@@ -61,10 +61,13 @@ the next session's opener.
 effect contains `end_session: true`.
 
 1.5 Sessions are played exactly once. If the player initiates dialogue with an NPC
-whose current session is complete but whose next session is not yet unlocked, a single
-**interstitial line** is shown — one static authored line per NPC expressing the
-in-world reason the conversation isn't happening yet (e.g., *"Marcus is somewhere
-inside the noise of his own thoughts today"*).
+whose current session is complete but whose next session is not yet unlocked, an
+**interstitial line** is shown — the next entry from the NPC's authored `interstitial_lines`
+rotation (array defined in NPC/Character System GDD, Layer A). The Dialogue System owns
+and persists the per-NPC rotation index in `DialogueMemory`; it cycles through entries in
+authoring order, returning to index 0 after the last entry. When a character's definition
+is reloaded at an act boundary (including permanent departure), the Dialogue System resets
+the rotation index to 0 for that `npc_id` before serving the next line.
 
 1.6 All NPC state (flags, trust, session results) and the world-state dictionary are
 written to disk on session exit, not incrementally. Sessions must be short enough that
@@ -751,7 +754,7 @@ The minimum supported resolution is 1280 × 720 (720p). At 720p, font sizes scal
 ### Sessions and State Persistence
 
 1. Verify that initiating dialogue with an NPC whose session has not been started launches that session from its opener beat.
-2. Verify that initiating dialogue with an NPC whose current session is complete but next session not yet unlocked displays exactly one static interstitial line and does not start any session.
+2. Verify that initiating dialogue with an NPC whose current session is complete but next session not yet unlocked displays the next entry from that NPC's `interstitial_lines` rotation (per NPC/Character System GDD Rule 1.5) and does not start any session. Verify the rotation index increments, and wraps to 0 after the last entry.
 3. Verify that Session N+1 cannot be initiated until Session N has reached normal completion — with N incomplete, initiating dialogue presents N again.
 4. Given a player who completes a session normally, confirm that the session result record (session ID, outcome, trust at exit, flags set) is accessible to the next session's opener evaluation.
 5. Given a player who quits mid-session then reloads, confirm the session replays from its opener — no choices from the incomplete session are reflected, no flags are present, and trust is unchanged from pre-session value.

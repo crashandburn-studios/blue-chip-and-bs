@@ -112,7 +112,7 @@ You are the person in the room who notices. Everyone else is looking at the arti
 | `controversy_level` | int | 0–3 (0 = safe → 3 = incendiary) | Show Outcome, Reputation |
 | `commercial_appeal` | int | 0–3 (0 = unsaleable → 3 = uptown-bait) | Show Outcome, Economy |
 | `street_cred` | int | 0–3 (0 = sellout → 3 = legend) | Reputation |
-| `artist_relationship_gate` | String or null | NPC id whose relationship score must meet threshold to unlock acquisition | Acquisition |
+| `artist_relationship_gate` | `{npc_id: String, min_trust?: int, required_flag?: String}` or null | Gate object controlling acquisition access. `npc_id` references the artist's catalog entry; `min_trust` (optional) is the minimum `trust_stored` threshold that must be met; `required_flag` (optional) is a per-NPC `DialogueMemory` flag that must be set. Both conditions AND-joined when present. Set to `null` for no gate. Full evaluation spec: NPC/Character System GDD Rule 6 and Formula NPC-3. | Acquisition |
 | `cursed` | bool | true / false | Show Outcome |
 | `curse_effects` | `{effect_type, magnitude, trigger_condition, target_npc_id?}`[] | empty array if not cursed | Show Outcome, Economy, Scene/Act |
 

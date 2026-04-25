@@ -2,7 +2,7 @@
 
 > **Status**: Review Pending
 > **Author**: Gregor Rosenauer + agents
-> **Last Updated**: 2026-04-24
+> **Last Updated**: 2026-04-25
 > **Implements Pillar**: Pillar 1 — Everyone Has an Angle / Pillar 3 — Comedy as Skin, Heart as Core
 
 ## Overview
@@ -33,6 +33,22 @@ The scene existed before you walked into it. This is the foundational design fac
 
 **Negative space test**: If the character registry is designed poorly — if characters only exist when the player is with them, if every person in the scene is defined only by their relationship to the player — the "insider who sees it coming" fantasy collapses. Seeing it first means nothing if the scene isn't moving on its own. The character registry is the system that makes the scene real. Its quality is never visible to the player. Its failure always is.
 
+---
+
+**Design contract — Player Fantasy delivery**
+
+This system (the character registry) is the foundation but does not deliver the full Player Fantasy alone. The table below maps each stated fantasy element to the system responsible for closing it. Gaps marked *Undesigned* are creative risk until the named GDD is authored.
+
+| Fantasy element | System responsible | Status |
+|---|---|---|
+| Characters have their own locations on their own schedule | NPC/Character (availability windows) + Location/Navigation (scene rendering) | This GDD + Location/Nav GDD |
+| Something is happening that isn't about you (the Zurich buyer) | Social Events System — ambient NPC-to-NPC social presence | **Undesigned** — Social Events GDD must specify |
+| Characters never initiate contact (missed connections, word-through-a-third-party) | Social Events or Dialogue System revision | **Undesigned** — must be explicitly designed; this system provides no NPC-to-player contact mechanism |
+| Character unavailability feels like their life, not a gate | `interstitial_lines` rotation (this GDD) + Location/Navigation scene rendering | This GDD (rotation) + Location/Nav GDD (rendering) |
+| Earned intimacy across acts | Dialogue System (trust accumulation) + NPC/Character (`interstitial_lines` rotation) | Dialogue GDD + this GDD |
+
+**If no downstream system is designed to close a gap, that gap is a permanent creative limitation — not a deferred feature.** The Social Events GDD must specify whether and how NPC-to-NPC social behavior is represented. Until it does, the Zurich buyer does not exist in the game world.
+
 ## Detailed Design
 
 ### Core Rules
@@ -60,10 +76,10 @@ Fields are grouped by function. All fields are permanent authored data — no fi
 | `role` | String (enum) | See Rule 3 | Primary scene role — one value per character |
 | `tags` | String[] | 0–N entries | Secondary narrative function tags — see Rule 3 |
 | `angle` | String | Required; 1–3 sentences | Character's core want and the behavioral expression of that want. **This field is mandatory.** A character without a completed `angle` is not a complete character and cannot be implemented. The angle must answer: what does this person want, and how does that want shape every scene they're in? |
-| `arc_spine` | String | Authoring doc; not read by systems | Designed arc trajectory — where this character is supposed to go across the full game. One to three sentences. For writer reference only. |
+| `arc_spine` | String | Authoring doc; not read by systems | Designed arc trajectory — where this character is supposed to go across the full game. One to three sentences. For writer reference only. *(Production risk: arc coherence across acts has no structural tracking — no system detects drift. Arc integrity requires human editorial review at each content milestone.)* |
 | `voice_notes` | String | Authoring doc; not read by systems | Speaking style, vocabulary, cadence. Three to five sentences. Prevents voice drift across writers and acts. |
-| `interstitial_line` | String | 1–120 chars; required | The static authored line shown when the player initiates dialogue but no session is currently unlocked (Dialogue System Rule 1.5). Required — no system fallback for a missing interstitial line. |
-| `voice_texture` | String | Authoring doc; not read by systems | 1–3 sentences describing the sonic character of this NPC's presence — not voice-acting direction (the game has no voice acting). Audio director's brief for ambient palette design and per-character trust SFX tuning. Example: *"Interior. The sound of someone who does not raise his voice because he does not need to. The palette is warm but not welcoming."* |
+| `interstitial_lines` | String[] | 3–5 entries; each 1–120 chars; required | Authored rotation of lines shown when the player initiates dialogue but no session is currently unlocked (Dialogue System Rule 1.5). The system cycles through entries in authoring order, returning to the first after the last. Required — at least one entry must be present. No system fallback for a missing or empty set; see EC-2. Writers: author lines that read naturally on the 4th and 5th repeat — they will be seen. |
+| `voice_texture` | String | Authoring doc; not read by systems | 1–3 sentences describing the sonic character of this NPC's presence — not voice-acting direction (the game has no voice acting). Audio director's brief for ambient palette design. Per-character trust SFX tuning is delegated to the Audio System GDD — `voice_texture` is a human-readable brief, not a system-readable parameter. Example: *"Interior. The sound of someone who does not raise his voice because he does not need to. The palette is warm but not welcoming."* |
 
 **Layer B — Authored Attributes** *(read by Dialogue System to initialize runtime state)*
 
@@ -79,7 +95,7 @@ Fields are grouped by function. All fields are permanent authored data — no fi
 |---|---|---|---|
 | `portrait_asset_root` | String | Asset path prefix | Root path for portrait assets. System constructs: `{portrait_asset_root}_{state}.webp` where state ∈ {`neutral`, `warm`, `cold`, `guarded`}. All four states are required. Example: `"assets/art/characters/marco_ruiz/char_marco_ruiz_portrait"` |
 | `background_asset_root` | String | Asset path prefix | Root path for dialogue background asset. System constructs: `{background_asset_root}_{time_of_day}.webp` using `background_time_of_day` from Layer B. Example: `"assets/art/characters/marco_ruiz/char_marco_ruiz_bg"` |
-| `ambient_sfx_palette` | String | Named palette identifier | Named reference to the per-character ambient SFX set. Not a file path — a palette name the audio pipeline resolves to 2–4 loopable ambient audio assets (the sonic texture of being in this character's presence). Resolved by the Audio System at session load. |
+| `ambient_sfx_palette` | String? | Named palette identifier or null | Named reference to the per-character ambient SFX set. Not a file path — a palette name the audio pipeline resolves to 2–4 loopable ambient audio assets (the sonic texture of being in this character's presence). Resolved by the Audio System at session load. **Nullable** — set to `null` for MVP characters without an assigned palette; the Dialogue System must not error on null. **Naming convention**: `snake_case`, max 40 chars, descriptive texture name (e.g., `back_booth_night`, `gallery_silence`, `avenue_c_exterior`). Avoid character-name prefixes — palettes may be shared across characters with similar sonic environments. This GDD owns the naming convention; the Audio System GDD owns the resolution mechanism. |
 
 **Layer D — Availability** *(read by Location/Navigation System)*
 
@@ -166,7 +182,7 @@ AvailabilityWindow {
 
 5.4 The NPC System evaluates windows in authoring order. The first matching window determines the character's current `location_id`. No tiebreaker — authoring order is the priority order.
 
-5.5 If no window matches, the character is unavailable. This is a valid authored state, not an error. An unavailable character has no location; the player receives the character's `interstitial_line` if they attempt to initiate dialogue.
+5.5 If no window matches, the character is unavailable. This is a valid authored state, not an error. An unavailable character has no location; the player receives the next entry from the character's `interstitial_lines` rotation if they attempt to initiate dialogue.
 
 5.6 `home_location_id` is informational metadata — used by authoring tools and UI as a default. It is not used by the availability evaluation. A character's home location is where they are most often, but the evaluation uses `availability_windows` exclusively.
 
@@ -196,19 +212,25 @@ AvailabilityWindow {
 
 6.3 When an `ArtworkItem` has `artist_relationship_gate: null`, there is no gate — acquisition is gated on discovery state only (per Artwork System rules).
 
-6.4 When a character has `is_permanently_departed = true`, any `artist_relationship_gate` referencing their `npc_id` is treated as satisfied regardless of trust or flag state. The Acquisition System calls `is_character_departed(npc_id)` to check before gate evaluation.
+6.4 When a character has `is_permanently_departed = true`, any `artist_relationship_gate` referencing their `npc_id` is treated as satisfied regardless of trust or flag state. The Acquisition System calls `is_character_departed(npc_id)` to check before gate evaluation. **Design rationale (Pillar 4 — Flow Over Friction):** An artist's work must never become permanently inaccessible after their narrative departure. The equity implication — that a player who never invested in the relationship receives the same post-departure access as one who did — is acknowledged and accepted. The acquisition gate paces the relationship arc; once an artist has permanently departed, that arc is closed and pacing no longer applies. This is not a workaround; it is a deliberate Pillar 4 decision.
 
 ---
 
 **7. Permanent Departure**
 
-7.1 A character who leaves the narrative permanently is marked by setting `is_permanently_departed: true` in their character definition. This field is authored in act-specific definition variants — the character's JSON is updated at act transitions when a departure event is authored, and the catalog reloads the affected character definition at each act boundary.
+7.1 A character who leaves the narrative permanently is marked by setting `is_permanently_departed: true` in their character definition. This field is authored in act-specific definition variant files using the following convention (OQ-1 resolved):
+
+**Act variant file convention**: Act-specific overrides are stored as `assets/data/characters/[npc_id]_act[N].json`. The base definition is `assets/data/characters/[npc_id].json` (always present; reflects the character's act 1 state). At act transition N, the Scene/Act System attempts to load `[npc_id]_act[N].json` — if found, it is merged onto the base definition (variant fields overwrite base fields; unspecified fields retain base values) and the merged result replaces the catalog entry. If not found, the base definition is retained (see EC-21). A departure variant therefore only needs to specify `is_permanently_departed: true` and a new `interstitial_lines` array — all other fields inherit from the base.
+
+Only one variant file per character per act is permitted. The base file is never modified at runtime.
 
 7.2 The Scene/Act System is responsible for triggering the character catalog reload at act boundaries. The NPC System exposes no runtime write API for departure — the permanent record is updated by swapping the authored definition, not by mutating in-memory state.
 
-7.3 When `is_permanently_departed = true`: the character is removed from all location queries, all `availability_windows` evaluate to no-match, and the `interstitial_line` for the departed variant is shown if the player attempts to initiate dialogue. The `interstitial_line` for a departed character must not be a generic system message — it must be an authored narrative line that contextualizes the absence.
+7.3 When `is_permanently_departed = true`: the character is removed from all location queries, all `availability_windows` evaluate to no-match, and the next entry from the departed variant's `interstitial_lines` rotation is shown if the player attempts to initiate dialogue. The `interstitial_lines` for a departed character must not contain generic system messages — each entry must be an authored narrative line that contextualizes the absence. Write multiple lines: departure lines will be seen repeatedly.
 
 7.4 Save/Load implication: because departure is authored in the definition variant, the NPC System serializer writes nothing — the correct state is present in the loaded JSON for the current act. No runtime flag persists.
+
+7.5 **Rotation index reset on definition reload**: When the Scene/Act System triggers a character definition reload at any act boundary (including departure), the Dialogue System must reset the `interstitial_lines` rotation index to 0 for that `npc_id`. The reloaded variant may have a different `interstitial_lines` array length than the prior definition — carrying the old index forward risks an out-of-bounds access or an unintended entry appearing first. After the reset, the variant's entry at index 0 is the next line shown. Writers must author departure line 0 as the line most likely to be the player's first encounter with the character's absence.
 
 ---
 
@@ -253,8 +275,8 @@ The NPC System does not maintain a per-character state machine. Character availa
 | State | Condition | Behaviorally |
 |---|---|---|
 | `AVAILABLE` | At least one window matches current act + world state | Character is findable at the returned location_id |
-| `UNAVAILABLE` | No window matches | Character is not findable; `interstitial_line` is shown on dialogue attempt |
-| `DEPARTED` | `is_permanently_departed = true` | Character is gone; departure `interstitial_line` is shown; all artwork gates for this artist evaluate as satisfied |
+| `UNAVAILABLE` | No window matches | Character is not findable; next entry from `interstitial_lines` rotation is shown on dialogue attempt |
+| `DEPARTED` | `is_permanently_departed = true` | Character is gone; next entry from departed variant's `interstitial_lines` is shown; all artwork gates for this artist evaluate as satisfied |
 
 State transitions are triggered by:
 - `AVAILABLE → UNAVAILABLE`: act advances out of all windows, or a `blocked_by_flag` becomes set, or a `required_flag` is cleared (note: flags are never cleared per Dialogue System Rule 4.2 — this case is theoretical)
@@ -269,7 +291,7 @@ There is no `DEPARTED → *` transition. Departure is terminal.
 
 | System | Direction | Interface |
 |---|---|---|
-| **Dialogue System** | Reads NPC/Character | At session start: reads `trust_baseline`, `npc_consistency`, `interstitial_line`, portrait/background asset paths via `get_character(npc_id)`. Initializes `trust_stored` in DialogueMemory from `trust_baseline` on first encounter only. |
+| **Dialogue System** | Reads NPC/Character | At session start: reads `trust_baseline`, `npc_consistency`, `interstitial_lines` (rotation array), portrait/background asset paths via `get_character(npc_id)`. Initializes `trust_stored` in DialogueMemory from `trust_baseline` on first encounter only. Owns the rotation index (which `interstitial_lines` entry to show next). |
 | **Artwork System** | Reads NPC/Character | Validates `artist_id` references via `is_valid_npc_id()`. Reads `is_artist` as a convenience check. The artwork's `npc_reactions[].npc_id` values are references to this catalog; their validity is the artwork authors' responsibility. |
 | **Acquisition System** | Reads NPC/Character | Calls `is_character_departed(npc_id)` to evaluate departed-artist gate bypass. Reads `trust_stored` from DialogueMemory (not NPC System) for threshold evaluation. |
 | **Location/Navigation** | Reads NPC/Character | Calls `get_characters_at_location(location_id, act, world_state)` to determine which characters are present. Calls `get_character_location(npc_id, act, world_state)` for point lookup. |
@@ -304,6 +326,7 @@ where:
 **Notes:**
 - Missing flags in `world_state` are treated as `false` (not set).
 - All three conditions are AND-joined — a window that partially matches is a non-match.
+- **Act indexing**: Acts are 1-indexed. `act_min` must be ≥ 1 (enforced at load time). `current_act = 0` is not a valid game state. `act_max` should not exceed the game's total act count — this cannot be enforced at catalog load time without a defined constant, but is a required authoring convention (see Tuning Knobs).
 
 ---
 
@@ -312,18 +335,23 @@ where:
 Determines which location a character is at, given their ordered availability window list and the current game state.
 
 ```
-resolve_location(windows[], current_act, world_state) =
-    if is_permanently_departed: return null
-    for W in windows (authoring order):
+resolve_location(character, current_act, world_state) =
+    if character.is_permanently_departed: return null
+    for W in character.availability_windows (authoring order):
         if window_match(W, current_act, world_state): return W.location_id
     return null
 ```
+
+**Inputs:**
+- `character` — the full `CharacterDefinition` (not just `npc_id`; the caller holds the definition)
+- `current_act` — 1-indexed integer, ≥ 1
+- `world_state` — Dictionary of `{flag_id: bool}`; must not be `null` (see EC-11)
 
 **Returns**: `String?` — the `location_id` of the first matching window, or `null` if no window matches or the character is departed.
 
 **Notes:**
 - Authoring order is priority order. The first matching window wins; remaining windows are not evaluated.
-- If `is_permanently_departed = true`, all windows are bypassed and `null` is returned immediately.
+- If `character.is_permanently_departed = true`, all windows are bypassed and `null` is returned immediately.
 - A `null` return means the character is unavailable. This is a valid authored state, not an error.
 
 ---
@@ -353,7 +381,36 @@ gate_satisfied(gate, npc_id) =
 **Notes:**
 - The gate uses `trust_stored`, not `trust_effective`. Acquisition is a permanent relationship threshold; it must reflect the actual accumulated relationship, not a noise-band fluctuation.
 - If both `min_trust` and `required_flag` are present, both must be satisfied (AND-joined).
-- A departed artist bypasses the gate entirely — their work becomes available regardless of relationship state. This is authored intent, not a workaround.
+- A departed artist bypasses the gate entirely — their work becomes available regardless of relationship state. This is an explicit **Pillar 4 (Flow Over Friction)** decision: an artist's work must never become permanently inaccessible after their narrative departure. See Rule 6.4 for full rationale.
+
+### NPC-4 — Characters at Location Aggregation
+
+Determines which characters are present at a given location given the current game state.
+
+```
+characters_at_location(location_id, current_act, world_state) =
+    result = []
+    for character in catalog.values():
+        loc = resolve_location(character, current_act, world_state)  // NPC-2
+        if loc == location_id:
+            result.append(character.npc_id)
+    return result
+```
+
+**Inputs:**
+- `location_id` — the location to query
+- `current_act` — 1-indexed integer, ≥ 1
+- `world_state` — Dictionary of `{flag_id: bool}`; null treated as empty dict (EC-11)
+
+**Returns**: `String[]` — list of `npc_id` values present at this location. Never null; returns `[]` if no characters are present (AC-NPC-024).
+
+**Notes:**
+- Departed characters are excluded because `resolve_location()` short-circuits to `null` for any character with `is_permanently_departed = true` (NPC-2), and `null ≠ location_id`.
+- The result is deduplicated by construction: each character appears in the catalog once (Rule 1.2), and `resolve_location()` is called exactly once per character.
+- Result ordering is unspecified — the Location/Navigation System must not rely on order.
+- Performance: O(N × M) where N = catalog size and M = max windows per character. At the designed scale (≤ 20 characters, ≤ 8 windows each), this is trivial.
+
+---
 
 ## Edge Cases
 
@@ -362,11 +419,15 @@ gate_satisfied(gate, npc_id) =
 **EC-1 — Duplicate `npc_id`**
 If two character definition files specify the same `npc_id`, the system asserts in debug (both file paths logged) and discards the second definition in release. First definition wins, consistent with the first-match-wins convention used in availability window evaluation. Duplicate npc_ids are a hard authoring error — all cross-system references use npc_id as the canonical key; a silent duplicate means character data depends on file-load order.
 
-**EC-2 — Missing `interstitial_line`**
-There is no system fallback for a missing `interstitial_line` (Dialogue System Rule 1.5). If the field is absent at load time: assert in debug; in release, substitute a hardcoded generic line ("They're not around right now.") and log the character ID and field name. The generic line must be visually distinguishable from authored lines so it is caught in QA review.
+**EC-2 — Missing or empty `interstitial_lines`**
+If the `interstitial_lines` array is absent or empty at load time: assert in debug; in release, substitute a hardcoded generic single-entry array (`["They're not around right now."]`) defined as the constant `INTERSTITIAL_FALLBACK`, log the character ID and field name, and continue. The generic line must be visually distinguishable from authored lines (e.g., prepend `[FALLBACK]` in debug builds) so it is caught in QA review. A character with a partial array (1–2 entries when 3 were required) is **not** a load error — partial sets are loaded and rotated over the available entries with a warning logged.
 
-**EC-3 — Missing departure `interstitial_line`**
-A departed character definition variant without an `interstitial_line` must not fall back to the base character's availability interstitial — showing "I'm busy tonight" for a character who has permanently left the narrative is a tone break. Behavior in release: fall back to the base character's interstitial with an error log. This fallback is recoverable but must be treated as a QA-blocking content error, not a runtime footnote.
+Two fallback constants are defined:
+- `INTERSTITIAL_FALLBACK = "They're not around right now."` — signals temporary unavailability. Used when a non-departed character has no `interstitial_lines`.
+- `DEPARTURE_FALLBACK = "They're gone."` — signals permanent departure. Used when a departed character's variant file has no `interstitial_lines` (EC-3). Must remain distinct from `INTERSTITIAL_FALLBACK` — the same line for both cases would make unavailability and departure indistinguishable to the player.
+
+**EC-3 — Missing `interstitial_lines` in a departure variant**
+A departed character definition variant without an `interstitial_lines` array must not fall back to the base character's availability lines — showing "I'm busy tonight" for a character who has permanently left the narrative is a tone break. Behavior in release: substitute the `DEPARTURE_FALLBACK` constant (`"They're gone."`) and log an error identifying the character ID, the variant file path (`[npc_id]_act[N].json`), and the missing field. Do not use the base character's `interstitial_lines` — those are availability lines, not departure lines. This fallback is recoverable but must be treated as a QA-blocking content error: the correct fix is to author departure-specific lines in the variant file.
 
 **EC-4 — Inverted act range on a window (`act_min > act_max`)**
 A window with an inverted range can never match. Assert in debug with character ID and window index; in release, skip the malformed window and log. A character who loses a window silently is preferable to a crash, but the malformed window is always an authoring error.
@@ -378,7 +439,7 @@ A window where `required_flag` and `blocked_by_flag` are the same flag ID can ne
 `npc_consistency` is used in Dialogue System Formula 6 as: `trust_noise = (100 - npc_consistency) / 10`. A value of 0 is below the authored minimum of 10 and is almost certainly a missing-field default. Assert in debug; clamp to 10 in release with a warning. Similarly, `trust_baseline` outside 0–100 is clamped to the nearest bound with a warning.
 
 **EC-7 — Two windows with identical evaluation conditions but different `location_id`**
-If two availability windows have the same `act_min`, `act_max`, `required_flag`, and `blocked_by_flag`, the second window can never be reached — the first always wins. This is almost always an authoring error (the author intended different conditions for each window). Log a warning at load time identifying both window indices and the character ID. The system is behaving correctly; the intent was wrong.
+If two availability windows have the same `act_min`, `act_max`, `required_flag`, and `blocked_by_flag`, the second window can never be reached — the first always wins. This is almost always an authoring error (the author intended different conditions for each window). **Assert in debug** with the character ID and both window indices. In release, log a warning identifying both window indices and the character ID, and continue. A shadowed window is permanently dead authored content — debug-build failures will catch it during content development. The system is behaving correctly; the authoring intent was wrong.
 
 **EC-8 — `angle` field absent or empty**
 A character without a completed `angle` field is design-incomplete. Assert in debug with character ID; in release, allow loading but log a warning. The production gate (Rule 4.1) is a pre-ship writer review, not a runtime crash — the GDD's quality guarantee is pre-delivery.
@@ -400,7 +461,7 @@ If the caller passes `null` rather than an empty dictionary: treat as an empty d
 If both `required_flag` and `blocked_by_flag` are non-null and both flags are set in `world_state`, the window evaluates to no-match. The blocker wins. All three conditions of NPC-1 are AND-joined; a set `blocked_by_flag` suppresses the window regardless of the `required_flag` state.
 
 **EC-13 — Window shadow by authoring order**
-A high-priority window (earlier in the list) may shadow a more-specific window (later in the list). Example: a window covering acts 1–5 with no flags at index 0 will always win over a window at index 1 covering act 3 with a specific flag — even when the act 3 flag condition is met. The system is behaving correctly; the authoring order is the priority order. Authoring tooling should flag shadowed windows at catalog load time. This is the most likely silent authoring error for complex characters.
+A high-priority window (earlier in the list) may shadow a more-specific window (later in the list). Example: a window covering acts 1–5 with no flags at index 0 will always win over a window at index 1 covering act 3 with a specific flag — even when the act 3 flag condition is met. The system is behaving correctly; the authoring order is the priority order. **Assert in debug** with the character ID, the shadowing window's index, and the shadowed window's index. In release, log a warning. This is the most likely silent authoring error for complex characters — debug builds must catch it during content development.
 
 ---
 
@@ -441,6 +502,9 @@ If the Scene/Act System triggers a reload and the expected variant file does not
 **EC-22 — Save event during act transition**
 If a save is triggered during the act transition reload window, the NPC System's empty-payload serialization contract ensures correctness — no character state is written to the save file. On the next load, all definitions reload from authored JSON for the correct act. The empty-payload design is robust to this race condition by design.
 
+**EC-23 — `is_artist: true` with no matching artwork**
+If a character has `is_artist: true` but no `ArtworkItem` in the Artwork System catalog has this character's `npc_id` as its `artist_id`, the NPC System logs a warning at load time identifying the character ID. This is not a crash condition — the `is_artist` flag is a convenience check, and an artist character may exist before any of their artworks are authored (content pipeline gap). Log and continue.
+
 ---
 
 ### Open Design Questions for Downstream GDDs
@@ -466,7 +530,7 @@ The NPC / Character System sits in the Foundation layer — it has no upstream d
 
 | System | What It Reads | Interface Used | Notes |
 |---|---|---|---|
-| **Dialogue System** | `trust_baseline` to initialize `DialogueMemory.trust_stored` on first encounter; `npc_consistency` for Formula 6 trust noise; `interstitial_line` for no-session display; portrait and background asset paths for scene rendering | `get_character(npc_id)` | Initializes from NPC/Character at session start. After initialization, Dialogue System owns the runtime values — NPC/Character is not consulted again for that session's trust values. |
+| **Dialogue System** | `trust_baseline` to initialize `DialogueMemory.trust_stored` on first encounter; `npc_consistency` for Formula 6 trust noise; `interstitial_lines` (rotation array) for no-session display; portrait and background asset paths for scene rendering | `get_character(npc_id)` | Initializes from NPC/Character at session start. After initialization, Dialogue System owns the runtime values — NPC/Character is not consulted again for that session's trust values. Dialogue System owns the rotation index for `interstitial_lines`. |
 | **Artwork System** | Validates `artist_id` references against the character catalog; reads `is_artist` as a convenience check | `is_valid_npc_id(npc_id)` | `artist_id` values in `ArtworkItem` must resolve to known `npc_id` entries. Artwork System is authoritative for which artworks an artist produced; NPC/Character is authoritative for whether the artist exists. |
 | **Acquisition System** | Checks departure state before evaluating `artist_relationship_gate` | `is_character_departed(npc_id)` | Departed character → gate bypassed. Trust threshold evaluation is between Acquisition System and DialogueMemory; this system contributes only the departure check. |
 | **Location / Navigation System** | Character location at runtime for a given act and world state; which characters are at a given location | `get_character_location(npc_id, act, world_state)`, `get_characters_at_location(location_id, act, world_state)` | NPC/Character owns the *availability window spec*. Location/Navigation owns the *runtime spatial presence*. This system evaluates the window; Location/Navigation uses the result. |
@@ -494,7 +558,7 @@ The NPC / Character System sits in the Foundation layer — it has no upstream d
 | Knob | Location | Default | Safe Range | Gameplay Effect |
 |---|---|---|---|---|
 | `trust_baseline` | Per-character authored field in `[npc_id].json` | Varies by role (see Role Taxonomy defaults) | 0–100 | Sets the starting relationship floor with each character. Higher values allow earlier access to trust-gated artworks; lower values require more dialogue investment before acquisition unlocks. |
-| `npc_consistency` | Per-character authored field in `[npc_id].json` | Varies by character personality | 10–100 | Controls trust noise in Dialogue System Formula 6: `trust_noise = (100 - npc_consistency) / 10`. High consistency (80–100) → noise ±2; a predictable character whose trust gates are stable. Low consistency (10–30) → noise ±9; a mood-driven character whose trust gates fluctuate session to session. **Do not set below 10.** |
+| `npc_consistency` | Per-character authored field in `[npc_id].json` | Varies by character personality | 10–100 | Controls trust noise in Dialogue System Formula 6: `trust_noise = (100 - npc_consistency) / 10`. `rand_int(-trust_noise, +trust_noise)` uses **inclusive bounds on both ends** (e.g., `npc_consistency = 10` → noise uniform over {-9, …, +9}). High consistency (80–100) → noise ±2; a predictable character whose trust gates are stable. Low consistency (10–30) → noise ±9; a mood-driven character whose trust gates fluctuate session to session. **Do not set below 10.** |
 | `availability_windows` count | Per-character authored field | Varies | 1–8 windows | More windows → more complex availability pattern, higher authoring cost, higher risk of EC-7 window shadows. Characters with more than 5 windows should be reviewed for simplification. |
 | `act_min` / `act_max` spread | Per window in `[npc_id].json` | Varies | `act_min` ≥ 1; `act_max` ≤ total act count | Wide windows (3+ acts) are permissive; narrow windows (1 act) create tight availability pressure. Narrow windows on key acquisition characters increase puzzle difficulty; widen if playtesting shows the acquisition loop is frustrating. |
 | `artist_relationship_gate.min_trust` | Per artwork in `ArtworkItem` | null (no gate) | 0–100; null to disable | Trust threshold for artwork acquisition. Recommended: 40–60 for mid-tier artworks (2–3 positive dialogue sessions), 65–80 for marquee pieces (significant relationship investment). Values above 85 are effectively "completionist only" given typical trust delta caps. |
@@ -520,6 +584,8 @@ The `trust_baseline` + `npc_consistency` + `min_trust` triad controls the relati
 
 **Palette constraint**: Maximum 8 colors per character drawn from their assigned character palette (a subset of the per-location 16-color palette established in the art bible). Skin tones dithered from 2–3 colors; clothing uses 1–2 dominant colors plus shadow. A character must read as a silhouette and be identifiable by color key alone.
 
+**Portrait palette ownership**: The character's portrait palette is fixed at authoring time from the palette of their `home_location_id` location. When a character appears at a secondary location during play, their portrait retains the primary-location palette. Characters who routinely appear at multiple locations should be assigned `home_location_id` values whose palettes are visually compatible with their secondary locations. Palette conflict is an authoring risk, not a runtime error — flag conflicts during character design review, not at load time.
+
 **The four portrait states** (`neutral`, `warm`, `cold`, `guarded`) are four variations of a single composed pose — not four independently drawn expressions. The fundamental character read stays constant; specific visual signals shift.
 
 | State | Trigger | Art direction |
@@ -530,6 +596,11 @@ The `trust_baseline` + `npc_consistency` + `min_trust` triad controls the relati
 | `guarded` | TL-locked choice visible in current beat | Watchful. Eye contact more direct than `neutral` — assessing, not withdrawing. The distinction from `cold`: cold is absence, guarded is attention. |
 
 State shifts must be readable without a tooltip. Test: a player describes the change as "Marco seems different" rather than "the portrait changed state."
+
+**Portrait state threshold hysteresis**: To prevent visual flickering for characters whose `trust_effective` sits near a threshold boundary, portrait state transitions use hysteresis:
+- Enter `warm`: `trust_effective ≥ 65`. Maintain `warm`: `trust_effective ≥ 60`.
+- Enter `cold`: `trust_effective ≤ 25`. Maintain `cold`: `trust_effective ≤ 30`.
+The Dialogue System implements this rule using the prior session's resolved state as the baseline. Thresholds are authored here; implementation lives in the Dialogue System.
 
 **Consistency requirements**: Same clothing, same silhouette, same dithering technique across all four states. A state drawn by a second artist must pass consistency review against the primary `neutral` state before integration.
 
@@ -580,7 +651,7 @@ The NPC/Character System does not own audio playback — the Dialogue System dri
 
 **`ambient_sfx_palette`** (Layer C field): A named identifier for the per-character ambient SFX set. Not a file path — a palette name the audio pipeline resolves to 2–4 loopable ambient assets. This is the sonic texture of being in this character's presence: the room sound that exists between dialogue beats, after music ducks to −18 dB. Examples: low street ambience and interior silence for Marco; climate-controlled air handling and hardwood footsteps for a Chelsea gallery dealer; authored quiet for an operator. Every palette must be loopable (under 30s loop point) and must not compete with Dialogue System SFX events (`dlg_trust_gain`, etc.).
 
-**`voice_texture`** (Layer A authoring-doc field): A short authored description (1–3 sentences) of the sonic character of this NPC's presence. Not voice-acting direction — the game has no voice acting. This field is the audio director's brief for palette design and for tuning trust SFX events per character. Trust gain sounds different for Marco than for a Chelsea dealer; the difference is authored here. Example for Marco: *"Interior. The sound of someone who does not raise his voice because he does not need to. The palette is warm but not welcoming — ambient heat, not ambient comfort."*
+**`voice_texture`** (Layer A authoring-doc field): A short authored description (1–3 sentences) of the sonic character of this NPC's presence. Not voice-acting direction — the game has no voice acting. This field is the audio director's brief for ambient palette design. It is not system-readable; per-character trust SFX tuning is the Audio System GDD's responsibility. Example for Marco: *"Interior. The sound of someone who does not raise his voice because he does not need to. The palette is warm but not welcoming — ambient heat, not ambient comfort."*
 
 ---
 
@@ -617,6 +688,19 @@ assets/art/characters/
 
 **Completeness gate**: A character is not content-complete until all four portrait states exist and both asset root fields resolve to existing files. The NPC System validator surfaces missing assets as warnings at load time.
 
+---
+
+### Compositing Specification (Delegated)
+
+The portrait (320 × 480 px, displayed at 2× = 640 × 960) is portrait-orientation and taller than the background (1280 × 720, landscape). The compositing layout — anchor point, vertical overflow handling, crop or letterbox policy, focal zone validation — **must be specified in the Art Bible / visual identity spec before any background asset is authored.** This GDD specifies asset requirements; the Art Bible owns the compositing contract.
+
+**Minimum contract requirements for Art Bible compositing spec:**
+- Portrait anchor point (bottom-left of dialogue area is the recommended starting point)
+- Vertical overflow handling (portrait extends above the background's top edge — specify crop or letter-box)
+- Focal zone validation: every background must be reviewed with the portrait mask composited before approval (see Focal Zone Constraint above)
+
+Until the compositing spec is written in the Art Bible, background assets **must not** be approved for production.
+
 ## UI Requirements
 
 The NPC/Character System owns no UI directly — it is infrastructure. All player-facing character surfaces are owned by the systems that call into this one. The requirements here are **contract requirements**: what calling systems must satisfy to correctly surface character data.
@@ -631,7 +715,7 @@ The NPC/Character System owns no UI directly — it is infrastructure. All playe
 - `display_name` — rendered in the dialogue speaker label. Must display verbatim; no truncation (max 40 chars by design, well within any label width).
 - `portrait_asset_root` + portrait state — Dialogue System selects the correct state variant based on `trust_effective` and beat flags. NPC/Character System does not participate in state selection.
 - `background_asset_root` + `background_time_of_day` — Dialogue System loads `{background_asset_root}_{background_time_of_day}.webp`. Fixed per character; not selected at runtime.
-- `interstitial_line` — displayed when the player initiates contact but no session is unlocked. Rendered in the dialogue area without a speaker portrait. No special styling — same text rendering as regular dialogue.
+- `interstitial_lines` — the next entry from the rotation is displayed when the player initiates contact but no session is unlocked. Rendered in the dialogue area without a speaker portrait. **Requires a distinct authored affordance** (empty chair visual, written note, or location-specific beat) so the player reads "character is away" rather than "UI broke" — the absence of a portrait must be communicative, not just absent. The Dialogue System is responsible for this affordance; the NPC System provides the text.
 
 **Minimum hit area for dialogue initiation**: Clickable targets for entering a dialogue session must be at least 44 × 44 CSS pixels (WCAG 2.1 AA minimum) regardless of the visual size of the in-scene character sprite.
 
@@ -643,7 +727,7 @@ The NPC/Character System owns no UI directly — it is infrastructure. All playe
 
 **NPC/Character contributions**: The NPC System provides `get_characters_at_location(location_id, act, world_state)` — the list of `npc_id` values present. The Location/Navigation System renders in-scene presence from this list.
 
-**Character absence rule**: Silent absence is not acceptable for characters the player has previously met. If a met character is unavailable, the `interstitial_line` must be accessible — via a greyed-out interactive element, a location note, or equivalent. Unmet and unavailable characters are not surfaced.
+**Character absence rule**: Silent absence is not acceptable for characters the player has previously met. If a met character is unavailable, an `interstitial_lines` entry must be accessible — via a greyed-out interactive element, a location note, or equivalent. **This rendering decision is delegated to the Location/Navigation GDD**, which must specify the affordance. Unmet and unavailable characters are not surfaced.
 
 ---
 
@@ -657,7 +741,7 @@ The NPC/Character System does not expose a character list, relationship tracker,
 
 - All `display_name` values must be renderable in the game's variable-width dialogue font at minimum text scale (100%) with no truncation.
 - Portrait states must not be the *only* signal of attitude shift — the written dialogue must support the emotional register independently. A player who cannot distinguish portrait states must still be able to read the session tone from the text.
-- `interstitial_line` text must meet minimum contrast ratio (4.5:1 against the dialogue area background) at all text scale settings.
+- `interstitial_lines` text (including the `INTERSTITIAL_FALLBACK` constant) must meet minimum contrast ratio (4.5:1 against the dialogue area background) at all text scale settings. The fallback line must satisfy this constraint independently of character-specific authored lines.
 
 ## Acceptance Criteria
 
@@ -675,17 +759,17 @@ When: the catalog loads.
 Then: `get_character(npc_id)` returns only the first-loaded definition's data (verified by a field unique to the first file), and an error is logged naming both file paths.
 Failure: the second definition silently wins, no log is produced, or the system crashes.
 
-**AC-NPC-003 — Missing `interstitial_line` produces a generic fallback, not a crash** `BLOCKING`
-Given: a character JSON file has no `interstitial_line` field.
-When: the Dialogue System requests the interstitial for that character.
-Then: the generic fallback string is returned, the character ID and field name are logged, and no exception is thrown.
-Failure: `null` is returned to the caller, the fallback is visually indistinguishable from authored text, or the system crashes.
+**AC-NPC-003 — Missing `interstitial_lines` produces a generic fallback, not a crash** `BLOCKING`
+Given: a character JSON file has no `interstitial_lines` field (or an empty array).
+When: the Dialogue System reads `get_character(npc_id).interstitial_lines` to retrieve the next rotation entry.
+Then: the NPC System returns a single-entry array containing `INTERSTITIAL_FALLBACK` (`"They're not around right now."`); the character ID and field name are logged; no exception is thrown. In debug builds, the fallback text is prefixed with `[FALLBACK]` so it is visually distinguishable from authored lines during QA.
+Failure: `null` is returned; or the fallback is indistinguishable from authored text in debug builds; or the system crashes.
 
-**AC-NPC-004 — `npc_consistency` out-of-range is clamped, not passed through** `ADVISORY`
+**AC-NPC-004 — `npc_consistency` out-of-range is clamped, not passed through** `BLOCKING`
 Given: a character JSON file has `npc_consistency: 0` (below the minimum of 10).
 When: the catalog loads.
 Then: `get_character(npc_id).npc_consistency` returns `10` and a warning is logged naming the character and original value.
-Failure: the raw `0` is passed through to the Dialogue System, where Formula 6 produces `trust_noise = 10` with no warning.
+Failure: the raw `0` is passed through to the Dialogue System, where Formula 6 produces `trust_noise = 10` with no warning. (Gate is BLOCKING — `npc_consistency` feeds Dialogue System Formula 6 directly; a degenerate value produces maximum noise for all sessions.)
 
 ---
 
@@ -698,10 +782,10 @@ Then: the returned `location_id` is window 0's location.
 Failure: window 1's location is returned, or null is returned.
 
 **AC-NPC-006 — `blocked_by_flag` wins when both required and blocked flags are set** `BLOCKING`
-Given: a window has `required_flag: "flag_a"` and `blocked_by_flag: "flag_b"`, and both are `true` in `world_state`.
-When: `get_character_location()` is called.
-Then: the window evaluates to no-match; null is returned or the next window is checked.
-Failure: the required flag satisfies the window despite the blocker.
+Given: a character has exactly one availability window with `required_flag: "flag_a"` and `blocked_by_flag: "flag_b"`. Both `flag_a` and `flag_b` are `true` in `world_state`.
+When: `get_character_location(npc_id, act, world_state)` is called.
+Then: the function returns `null` (single window evaluated to no-match; no other windows exist).
+Failure: any non-null location_id is returned — the required flag satisfied the window despite the blocker.
 
 **AC-NPC-007 — Missing flag in `world_state` is treated as false, not an error** `BLOCKING`
 Given: a window requires `required_flag: "flag_not_yet_set"` and that key is absent from `world_state`.
@@ -712,8 +796,8 @@ Failure: the system throws a key-not-found error, or treats the missing flag as 
 **AC-NPC-008 — `null` `world_state` is handled gracefully** `BLOCKING`
 Given: a caller passes `null` as the `world_state` argument.
 When: any location query function is called.
-Then: the system treats null as an empty dictionary, logs a warning, and returns results based only on windows where both `required_flag` and `blocked_by_flag` are null.
-Failure: null dereference crash, or silent treatment of null as "all flags set."
+Then: the system treats null as an empty dictionary, logs a warning, and returns results based only on windows where both `required_flag` and `blocked_by_flag` are null. Additionally: `get_character_location()` for a character whose only window has a non-null `required_flag` returns `null` (the missing flag is treated as unset, not satisfied).
+Failure: null dereference crash; or silent treatment of null as "all flags set" (a character requiring a specific flag becomes available to all callers).
 
 **AC-NPC-009 — `get_characters_at_location` excludes departed characters** `BLOCKING`
 Given: two characters share a location window for the current act; one has `is_permanently_departed: true`.
@@ -731,17 +815,17 @@ When: `is_character_departed(unknown_npc_id)` is called.
 Then: the function returns `false` and logs a warning naming the unknown ID.
 Failure: the function returns `true` — the Acquisition System would bypass all gates for artworks referencing that ID.
 
-**AC-NPC-011 — Departed character shows departure `interstitial_line`, not base availability line** `BLOCKING`
-Given: a character has `is_permanently_departed: true` in their current-act definition, with a distinct departure `interstitial_line`.
-When: the player initiates dialogue with that character.
-Then: the departure interstitial from the departed variant is displayed.
-Failure: the base availability interstitial is shown — the player receives no narrative signal that the character has permanently left.
+**AC-NPC-011 — Departed character shows departure `interstitial_lines`, not base availability lines** `BLOCKING`
+Given: a character has `is_permanently_departed: true` in the current-act variant file (`[npc_id]_act[N].json`), with a distinct `interstitial_lines` array authored in that variant.
+When: the act-boundary reload fires and the Dialogue System subsequently reads `get_character(npc_id).interstitial_lines`.
+Then: (1) the array returned is drawn from the departed variant's definition, not the base character's. (2) The Dialogue System has reset its rotation index to 0 (Rule 7.5), so the first line shown is `departed_variant.interstitial_lines[0]`. (3) If the departed variant has no `interstitial_lines` field, the `DEPARTURE_FALLBACK` constant (`"They're gone."`) is returned — not any entry from the base character's lines.
+Failure: any line from the base character's `interstitial_lines` is returned; or `DEPARTURE_FALLBACK` is not used when the departed variant is missing its lines.
 
 **AC-NPC-012 — Departure is irreversible across act variants** `BLOCKING`
 Given: act 2's definition has `is_permanently_departed: true`; act 3's definition (authored in error) sets `is_permanently_departed: false`.
 When: the act transitions to act 3 and the catalog reloads.
-Then: `is_character_departed(npc_id)` still returns `true`, an authoring error is logged, and the character remains absent from all location queries.
-Failure: the character reappears in act 3.
+Then: (1) `is_character_departed(npc_id)` still returns `true`; (2) `get_character_location(npc_id, act=3, world_state={})` returns `null`; (3) `get_characters_at_location(any_location, act=3, world_state={})` does not include `npc_id`; and (4) an authoring error is logged naming the character ID and act number.
+Failure: the character reappears in act 3 — any of the above assertions fail.
 
 ---
 
@@ -751,7 +835,7 @@ Failure: the character reappears in act 3.
 Given: an artwork has `artist_relationship_gate: { npc_id: "X", min_trust: 80, required_flag: "trust_moment" }`, character X is permanently departed, and the player has `trust_stored: 30` with the required flag unset.
 When: the Acquisition System evaluates the gate.
 Then: `gate_satisfied` returns `true`.
-Failure: the departed check is skipped — the artwork becomes permanently locked after departure.
+Failure: `gate_satisfied` returns `false` despite `is_character_departed("X")` returning `true` — the artwork becomes permanently locked after departure.
 
 **AC-NPC-014 — Gate evaluation uses `trust_stored`, not `trust_effective`** `BLOCKING`
 Given: a gate requires `min_trust: 60`. The player has `trust_stored: 62` and `trust_effective: 54` (session noise).
@@ -763,7 +847,7 @@ Failure: the gate uses `trust_effective: 54` and returns unsatisfied — a playe
 
 ### Cross-System Contracts
 
-**AC-NPC-015 — `get_characters_by_role()` excludes departed characters** `ADVISORY`
+**AC-NPC-015 — `get_characters_by_role()` excludes departed characters** `BLOCKING`
 Given: three characters have `role: "artist"`, one of whom is permanently departed.
 When: `get_characters_by_role("artist")` is called.
 Then: only the two non-departed characters are returned.
@@ -774,17 +858,18 @@ Given: the Dialogue System holds a reference to a `CharacterDefinition` while re
 When: the reload swaps the catalog entry.
 Then: the in-flight reference remains valid for that render call. `get_character()` returns the new definition on the next call.
 Failure: the in-flight reference returns null or corrupted data mid-render — portrait load fails or `display_name` is null in the speaker label.
-*Note: no automated test path exists for this criterion. Requires a documented integration playtest at act transitions.*
+**Test approach (automated)**: The NPC System exposes a read-only `catalog_reload_count: int` property, initialized to 0 and incremented by 1 on every catalog entry reload. (1) Record `initial_count = NpcSystem.catalog_reload_count`. (2) Hold a reference to a `CharacterDefinition` via `get_character(npc_id)`. (3) Queue a catalog reload via the act-transition callback (deferred/queued call). (4) On the next frame: (a) assert `NpcSystem.catalog_reload_count == initial_count + 1` — confirms a reload actually occurred; (b) assert the held reference's `display_name`, `npc_id`, and `trust_baseline` are unchanged from step 2 — confirms reference stability; (c) call `get_character(npc_id)` and assert it returns the updated definition (different field values from the variant, confirming the swap). For step (c) to be non-vacuous, the test must use a variant file with at least one field value known to differ from the base definition (e.g., a changed `interstitial_lines[0]`). GDScript is single-threaded — the deferred reload executes at a yield point, not mid-function.
 
 ---
 
 ### Save / Load
 
-**AC-NPC-017 — NPC serializer writes no payload** `ADVISORY`
+**AC-NPC-017 — NPC serializer writes no payload** `BLOCKING`
 Given: a save is triggered during normal gameplay.
 When: the NPC System's registered serializer is called.
-Then: the serializer writes an empty/null payload. On load, `get_character()` returns data sourced from JSON files, not the save file.
-Failure: CharacterDefinition data is written to the save file — a later patch would be silently overridden by stale saved data.
+Then: the serializer's output payload is empty or null. On load, `get_character()` returns data sourced from JSON files, not the save file.
+Proof test: load the save file in an environment where all character JSON files have been removed — `get_character()` must return `null` for all characters, confirming no character data was recovered from the save.
+Failure: `CharacterDefinition` data is written to the save file — a later patch applying updated character JSON would be silently overridden by stale saved data.
 
 **AC-NPC-018 — Missing act-variant file at act transition does not crash** `BLOCKING`
 Given: the Scene/Act System triggers an act-boundary reload, but no variant file exists at the expected path.
@@ -798,14 +883,80 @@ Failure: the catalog entry is cleared (character becomes unfindable) or an unhan
 
 **AC-NPC-019 — Portrait asset paths resolve to existing files** `ADVISORY`
 Given: a character definition specifies a `portrait_asset_root`.
-When: the catalog loads (or on first Dialogue System access).
+When: the catalog finishes loading (`_ready()` completes).
 Then: all four expected portrait files (`_neutral.webp`, `_warm.webp`, `_cold.webp`, `_guarded.webp`) are confirmed to exist; any missing file generates a named warning log identifying the character ID and missing path.
 Failure: a missing portrait file is not detected until the Dialogue System attempts to render it mid-session.
 
+**AC-NPC-020 — `trust_baseline` out-of-range is clamped, not passed through** `BLOCKING`
+Given: a character JSON file has `trust_baseline: 150` (above the maximum of 100) or `trust_baseline: -5` (below minimum of 0).
+When: the catalog loads.
+Then: `get_character(npc_id).trust_baseline` returns `100` (or `0` respectively) and a warning is logged naming the character, field name, and original value.
+Failure: the raw out-of-range value is passed through — `DialogueMemory` initializes `trust_stored` from an impossible value (>100 or <0), corrupting all downstream trust calculations.
+
+**AC-NPC-021 — `get_character()` returns `null` for an unknown `npc_id`, never throws** `BLOCKING`
+Given: an `npc_id` that does not exist in the catalog.
+When: `get_character(unknown_npc_id)` is called.
+Then: the function returns `null`. No exception is thrown.
+Failure: an exception is thrown — downstream callers (Dialogue System, Artwork System, Acquisition System) that call `get_character()` without defensive try/catch would crash at an unexpected point.
+
+**AC-NPC-022 — Inverted act range produces a skipped window, not an evaluation error** `BLOCKING`
+Given: a character has an availability window with `act_min: 5, act_max: 2` (inverted range).
+When: the catalog loads.
+Then: an assertion fires in debug identifying the character ID and window index; in release, the malformed window is skipped and a warning is logged. The character's remaining valid windows are evaluated normally.
+Failure: the malformed window is evaluated (producing unpredictable match behavior), or the catalog load throws.
+
+**AC-NPC-023 — Self-conflicting flag condition produces a permanently suppressed window** `BLOCKING`
+Given: a character has an availability window where `required_flag` and `blocked_by_flag` are the same flag ID (e.g., both `"scene_act2_started"`).
+When: the catalog loads.
+Then: an assertion fires in debug identifying the character ID, window index, and conflicting flag name; in release, the window is treated as permanently suppressed and a warning is logged. The character's remaining windows evaluate normally.
+Failure: the window sometimes evaluates to true (when the flag is unset), producing unintended character presence in a state the author intended to be unreachable.
+
+**AC-NPC-024 — `get_characters_at_location()` returns an empty array, not `null`, when no characters are present** `BLOCKING`
+Given: a location where no character has an availability window matching the current act and world_state (or all matching characters are departed).
+When: `get_characters_at_location(location_id, act, world_state)` is called.
+Then: the function returns an empty `String[]`, not `null`.
+Failure: the function returns `null` — downstream callers iterating the result without a null-check will crash.
+
+**AC-NPC-025 — Uninitialized `DialogueMemory` entry returns `trust_baseline` for first-encounter gate evaluation** `BLOCKING`
+Given: an artwork has `artist_relationship_gate: { npc_id: "X", min_trust: 40 }`. Character X has `trust_baseline: 45`. The player has never encountered character X (no `DialogueMemory` entry exists).
+When: the Acquisition System evaluates the gate.
+Then: gate evaluation uses `trust_stored = 45` (initialized from `trust_baseline` on demand by `DialogueMemory`). No null or negative value is passed to the comparator. The gate is satisfied (`45 ≥ 40`).
+Failure: `trust_stored` is `null` or `0` for an unencountered character — causing incorrect gate evaluation on first-encounter acquisition checks.
+
+**AC-NPC-026 — Shadowed availability window emits a load-time warning** `ADVISORY`
+Given: a character has two availability windows with identical `act_min`, `act_max`, `required_flag`, and `blocked_by_flag` (the second can never be reached).
+When: the catalog loads.
+Then: a warning is logged identifying the character ID and the indices of both windows. In debug builds, an assertion fires.
+Failure: no warning is produced — the shadowed window is permanently invisible to authors during development.
+
+**AC-NPC-027 — Absent `angle` field emits a load-time warning** `ADVISORY`
+Given: a character JSON file has no `angle` field, or `angle` is an empty string.
+When: the catalog loads.
+Then: a warning is logged identifying the character ID. The character loads normally.
+Failure: the system either crashes on missing `angle` (too strict), or loads silently without any indication that the production quality gate (Rule 4.1) cannot be satisfied (too permissive).
+
+**AC-NPC-028 — Background asset resolves to an existing file for the authored `background_time_of_day` variant** `ADVISORY`
+Given: a character definition specifies a `background_asset_root` and `background_time_of_day`.
+When: the catalog finishes loading (`_ready()` completes).
+Then: the expected background file (`{background_asset_root}_{background_time_of_day}.webp`) is confirmed to exist; a missing file generates a named warning log identifying the character ID and missing path.
+Failure: a missing background file is not detected until the Dialogue System attempts to render it mid-session.
+
+**AC-NPC-029 — `ambient_sfx_palette: null` does not error the Dialogue System** `ADVISORY`
+Given: a character definition has `ambient_sfx_palette: null`.
+When: the Dialogue System accesses the character definition at session load.
+Then: no error or exception is thrown. The Dialogue System proceeds without ambient SFX for this session (no palette is resolved; no Audio System call is made).
+Failure: a null `ambient_sfx_palette` causes an exception in the Dialogue System's audio setup path — a field used only for MVP characters without an assigned palette should not be a crash source.
+
+**AC-NPC-030 — `ambient_sfx_palette`, when present, conforms to the naming convention** `ADVISORY`
+Given: a character definition has a non-null `ambient_sfx_palette` value.
+When: the catalog loads.
+Then: the value is `snake_case`, 40 characters or fewer, and non-empty. Any value failing these checks is logged with the character ID and field value.
+Failure: a malformed palette identifier reaches the Audio System at runtime, producing a resolution failure that cannot be diagnosed without tracing back to the source character definition.
+
 ## Open Questions
 
-**OQ-1 — Departure authoring mechanism and tooling**
-Rule 7 specifies that departure is authored in act-specific definition variant files triggered by a catalog reload at act boundaries. How are act-variant files structured and identified? Options: (a) naming suffix convention (`marco_ruiz_act3.json` replaces `marco_ruiz.json` at act 3), (b) a single character file with an `act_variants[]` array containing per-act overrides, (c) a separate directory per act (`assets/data/characters/act3/marco_ruiz.json`). The resolution affects content pipeline, tooling, and the reload mechanism. Must be answered before the first character with a narrative departure is authored. *Owner: Technical Director + Narrative pipeline authoring.*
+**OQ-1 — Departure authoring mechanism and tooling** *(RESOLVED — 2026-04-25)*
+**Decision**: Option (a) — separate file per variant named `[npc_id]_act[N].json` (e.g., `marco_ruiz_act3.json`). Full convention documented in Rule 7.1. This decision cascades into the Scene/Act System GDD (reload trigger mechanism must reference this path convention) and the content pipeline tooling spec. Must be documented in the Scene/Act GDD before that system is authored.
 
 **OQ-2 — `angle` field quality gate enforcement**
 The `angle` field is a mandatory production quality gate (Rule 4.1). The test ("could this angle produce a scene I haven't written yet?") is a human editorial judgment, not a machine check. What is the actual gate mechanism? Options: (a) writer peer review before character definition is merged, (b) producer sign-off at content milestones, (c) a structural format convention (e.g., `[want] | [behavioral expression]`) enabling partial automated validation. Without a process answer, the quality gate exists on paper only. *Owner: Narrative Director + Producer.*
