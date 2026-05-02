@@ -177,6 +177,8 @@ Evaluation: a character's outbound trigger is active if the current act is in ra
 
 3.5 **Aspirant vs. scene member**: `aspirant` is the only role that does not presuppose scene membership. An aspirant character is known to scene insiders as someone trying to get in — present at events, not fully trusted, social capital still unverified. Their lower `trust_baseline` band (20–40) reflects the friction of unverified reputation. An aspirant may transition to another primary role at an act boundary via act variant file (Rule 7.1) when their arc resolves — this is the most common use of act-boundary role changes.
 
+**`low` band authoring restriction**: Aspirant characters must not author a `low` interstitial band. The `low` band is designed for relationships that have gone cold; an aspirant's `trust_baseline` floor (20–40) means first-encounter `trust_stored` may fall within the `low` selection range (≤30), but an aspirant's unavailability on first encounter must read "not yet in" rather than "no longer welcome." Leave the `low` band absent for all aspirant characters. This is an authoring discipline constraint, not a system-validated rule — the load-time normalizer does not check role-based band restrictions.
+
 ---
 
 **4. The `angle` Field**
@@ -209,8 +211,8 @@ Both gates must pass before a character is implementation-ready.
 ```
 AvailabilityWindow {
     location_id:    String    // where the character is findable in this window
-    act_min:        int       // inclusive lower bound of act range
-    act_max:        int       // inclusive upper bound of act range
+    act_min:        int       // inclusive lower bound of act range (minimum 1)
+    act_max:        int?      // inclusive upper bound; null = no upper bound (character available indefinitely)
     required_flag:  String?   // world_state flag that must be SET for this window to apply; null = no requirement
     blocked_by_flag: String?  // world_state flag that, if SET, suppresses this window; null = no suppression
 }
@@ -250,7 +252,14 @@ AvailabilityWindow {
 
 6.3 When an `ArtworkItem` has `artist_relationship_gate: null`, there is no gate — acquisition is gated on discovery state only (per Artwork System rules).
 
-6.4 When a character has `is_permanently_departed = true`, any `artist_relationship_gate` referencing their `npc_id` is treated as satisfied regardless of trust or flag state. The Acquisition System calls `is_character_departed(npc_id)` to check before gate evaluation. **Design rationale (Pillar 4 — Flow Over Friction):** An artist's work must never become permanently inaccessible after their narrative departure. The equity implication — that a player who never invested in the relationship receives the same post-departure access as one who did — is acknowledged and accepted. The acquisition gate paces the relationship arc; once an artist has permanently departed, that arc is closed and pacing no longer applies. This is not a workaround; it is a deliberate Pillar 4 decision.
+6.4 When a character has `is_permanently_departed = true`, the acquisition gate is **conditionally bypassed**:
+- If `gate == null` or `gate.min_trust == null`: the gate is fully satisfied — no trust threshold existed, so departure changes nothing.
+- If `gate.min_trust` is specified: the gate is satisfied only if `trust_stored(npc_id) >= gate.min_trust` at evaluation time. A player who never reached the trust threshold before the character departed cannot acquire trust-gated artworks post-departure — the relationship required for that artwork was never built.
+- `required_flag` conditions are unconditionally bypassed on departure: the dialogue paths that would set those flags are no longer accessible once a character has left the narrative.
+
+The Acquisition System calls `is_character_departed(npc_id)` before gate evaluation and applies this conditional logic. See NPC-3 formula.
+
+**Design rationale (Pillar 4 — Flow Over Friction + relationship investment):** Two concerns are balanced here. First, an artist's work must not become permanently inaccessible due to unavoidable narrative departures — a player who invested in a relationship should not be punished by the story closing around them. Second, the acquisition gate's purpose is to pace relationship investment; unconditionally bypassing it on departure would reward a deliberate non-engagement strategy (ignore artists until they depart, acquire freely) that inverts the core loop. The conditional bypass resolves both: players who built the relationship retain access; players who did not invest do not receive a windfall from the departure.
 
 ---
 
@@ -261,6 +270,8 @@ AvailabilityWindow {
 **Act variant file convention**: Act-specific overrides are stored as `res://assets/data/characters/[npc_id]_act[N].json`. The base definition is `res://assets/data/characters/[npc_id].json` (always present; reflects the character's act 1 state). At act transition N, the Scene/Act System attempts to load `res://assets/data/characters/[npc_id]_act[N].json` — if found, it is merged onto the base definition (variant fields overwrite base fields; unspecified fields retain base values) and the merged result replaces the catalog entry. If not found, the base definition is retained (see EC-21). A departure variant therefore only needs to specify `is_permanently_departed: true` and a new `interstitial_lines` array — all other fields inherit from the base.
 
 Only one variant file per character per act is permitted. The base file is never modified at runtime.
+
+**Departure revision tracking (authoring-doc only)**: To prevent untracked second-pass content, departure variant files should include a `pending_departure_revision_acts` field — an array of act numbers at which a revised `interstitial_lines.neutral` is planned. This field is not read by the NPC System at runtime; it is authoring documentation only. Example: `"pending_departure_revision_acts": [4, 5]` signals that acts 4 and 5 each need a revised departure line array authored. A tooling validator may surface characters whose `pending_departure_revision_acts` contains the current act but whose variant file for that act has not been authored. Without this field, planned departure arc revisions have no structural anchor and are at high risk of shipping incomplete on an indie timeline.
 
 7.2 The Scene/Act System is responsible for triggering the character catalog reload at act boundaries. The NPC System exposes no runtime write API for departure — the permanent record is updated by swapping the authored definition, not by mutating in-memory state.
 
@@ -372,7 +383,7 @@ window_match(W, current_act, world_state) =
     AND blocked_flag_clear(W, world_state)
 
 where:
-    act_in_range             = (current_act >= W.act_min) AND (current_act <= W.act_max)
+    act_in_range             = (current_act >= W.act_min) AND (W.act_max == null OR current_act <= W.act_max)
     required_flag_satisfied  = (W.required_flag == null) OR (world_state[W.required_flag] == true)
     blocked_flag_clear       = (W.blocked_by_flag == null)
                                OR (W.blocked_by_flag NOT IN world_state)
@@ -384,7 +395,7 @@ where:
 **Notes:**
 - Missing flags in `world_state` are treated as `false` (not set).
 - All three conditions are AND-joined — a window that partially matches is a non-match.
-- **Act indexing**: Acts are 1-indexed. `act_min` must be ≥ 1 (enforced at load time). `current_act = 0` is not a valid game state. `act_max` should not exceed the game's total act count — this cannot be enforced at catalog load time without a defined constant, but is a required authoring convention (see Tuning Knobs).
+- **Act indexing**: Acts are 1-indexed. `act_min` must be ≥ 1 (enforced at load time). `current_act = 0` is not a valid game state. `act_max: null` means the window has no upper bound — the character is available from `act_min` through the end of the game. `act_max` (when not null) should not exceed the total act count — this cannot be enforced at catalog load time without a defined constant, but is a required authoring convention (see Tuning Knobs). Prefer `act_max: null` over large sentinel values (e.g., `999`) to express "available indefinitely."
 
 ---
 
@@ -419,8 +430,11 @@ resolve_location(character, current_act, world_state) =
 Determines whether an `artist_relationship_gate` on an `ArtworkItem` is satisfied for a given NPC.
 
 ```
-gate_satisfied(gate, npc_id) =
-    if is_character_departed(npc_id): return true
+gate_satisfied(gate, artwork_id) =
+    npc_id = gate.npc_id
+    if is_character_departed(npc_id):
+        if gate == null OR gate.min_trust == null: return true
+        return trust_stored(npc_id) >= gate.min_trust   // conditional bypass — see Rule 6.4
     if gate == null: return true
     trust_ok  = (gate.min_trust == null) OR (trust_stored(npc_id) >= gate.min_trust)
     flag_ok   = (gate.required_flag == null) OR (npc_flags(npc_id)[gate.required_flag] == true)
@@ -431,17 +445,17 @@ gate_satisfied(gate, npc_id) =
 
 **Inputs:**
 - `gate` — the `artist_relationship_gate` object from `ArtworkItem` (may be `null`)
-- `npc_id` — the artist's `npc_id`
+- `artwork_id` — the calling artwork's ID, used only for error logging
 - `trust_stored(npc_id)` — the accumulated trust value from `DialogueMemory` (not `trust_effective`)
 - `npc_flags(npc_id)` — the flag dictionary from `DialogueMemory` for this character
 - `is_character_departed(npc_id)` — from the NPC System Read API
 
 **Notes:**
+- `npc_id` is extracted from `gate.npc_id` internally — it is not a separate parameter. The Acquisition System passes only `gate` and `artwork_id`.
 - The gate uses `trust_stored`, not `trust_effective`. Acquisition is a permanent relationship threshold; it must reflect the actual accumulated relationship, not a noise-band fluctuation.
-- If both `min_trust` and `required_flag` are present, both must be satisfied (AND-joined).
-- A departed artist bypasses the gate entirely — their work becomes available regardless of relationship state. This is an explicit **Pillar 4 (Flow Over Friction)** decision: an artist's work must never become permanently inaccessible after their narrative departure. See Rule 6.4 for full rationale.
-- **Unknown `npc_id`**: If `npc_id` is not found in the catalog (i.e., `is_valid_npc_id(npc_id)` returns `false`), log an error identifying the unknown ID and the calling artwork's `id`, and return `false` (gate unsatisfied — acquisition blocked). Do not proceed to trust/flag evaluation. An unknown `npc_id` in `artist_relationship_gate` is always an authoring error; it must not silently pass the gate.
-- **Parameter note**: `npc_id` must equal `gate.npc_id`. The Acquisition System must assert this before calling `gate_satisfied`. In debug builds, the function asserts `npc_id == gate.npc_id` at entry.
+- If both `min_trust` and `required_flag` are present and the character is not departed, both must be satisfied (AND-joined).
+- A departed artist triggers the conditional bypass (Rule 6.4): `required_flag` is unconditionally bypassed; `min_trust` is bypassed only if `trust_stored(npc_id) >= gate.min_trust`.
+- **Unknown `npc_id`**: If `gate.npc_id` is not found in the catalog (i.e., `is_valid_npc_id(gate.npc_id)` returns `false`), log an error identifying the unknown npc_id and the `artwork_id`, and return `false` (gate unsatisfied — acquisition blocked). An unknown `npc_id` in `artist_relationship_gate` is always an authoring error; it must not silently pass the gate.
 
 ### NPC-4 — Characters at Location Aggregation
 
@@ -530,14 +544,18 @@ If the caller passes `null` rather than an empty dictionary: treat as an empty d
 **EC-12 — Blocker wins when both `required_flag` and `blocked_by_flag` are set**
 If both `required_flag` and `blocked_by_flag` are non-null and both flags are set in `world_state`, the window evaluates to no-match. The blocker wins. All three conditions of NPC-1 are AND-joined; a set `blocked_by_flag` suppresses the window regardless of the `required_flag` state.
 
-**EC-13 — Window shadow by authoring order (superset detection)**
-A high-priority window (earlier in the list) **superset-shadows** a later window if it matches a superset of the later window's conditions, making the later window permanently unreachable. Detection algorithm: Window A (index i) superset-shadows Window B (index j, j > i) if all three hold: (1) `A.act_min ≤ B.act_min AND A.act_max ≥ B.act_max` (A's act range contains B's), (2) `A.required_flag == null OR A.required_flag == B.required_flag` (A's required condition is at least as permissive), (3) `A.blocked_by_flag == null OR A.blocked_by_flag == B.blocked_by_flag` (A's block condition is at least as permissive). When all three hold, A will always win over B whenever B's conditions are met — B is permanently dead.
+**EC-13 — Window shadow by authoring order (superset detection — bidirectional)**
+Superset shadowing occurs when one window is permanently unreachable because another window always wins first. This can happen in **both directions** — not only when an earlier window is more permissive than a later one.
 
-Example: window at index 0 covering acts 1–5 with no flags superset-shadows a window at index 1 covering act 3 with `required_flag: "scene_act3_started"` — even when the flag is set, A wins.
+**Forward shadow (A shadows B):** Window A (index i) superset-shadows Window B (index j, j > i) if all three hold: (1) `A.act_min ≤ B.act_min AND (A.act_max == null OR (B.act_max != null AND A.act_max >= B.act_max))` (A's act range contains B's), (2) `A.required_flag == null OR A.required_flag == B.required_flag` (A's required condition is at least as permissive), (3) `A.blocked_by_flag == null OR A.blocked_by_flag == B.blocked_by_flag` (A's block condition is at least as permissive). When all three hold, A always wins over B — B is permanently dead.
 
-EC-7 catches the identical-condition case (both windows share exact values). EC-13 catches the superset case (A is strictly more permissive). Both are shadow detection; they differ in specificity.
+**Inverse shadow (B shadows A):** Window B (index j, j > i) inversely shadows Window A (index i) if B is strictly more permissive than A in at least one condition AND B's act range contains A's. Because first-match-wins uses authoring order, A (earlier) is evaluated first — but if B is always at least as permissive as A in every evaluated condition, A appears reachable only when its conditions differ from B's. The critical case: A has `required_flag: "x"` and B has `required_flag: null`. When "x" is set, A matches first (correct). When "x" is not set, B matches instead of A (correct). A is not dead — it is the conditional case. **However**: if A's act range is a subset of B's AND B is unconditional (null flags), then in every situation where A would match, B also matches and wins (because B is earlier... wait — B is later in this case). If B is *later* (j > i) but more permissive, B is never reached when A matches. A shadows B in the forward direction. The inverse case only produces dead content when an unconditional window appears *later* than a conditional window with the same act range — in which case the conditional window (A, earlier) always fires first, making the unconditional fallback (B, later) dead. This is EC-7 or forward-shadow EC-13. The true authoring mistake is placing a conditional window *after* an unconditional window of equal or wider act range — that is the forward-shadow case above.
 
-**Assert in debug** with the character ID, shadow type ("superset"), the shadowing window's index, and the shadowed window's index. In release, log a warning. This is the most likely silent authoring error for complex characters with multiple conditional windows. See AC-NPC-026.
+Example (forward shadow): Window 0 = acts 1–5, no flags. Window 1 = act 3, `required_flag: "scene_act3_started"`. Window 0 always fires for acts 1–5; Window 1 is permanently dead even when the flag is set.
+
+EC-7 catches the identical-condition case. EC-13 catches the forward-superset case. Both are shadow detection; they differ in specificity. The inverse-shadow concern is real but resolves to the same forward-shadow algorithm when applied symmetrically: for each pair (i, j) where i ≠ j, check whether the earlier window unconditionally shadows the later. If i < j and A (earlier) is at least as permissive as B in all conditions with A's act range containing B's, flag it.
+
+**Assert in debug** with the character ID, shadow type (`"superset"`), the shadowing window's index, and the shadowed window's index. In release, log a warning. This is the most likely silent authoring error for complex characters with multiple conditional windows. See AC-NPC-026.
 
 ---
 
@@ -644,9 +662,9 @@ The NPC / Character System sits in the Foundation layer — it has no upstream d
 | Knob | Location | Default | Safe Range | Gameplay Effect |
 |---|---|---|---|---|
 | `trust_baseline` | Per-character authored field in `[npc_id].json` | Varies by role (see Role Taxonomy defaults) | 0–100 | Sets the starting relationship floor with each character. Higher values allow earlier access to trust-gated artworks; lower values require more dialogue investment before acquisition unlocks. |
-| `npc_consistency` | Per-character authored field in `[npc_id].json` | Varies by character personality | 10–100 | Controls trust noise in Dialogue System Formula 6: `trust_noise = (100 - npc_consistency) / 10`. `randi_range(-trust_noise, trust_noise)` uses **inclusive bounds on both ends** (e.g., `npc_consistency = 10` → noise uniform over {-9, …, +9}). High consistency (100) → noise ±0; (80) → noise ±2; a predictable character whose trust gates are stable. Low consistency (10–30) → noise ±9; a mood-driven character whose trust gates fluctuate session to session. **Do not set below 10.** |
+| `npc_consistency` | Per-character authored field in `[npc_id].json` | Varies by character personality | 10–100 | Controls trust noise in Dialogue System Formula 6: `trust_noise = (100 - npc_consistency) / 10`. `randi_range(-trust_noise, trust_noise)` uses **inclusive bounds on both ends** (e.g., `npc_consistency = 10` → noise uniform over {-9, …, +9}). High consistency (100) → noise ±0; (80) → noise ±2; a predictable character whose trust gates are stable. Low consistency (10–30) → noise ±9; a mood-driven character whose trust gates fluctuate session to session. **Do not set below 10.** **Effective tuning resolution**: because the formula uses integer division, `npc_consistency` has 10 discrete noise levels, not 91. Values 10–19 all produce `trust_noise = 9`; values 20–29 produce `trust_noise = 8`; and so on in 10-point bands. Authoring `npc_consistency = 45` and `npc_consistency = 41` produces identical noise — tune in increments of 10 for meaningful effect. |
 | `availability_windows` count | Per-character authored field | Varies | 1–8 windows | More windows → more complex availability pattern, higher authoring cost, higher risk of EC-7 window shadows. Characters with more than 5 windows should be reviewed for simplification. |
-| `act_min` / `act_max` spread | Per window in `[npc_id].json` | Varies | `act_min` ≥ 1; `act_max` ≤ total act count | Wide windows (3+ acts) are permissive; narrow windows (1 act) create tight availability pressure. Narrow windows on key acquisition characters increase puzzle difficulty; widen if playtesting shows the acquisition loop is frustrating. |
+| `act_min` / `act_max` spread | Per window in `[npc_id].json` | Varies | `act_min` ≥ 1; `act_max` ≤ total act count or `null` | Wide windows (3+ acts) are permissive; narrow windows (1 act) create tight availability pressure. Use `act_max: null` for "always available from `act_min` onward" — preferred over sentinel values like `999`. Narrow windows on key acquisition characters increase puzzle difficulty; widen if playtesting shows the acquisition loop is frustrating. |
 | `artist_relationship_gate.min_trust` | Per artwork in `ArtworkItem` | null (no gate) | 0–100; null to disable | Trust threshold for artwork acquisition. Recommended: 40–60 for mid-tier artworks (2–3 positive dialogue sessions), 65–80 for marquee pieces (significant relationship investment). Values above 85 are effectively "completionist only" given typical trust delta caps. |
 | Role taxonomy `trust_baseline` bands | Authored convention (not an enforced config field) | See Role Taxonomy table | Artist: 30–55; Dealer: 35–60; Collector: 40–65; Critic: 30–50; Connector: 45–70; Operator: 25–50; Aspirant: 20–40 | These are authoring conventions, not enforced constraints. Deliberate outliers are permitted for specific character designs but must be documented in the character's `voice_notes`. |
 | `background_time_of_day` | Per-character authored enum | `afternoon` (implicit default) | `morning` / `afternoon` / `night` | Affects tone of dialogue scenes through background art variant. An authoring decision about character personality — not a gameplay tuning knob. Listed here because it shapes perceived character and should be chosen intentionally, not left as default. |
@@ -697,6 +715,8 @@ State shifts must be readable without a tooltip. Test: a player describes the ch
 - Enter `warm`: `trust_effective ≥ 65`. Maintain `warm`: `trust_effective ≥ 60`.
 - Enter `cold`: `trust_effective ≤ 25`. Maintain `cold`: `trust_effective ≤ 30`.
 The Dialogue System implements this rule using the prior session's resolved state as the baseline. **First-encounter initialization**: on first encounter with a character (no prior session), the baseline portrait state is `neutral` — hysteresis has no prior state to carry forward. Thresholds are authored here; implementation lives in the Dialogue System.
+
+**Threshold relationship to `interstitial_lines` band selection**: The `warm` interstitial band activates at `trust_stored ≥ 60` (matching `WARM_MAINTAIN`), while the portrait warm state enters at `trust_effective ≥ 65` (`WARM_ENTER`). This 5-point gap is intentional: interstitial band selection uses `trust_stored` — the stable accumulated relationship — while portrait state uses `trust_effective` — the current session's perception. At `trust_stored` 60–64, the relationship has crossed into warm territory but the character's session-level read has not yet committed to warm. An unavailability line reflects who you are to each other; a portrait reflects who they're perceiving you as right now. These can legitimately diverge.
 
 **Consistency requirements**: Same clothing, same silhouette, same dithering technique across all four states. A state drawn by a second artist must pass consistency review against the primary `neutral` state before integration.
 
@@ -882,6 +902,13 @@ Fixture requirement: both sub-cases (`{}` and `{ "neutral": [] }`) must use sepa
 Failure: `null` returned; normalization at read time; fallback indistinguishable in debug; crash.
 Invariant (shared by 003a and 003b): a `CharacterDefinition` returned by `get_character()` always has `interstitial_lines.neutral` as a non-empty array. Absent `low`/`warm` bands are valid; callers fall back to `neutral`.
 
+**AC-NPC-003c — Partial `neutral` band (1–2 entries) loads with a warning, not an error** `ADVISORY`
+Given: a character JSON file has `interstitial_lines: { "neutral": ["Only one line."] }` (a present but below-recommended entry count).
+When: the NPC System parses the character JSON at load time.
+Then: the definition loads successfully; `CharacterDefinition.interstitial_lines.neutral` returns `["Only one line."]`; a warning is logged identifying the character ID and the actual entry count. The load proceeds normally — 1–2 entries are not normalized to fallback.
+Failure: the system treats a 1-entry neutral band as an error and substitutes `INTERSTITIAL_FALLBACK` (incorrect — the band is present and authored; it is shallow, not absent); or loads silently with no warning (authors receive no signal that the rotation will feel thin at 3+ visits).
+Note: this case is distinct from AC-NPC-003a (absent field) and AC-NPC-003b (empty field). The system treats the 1–2 entry case as a content quality warning, not a data error.
+
 **AC-NPC-004 — `npc_consistency` out-of-range is clamped, not passed through** `BLOCKING`
 Given: a character JSON file has `npc_consistency: 0` (below the minimum of 10).
 When: the catalog loads.
@@ -951,28 +978,47 @@ Then: `get_character("test_npc").interstitial_lines.neutral` returns `["They're 
 Failure: `["Base line."]` is returned; or `DEPARTURE_FALLBACK` is not used.
 Note (shared by 011b and 011c): the Dialogue System's per-band rotation index reset on departure (Rule 7.5) is the Dialogue System's responsibility and is tested in the Dialogue System GDD's acceptance criteria — not here.
 
+**AC-NPC-011d — Departure variant merge is field-level: base optional bands are absent after reload** `BLOCKING`
+Fixture: character `test_npc` has base `interstitial_lines: { "neutral": ["Base neutral."], "warm": ["Base warm."] }`. Act-N departure variant specifies `interstitial_lines: { "neutral": ["Departure line."] }` — a `warm` band is not present in the variant.
+When: the act-boundary reload fires.
+Then: `get_character("test_npc").interstitial_lines` has `neutral = ["Departure line."]` and no `warm` key (or `warm = null`). The base character's `warm` band is not present in the merged result.
+Failure: `get_character("test_npc").interstitial_lines.warm` returns `["Base warm."]` — a band-level merge preserved the base character's warm lines on a departed character. At `trust_stored ≥ 60`, the Dialogue System would show warm-register lines for a character who has permanently left the narrative. The `interstitial_lines` object is replaced atomically (field-level merge per Rule 7.1), not merged band by band.
+
 **AC-NPC-012 — Departure is irreversible across act variants** `BLOCKING`
 Given: act 2's definition has `is_permanently_departed: true`; act 3's definition (authored in error) sets `is_permanently_departed: false`.
 When: the act transitions to act 3 and the catalog reloads.
 Then: (1) `is_character_departed(npc_id)` still returns `true`; (2) `get_character_location(npc_id, act=3, world_state={})` returns `null`; (3) `get_characters_at_location(any_location, act=3, world_state={})` does not include `npc_id`; and (4) an authoring error is logged naming the character ID and act number.
 Failure: the character reappears in act 3 — any of the above assertions fail.
-Test infrastructure note: assertion (4) requires log capture. The test harness must redirect `push_error()`/`print_err()` output to a capturable buffer before triggering the act transition, then assert the buffer contains both the character ID and act number. GUT (Godot Unit Testing) supports log capture via `gut.p()` interception or a custom logger mock.
+Test infrastructure note: assertion (4) requires log capture. The test harness must redirect `push_error()`/`print_err()` output to a capturable buffer before triggering the act transition, then assert the buffer contains both the character ID and act number. **Spike required before implementing this assertion**: GUT does not natively intercept `push_error()` — `gut.p()` is GUT's print function, not a `push_error()` capture mechanism. Before treating assertion (4) as blocking-testable, validate the exact GUT + Godot 4.6 mechanism for capturing `push_error()` output in headless test mode, or specify the custom logger mock required. If the spike shows this is not feasible without significant infrastructure, downgrade assertion (4) to advisory and document the limitation.
 
 ---
 
 ### Acquisition Gate
 
-**AC-NPC-013 — Departed artist unconditionally satisfies any acquisition gate** `BLOCKING`
-Given: an artwork has `artist_relationship_gate: { npc_id: "X", min_trust: 80, required_flag: "trust_moment" }`, character X is permanently departed, and the player has `trust_stored: 30` with the required flag unset.
-When: the Acquisition System evaluates the gate.
-Then: `gate_satisfied` returns `true`.
-Failure: `gate_satisfied` returns `false` despite `is_character_departed("X")` returning `true` — the artwork becomes permanently locked after departure.
+**AC-NPC-013 — Departed artist conditional bypass: trust-gated artworks require earned trust; ungated artworks are unconditional** `BLOCKING`
+This AC tests NPC-3's conditional departure bypass (Rule 6.4). It does not test Acquisition System gate orchestration — it tests the `gate_satisfied` formula's departure branch.
 
-**AC-NPC-014 — Gate evaluation uses `trust_stored`, not `trust_effective`** `BLOCKING`
-Given: a gate requires `min_trust: 60`. The player has `trust_stored: 62` and `trust_effective: 54` (session noise).
-When: the Acquisition System evaluates the gate.
-Then: the gate is satisfied (`62 >= 60`).
-Failure: the gate uses `trust_effective: 54` and returns unsatisfied — a player who earned the relationship cannot acquire the work due to a session noise fluctuation. This is an explicit NPC-3 implementation constraint, not a tuning decision.
+**Fixture A — ungated (null min_trust)**: artwork has `artist_relationship_gate: { npc_id: "X", min_trust: null, required_flag: "trust_moment" }`, character X is permanently departed, player `trust_stored = 0`.
+When: `gate_satisfied` evaluates.
+Then: returns `true`. No `min_trust` threshold exists; departure unconditionally satisfies this gate. `required_flag` is bypassed on departure regardless.
+
+**Fixture B — trust threshold not met at departure**: artwork has `artist_relationship_gate: { npc_id: "X", min_trust: 80 }`, character X is permanently departed, player `trust_stored = 30`.
+When: `gate_satisfied` evaluates.
+Then: returns `false`. The player never earned the relationship threshold (`30 < 80`); departure does not grant retroactive access.
+
+**Fixture C — trust threshold met at departure**: same artwork, same departed character, player `trust_stored = 82`.
+When: `gate_satisfied` evaluates.
+Then: returns `true`. Player had earned the relationship (`82 >= 80`); departure does not remove earned access.
+
+Failure (any fixture): wrong return value — either permanently locking an artwork the player earned, or granting post-departure windfall access to a relationship that was never built.
+
+**AC-NPC-014 — NPC-3 formula uses `trust_stored`, not `trust_effective`** `BLOCKING`
+NPC-3 explicitly requires `trust_stored(npc_id)` for threshold evaluation. This AC verifies that the formula's trust source contract is respected.
+Given: a gate with `min_trust: 60`; `trust_stored = 62`; `trust_effective = 54` (session noise has reduced the perceived trust below threshold).
+When: `gate_satisfied(gate, artwork_id)` evaluates for a non-departed character.
+Then: `trust_ok = true` (`62 >= 60`); gate is satisfied.
+Failure: the implementation uses `trust_effective = 54`, returning `false` — a player who accumulated the relationship (`trust_stored = 62`) is blocked from acquisition by a session noise fluctuation. NPC-3 specifies `trust_stored`; use of `trust_effective` is a formula implementation error.
+Note: the Acquisition System is responsible for sourcing `trust_stored` from `DialogueMemory` and passing it as input to `gate_satisfied`. The NPC System's responsibility (per NPC-3 formula) is to specify which value is used — this AC tests that the specification is followed.
 
 ---
 
@@ -1108,12 +1154,10 @@ When: the catalog loads.
 Then: an assertion fires in debug identifying the character ID; in release, the predicate is treated as permanently inactive (outbound trigger never fires) and a warning is logged. The character's other data loads normally.
 Failure: the predicate is evaluated with `act_min: 0` — making the trigger potentially active from a non-existent game state — or the catalog load throws. Consistent validation across all predicate types (`AvailabilityWindow` and `OutboundContactPredicate`) is required. Equivalent to AC-NPC-033.
 
-**AC-NPC-035 — `guarded` overrides all other portrait states when a TL-locked choice is present** `BLOCKING`
-Given: a character is in the current beat with `trust_stored = 55` (neutral band; warm threshold not met) AND at least one dialogue option in the beat has `required_trust = 70` (a TL-locked choice, since `55 < 70`).
-When: the Dialogue System queries the NPC System for the portrait state to render.
-Then: the NPC System returns `guarded`. The state is not `neutral` (which `trust_stored = 55` would produce without TL-lock detection) and not `warm` (which `trust_effective` could qualify for transiently).
-Supplemental — priority over `cold`: Given a second fixture where `trust_stored = 20` (below COLD_ENTER=25) AND a TL-locked choice is present. When the portrait state is evaluated. Then the NPC System returns `guarded`, not `cold`. The `guarded > cold` priority rule holds even when cold-enter threshold is met.
-Failure: portrait resolves to `neutral`, `warm`, or `cold` when a TL-locked choice is present. The TL-locked choice definition — a dialogue option in the current beat where `trust_stored < required_trust` for that option — must be evaluated against `trust_stored`, not `trust_effective`.
+**AC-NPC-035 — `guarded` portrait priority behavior** *(relocated to Dialogue System GDD)*
+The behavioral tests for `guarded`-overrides-cold, `guarded`-overrides-warm, and `guarded`-overrides-neutral portrait priority belong in the Dialogue System GDD. Per the AC Ownership Rule, portrait state evaluation — including TL-locked choice detection and priority resolution — is Dialogue System logic. The NPC System's contribution is the definition of the `guarded` state and the TL-locked choice definition in the portrait states table; both are authored data-contract items, not runtime evaluation tests.
+
+The Dialogue System GDD must include priority tests for all four `guarded`-vs-other-state combinations before the portrait system is marked implementation-ready. Those tests must cross-reference the `guarded` state definition and the TL-locked choice definition in this GDD's portrait states table. The data-contract test for threshold constants (AC-NPC-031) remains in this GDD.
 
 ## Open Questions
 

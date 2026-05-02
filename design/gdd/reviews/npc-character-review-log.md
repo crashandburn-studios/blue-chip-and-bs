@@ -2,6 +2,15 @@
 
 ---
 
+## Review — 2026-05-02 — Verdict: NEEDS REVISION (revision completed same session)
+Scope signal: M
+Specialists: game-designer, systems-designer, creative-director (senior). qa-lead, narrative-director, godot-gdscript-specialist blocked by usage limits — findings supplemented by main reviewer.
+Blocking items: 5 confirmed + 1 user decision | Recommended: 7
+Summary: Sixth review. All 26 blockers from the fifth review (2026-05-01) confirmed resolved. New blockers: AC-NPC-035 ownership violation (NPC System has no portrait state evaluation function — AC relocated to Dialogue System GDD), NPC-3 phantom artwork_id parameter + redundant npc_id signature (formula redesigned to `gate_satisfied(gate, artwork_id)` with npc_id extracted internally), departure variant merge semantics missing AC (AC-NPC-011d added), aspirant trust_baseline floor creating first-encounter tone contradiction in `low` band (authoring restriction added to Rule 3.5), departure arc escalation with no structural tracking hook (`pending_departure_revision_acts` authoring field added). User decision on acquisition gate bypass: conditional bypass adopted (bypass applies only if `trust_stored >= min_trust` at departure time). Threshold gap between interstitial warm band (≥60) and portrait warm-enter (≥65) documented as intentional with rationale. EC-13 extended for bidirectional shadow detection. Total 16 edits applied in same session. Creative director estimates document should reach APPROVED on next review.
+Prior verdict resolved: Yes — all 26 items from 2026-05-01 fifth review confirmed resolved; this review found 5 new blockers (all resolved in same session).
+
+---
+
 ## Review — 2026-05-01 — Verdict: MAJOR REVISION NEEDED
 Scope signal: L
 Specialists: game-designer, systems-designer, qa-lead, narrative-director, art-director, godot-gdscript-specialist, creative-director (senior)

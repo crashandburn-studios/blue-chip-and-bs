@@ -1,7 +1,7 @@
 # Active Session State
 
-**Task**: NPC / Character System GDD — Fifth Revision Complete
-**Status**: All three waves complete. Ready for sixth design review.
+**Task**: NPC / Character System GDD — Sixth Review Revision Complete
+**Status**: 16-item revision pass complete. Ready for re-review or approval.
 **File**: design/gdd/npc-character.md
 **Completed**: 2026-05-02
 
