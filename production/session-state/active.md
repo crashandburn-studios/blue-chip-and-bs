@@ -1,7 +1,7 @@
 # Active Session State
 
 **Task**: NPC / Character System GDD — Fifth Revision In Progress
-**Status**: Wave 1 complete (B1–B5, E1–E3, F1 resolved). Wave 2 next.
+**Status**: Wave 1 complete (B1–B5, E1–E3, F1). Wave 2 complete (A1–A3, C1–C5). Wave 3 next.
 **File**: design/gdd/npc-character.md
 **Completed**: 2026-05-01
 
@@ -14,7 +14,8 @@
 - [x] Third review: 16 blockers found; 10 resolved session 1, 6 resolved session 2
 - [x] Fourth review: 26 new blockers — **MAJOR REVISION NEEDED (REJECT)**
 - [x] Fifth revision pass — Wave 1 complete (2026-05-02)
-- [ ] Fifth revision pass — Wave 2, 3 (see below)
+- [x] Fifth revision pass — Wave 2 complete (2026-05-02)
+- [ ] Fifth revision pass — Wave 3 (AC hygiene)
 
 ## Fourth Review Findings — 26 Blockers in 6 Clusters
 
