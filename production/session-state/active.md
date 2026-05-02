@@ -1,9 +1,9 @@
 # Active Session State
 
-**Task**: NPC / Character System GDD — Fifth Revision In Progress
-**Status**: Wave 1 complete (B1–B5, E1–E3, F1). Wave 2 complete (A1–A3, C1–C5). Wave 3 next.
+**Task**: NPC / Character System GDD — Fifth Revision Complete
+**Status**: All three waves complete. Ready for sixth design review.
 **File**: design/gdd/npc-character.md
-**Completed**: 2026-05-01
+**Completed**: 2026-05-02
 
 ## Progress
 
@@ -15,7 +15,7 @@
 - [x] Fourth review: 26 new blockers — **MAJOR REVISION NEEDED (REJECT)**
 - [x] Fifth revision pass — Wave 1 complete (2026-05-02)
 - [x] Fifth revision pass — Wave 2 complete (2026-05-02)
-- [ ] Fifth revision pass — Wave 3 (AC hygiene)
+- [x] Fifth revision pass — Wave 3 complete (2026-05-02): D1–D5, AC-NPC-035, AC Ownership Rule, all recommended items
 
 ## Fourth Review Findings — 26 Blockers in 6 Clusters
 
@@ -96,8 +96,4 @@ Pause: spawn creative-director + narrative-director for Player Fantasy validatio
 
 ## Next Session
 
-Start with: `/design-review design/gdd/npc-character.md` is NOT the next step — revision pass first.
-
-Start Wave 1 directly (no skill needed, direct file edits). All Wave 1 items are non-design-decision fixes except F1 (taxonomy). Ask about F1 first, then batch all other Wave 1 fixes in one edit pass.
-
-Use `/clear` before starting.
+Run `/design-review design/gdd/npc-character.md` — fifth revision is complete, sixth review is the next step.
