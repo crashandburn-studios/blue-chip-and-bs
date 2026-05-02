@@ -2,6 +2,15 @@
 
 ---
 
+## Review — 2026-05-01 — Verdict: MAJOR REVISION NEEDED
+Scope signal: L
+Specialists: game-designer, systems-designer, qa-lead, narrative-director, art-director, godot-gdscript-specialist, creative-director (senior)
+Blocking items: 26 | Recommended: 9+
+Summary: Fourth pass. Prior six fixes (palette constraint, compositing spec, portrait state priority, AC-NPC-002/003/011 rewrites) resolved all six third-review blockers but introduced a direct contradiction in the compositing spec (focal zone "center-left quadrant" vs. horizontal anchor "left edge flush" — these describe different regions). Creative-director verdict: REJECT. Six clusters identified: (A) Player Fantasy collapse — interstitials and portrait states are both context-blind; 3–5 rotating lines with no trust-awareness or departure escalation path; guarded>cold priority rule asserted without Player Fantasy argument. (B) Compositing regression — focal zone/anchor contradiction, warm highlight zone unspecified, z-order in two documents, crop boundary ambiguous, no palette enforcement mechanism. (C) Authoring failure modes without detection — EC-13 misses superset shadows, OQ-2 angle gate still unenforced, Layer F contact_channel enum bakes undesigned Social Events vocabulary, OutboundContactPredicate has zero EC/AC coverage. (D) AC ownership not internalized after four passes — hysteresis ACs in wrong system, priority rule has no AC, AC-003 and AC-011b conflated. (E) Technical errors — `rand_int` doesn't exist in GDScript 4 (should be `randi_range`), `res://` prefix absent from all paths, signal subscriber discovery unspecified. (F) Role taxonomy gap — no slot for scene-adjacent/aspirant characters. Creative-director recommends wave-based revision: Wave 1 compositing + technical + taxonomy, Wave 2 Player Fantasy architecture, Wave 3 AC hygiene.
+Prior verdict resolved: Yes — all 6 items from 2026-04-26 third review confirmed resolved; this review found 26 new blockers.
+
+---
+
 ## Review — 2026-04-25 — Verdict: NEEDS REVISION
 Scope signal: L
 Specialists: game-designer, systems-designer, qa-lead, narrative-director, ux-designer, art-director, audio-director, creative-director (senior)
@@ -17,3 +26,12 @@ Specialists: game-designer, systems-designer, qa-lead, narrative-director, ux-de
 Blocking items: 6 | Recommended: 9+
 Summary: The architecture survives the re-review — catalog/session-state separation, 4-layer definition model, and pillar alignment all hold. The prior 12-item revision introduced a cluster of cross-GDD contract gaps: an `artist_relationship_gate` schema mismatch with the Artwork System GDD, a three-part `interstitial_lines` rotation cluster (missing API, unspecified index reset on departure, stale Dialogue System Rule 1.5), EC-3 fallback contradicting Rule 7.3, a missing `get_characters_at_location()` formula (NPC-4), OQ-1 departure variant format baked into ECs without being resolved, and a non-deterministic AC-NPC-016. All 6 blockers resolved in session: schema fix in Artwork GDD, rotation index contract finalized (Rule 7.5), Dialogue System GDD Rule 1.5 updated, DEPARTURE_FALLBACK constant defined, NPC-4 formula added, OQ-1 resolved as option (a) `[npc_id]_act[N].json`, AC-NPC-016 rewritten with catalog_reload_count approach. Awaiting re-review in fresh session.
 Prior verdict resolved: Yes — all 12 items from 2026-04-25 first review confirmed resolved.
+
+---
+
+## Review — 2026-04-26 — Verdict: MAJOR REVISION NEEDED (10 of 16 resolved this session)
+Scope signal: L
+Specialists: game-designer, systems-designer, qa-lead, narrative-director, art-director, godot-gdscript-specialist, creative-director (senior)
+Blocking items: 16 | Recommended: 9+
+Summary: The third fresh-session review found 16 new blockers — qualitatively different from rounds 1–2. Rounds 1–2 fixed completeness; this round surfaced cross-system contracts and spec precision. Key clusters: (1) Player Fantasy interface gap — characters never initiate contact and no interface existed for Social Events to change that; resolved by adding Layer F (Outbound Contact Interface with `outbound_trigger`, `contact_channel`, `contact_priority` fields). (2) Rule 7.5 signal architecture — the reload notification from NPC System to Dialogue System had no specified GDScript mechanism; resolved by adding Rule 7.6 and `character_definition_reloaded(npc_id)` signal. (3) `CharacterDefinition` base class unspecified — EC-15 reference-stability silently fails with `extends Object`; resolved by specifying `extends RefCounted`. (4) Multiple AC problems: AC-NPC-008 over-specified, AC-NPC-024/025 type/ownership fixes, new AC-NPC-031/032 for portrait hysteresis thresholds (no AC existed), AC-NPC-033 for `act_min: 0`. (5) API table contradictions: `get_characters_by_role()` Returns said "All characters" contradicting AC-NPC-015; NPC-2 null-safety language contradicted EC-11/NPC-4. (6) NPC-3 unknown `npc_id` behavior undefined. 10 of 16 blockers resolved in this session. 6 remaining blockers (art contract: compositing spec, guarded+cold conflict, warm palette; AC procedural: AC-NPC-002, -003, -011) deferred to next session.
+Prior verdict resolved: Yes — all 6 items from 2026-04-25 second review confirmed resolved.
