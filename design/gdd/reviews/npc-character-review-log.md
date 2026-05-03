@@ -2,6 +2,24 @@
 
 ---
 
+## Review — 2026-05-04 — Verdict: APPROVED
+Scope signal: M
+Specialists: lean mode (no specialist delegation — context management after full 5-agent Pass 6)
+Blocking items: 1 (resolved same session) | Recommended: 4 (carried from Pass 6, non-blocking)
+Summary: Seventh review. All 9 Pass 6 fixes confirmed cleanly applied (3 blockers + 5 recommended items from 2026-05-03). One new blocker found: NPC-3 Inputs description on line 475 said gate "(may be `null`)" — direct contradiction with the PRECONDITION added in Pass 6 stating gate must be non-null. Stale documentation fragment not updated during the Pass 6 edit. Fixed in same session: updated to "(non-null — see PRECONDITION above; Acquisition System must null-check per Rule 6.3 before invoking)". Document status updated to Approved. Recommended items carried forward (R2: connector warm-band on first encounter; R4: aspirant low-band authoring restriction not validated at load; R7: wildcard tag consistency not enforced; R12: catalog_reload_count review-log self-reference should be in-GDD) — none escalated to blocking.
+Prior verdict resolved: Yes — all 3 items from 2026-05-03 Pass 6 confirmed resolved; this review found 1 new blocker (resolved same session). Final status: APPROVED.
+
+---
+
+## Review — 2026-05-03 — Verdict: NEEDS REVISION (revision completed same session)
+Scope signal: M
+Specialists: game-designer, systems-designer, narrative-director, godot-gdscript-specialist, creative-director (senior). qa-lead blocked by usage limits — findings supplemented by main reviewer.
+Blocking items: 3 | Recommended: 15 (5 addressed in same session)
+Summary: Sixth review. All 16 edits from the 2026-05-02 revision confirmed retained. Three new blockers found: (1) NPC-3 formula accessed `gate.npc_id` unconditionally before any null check — two dead `if gate == null` branches removed, explicit PRECONDITION added; (2) Tuning Knobs trust-noise band table claimed values 10–19 all produce ±9 — correct table shows only `npc_consistency=10` produces ±9, values 11–20 produce ±8 (integer division); (3) `String?`/`CharacterDefinition?` notation in Read API table is invalid GDScript 4 syntax — replaced with implementation guidance and valid signature patterns. Five recommended items addressed in same pass: signal subscription deferred-connection pattern (await required to prevent crash), Player Fantasy section now names MVP scope boundary explicitly, NPC-initiated contact table row reframed as act 1 intentional design, `angle_test_scenes` authoring field added with milestone trigger and solo-dev review guidance, `.json.import` filter requirement added to AC-NPC-002, shallow merge pseudocode added to Rule 7.1. Creative director estimated APPROVED on next review if no new issues surface.
+Prior verdict resolved: Yes — all 16 items from 2026-05-02 sixth revision confirmed resolved; this review found 3 new blockers (all resolved in same session).
+
+---
+
 ## Review — 2026-05-02 — Verdict: NEEDS REVISION (revision completed same session)
 Scope signal: M
 Specialists: game-designer, systems-designer, creative-director (senior). qa-lead, narrative-director, godot-gdscript-specialist blocked by usage limits — findings supplemented by main reviewer.

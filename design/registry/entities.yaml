@@ -37,132 +37,153 @@
 #   Each entry: name, status, source, referenced_by[], attributes{}, added, revised
 
 version: 1
-last_updated: ""
+last_updated: "2026-05-04"
 
 # ─── ENTITIES ────────────────────────────────────────────────────────────────
 # Named game-world objects: enemies, NPCs, characters, factions, bosses.
-# Register an entity here when it appears in more than one GDD — e.g., an
+# Register an entity when it appears in more than one GDD — e.g., an
 # enemy defined in combat.md that also drops items listed in inventory.md.
 #
-# Required fields: name, status, source, referenced_by, added
-# Attribute fields: any key stats that could appear in another GDD
-#   (health, damage, drops, faction, etc.)
+# NOTE: Individual NPC/character instances (Marco, etc.) are NOT registered
+# here — they are authored as JSON files under assets/data/characters/.
+# The NPC/Character System GDD owns the schema; actual characters are data.
 
 entities: []
-
-# Example (remove when first real entry is added):
-#
-# entities:
-#   - name: goblin
-#     status: active              # active | deprecated
-#     source: design/gdd/combat.md
-#     referenced_by:
-#       - design/gdd/combat.md
-#       - design/gdd/inventory.md
-#     health: 40
-#     damage: 8
-#     drops:
-#       - item: goblin_arm        # must match an entry in items section
-#         qty: 1
-#         drop_rate: 0.8          # 0.0–1.0
-#     added: 2026-03-26
-#     revised: ""
 
 
 # ─── ITEMS ───────────────────────────────────────────────────────────────────
 # Named collectables, equipment, consumables, crafting materials, currency.
 # Register an item when its name or value appears in more than one GDD.
-#
-# Required fields: name, status, source, referenced_by, added
-# Attribute fields: value_gold, weight, stackable, category, and any stat
-#   modifiers that another system (e.g., economy, crafting) might reference.
 
 items: []
-
-# Example:
-#
-# items:
-#   - name: goblin_arm
-#     status: active
-#     source: design/gdd/combat.md   # drop defined in combat GDD
-#     referenced_by:
-#       - design/gdd/combat.md
-#       - design/gdd/inventory.md    # inventory GDD lists its weight/stack rules
-#       - design/gdd/economy.md      # economy GDD references its sell price
-#     value_gold: 5
-#     weight: 1
-#     stackable: true
-#     category: crafting_material
-#     added: 2026-03-26
-#     revised: ""
 
 
 # ─── FORMULAS ────────────────────────────────────────────────────────────────
 # Named calculations with defined variables and output ranges.
 # Register a formula when its output feeds into another system's input,
 # or when another GDD references it by name.
-#
-# Required fields: name, status, source, referenced_by, variables[],
-#   output_range[min, max], added
-# Optional: expression (the actual formula), notes
 
-formulas: []
+formulas:
+  - name: trust_noise_formula
+    status: active
+    source: design/gdd/npc-character.md
+    referenced_by:
+      - design/gdd/npc-character.md     # owns npc_consistency field definition
+      - design/gdd/dialogue-system.md   # Formula 6 — Trust Effective Evaluation
+    variables:
+      - npc_consistency                 # int, 10–100, authored per character
+    output_range: [0, 9]               # integer division; only npc_consistency=10 yields 9
+    expression: "trust_noise = (100 - npc_consistency) / 10   # integer division"
+    notes: "Output feeds into trust_effective_formula as the noise half-width.
+      Effective tuning resolution: 10 discrete noise levels, not 91.
+      npc_consistency=10 → ±9 (maximum); 11–20 → ±8; … 91–100 → ±0.
+      Do not author npc_consistency below 10."
+    added: "2026-05-04"
+    revised: ""
 
-# Example:
-#
-# formulas:
-#   - name: damage_formula
-#     status: active
-#     source: design/gdd/combat.md
-#     referenced_by:
-#       - design/gdd/combat.md
-#       - design/gdd/progression.md   # progression GDD scales attack variable
-#     variables:
-#       - attack
-#       - defense
-#       - crit_chance
-#       - crit_multiplier
-#     output_range: [0, 999]
-#     expression: "max(0, attack - defense) * (1 + crit_chance * crit_multiplier)"
-#     notes: "Output feeds into health-system damage intake. Min is 0 (armour
-#       can absorb all damage). Max is uncapped in formula but tuning knob
-#       damage_cap in combat.md clamps at 999."
-#     added: 2026-03-26
-#     revised: ""
+  - name: trust_effective_formula
+    status: active
+    source: design/gdd/dialogue-system.md
+    referenced_by:
+      - design/gdd/dialogue-system.md   # Formula 6, Formula 3 (TL evaluation)
+      - design/gdd/npc-character.md     # References trust_effective as Dialogue-computed ephemeral
+    variables:
+      - trust_stored                    # int, 0–100, persisted in DialogueMemory
+      - trust_noise                     # int, 0–9, output of trust_noise_formula
+    output_range: [0, 100]
+    expression: "trust_effective = clamp(trust_stored + randi_range(-trust_noise, +trust_noise), 0, 100)"
+    notes: "Ephemeral — computed once at session start, stable for the session duration.
+      Uses randi_range (GDScript 4 API) — not rand_int (does not exist in GDScript 4).
+      trust_effective drives TL gate evaluation and portrait state at beat render.
+      trust_stored (not trust_effective) drives interstitial band selection and acquisition gates."
+    added: "2026-05-04"
+    revised: ""
 
 
 # ─── CONSTANTS ───────────────────────────────────────────────────────────────
 # Named numerical values referenced across multiple systems.
 # Register a constant when it is defined in one GDD but another GDD must
-# agree with it (e.g., gold carry limit defined in economy but checked in
-# inventory, or base inventory slots defined in inventory but displayed in HUD).
-#
-# Required fields: name, status, source, referenced_by, value, unit, added
+# agree with it.
 
-constants: []
+constants:
+  - name: WARM_ENTER
+    status: active
+    source: design/gdd/npc-character.md
+    referenced_by:
+      - design/gdd/npc-character.md     # owns hysteresis threshold definitions
+      - design/gdd/dialogue-system.md   # portrait warm state trigger; AC tests 65 threshold
+    value: 65
+    unit: trust_effective (0–100 int)
+    notes: "Portrait enters warm state when trust_effective >= 65 at session entry.
+      Hysteresis pair with WARM_MAINTAIN. NPC System exports these four constants
+      as a data contract; Dialogue System consumes them."
+    added: "2026-05-04"
+    revised: ""
 
-# Example:
-#
-# constants:
-#   - name: gold_carry_limit
-#     status: active
-#     source: design/gdd/economy.md
-#     referenced_by:
-#       - design/gdd/economy.md
-#       - design/gdd/inventory.md   # inventory enforces the carry limit
-#       - design/gdd/ui.md          # HUD displays current gold vs limit
-#     value: 9999
-#     unit: gold
-#     added: 2026-03-26
-#     revised: ""
-#
-#   - name: base_inventory_slots
-#     status: active
-#     source: design/gdd/inventory.md
-#     referenced_by:
-#       - design/gdd/inventory.md
-#       - design/gdd/progression.md  # progression unlocks additional slots
-#     value: 20
-#     unit: slots
-#     added: 2026-03-26
-#     revised: ""
+  - name: WARM_MAINTAIN
+    status: active
+    source: design/gdd/npc-character.md
+    referenced_by:
+      - design/gdd/npc-character.md
+      - design/gdd/dialogue-system.md
+    value: 60
+    unit: trust_effective (0–100 int)
+    notes: "Portrait stays warm when trust_effective >= 60 (prevents flicker at boundary).
+      Also the threshold for interstitial warm band selection (trust_stored >= 60).
+      The 5-point gap between WARM_ENTER and WARM_MAINTAIN is intentional — see NPC GDD."
+    added: "2026-05-04"
+    revised: ""
+
+  - name: COLD_ENTER
+    status: active
+    source: design/gdd/npc-character.md
+    referenced_by:
+      - design/gdd/npc-character.md
+      - design/gdd/dialogue-system.md
+    value: 25
+    unit: trust_effective (0–100 int)
+    notes: "Portrait enters cold state when trust_effective <= 25 at session entry.
+      Hysteresis pair with COLD_MAINTAIN."
+    added: "2026-05-04"
+    revised: ""
+
+  - name: COLD_MAINTAIN
+    status: active
+    source: design/gdd/npc-character.md
+    referenced_by:
+      - design/gdd/npc-character.md
+      - design/gdd/dialogue-system.md
+    value: 30
+    unit: trust_effective (0–100 int)
+    notes: "Portrait exits cold state only when trust_effective > 30.
+      Prevents recovery flicker near the cold boundary."
+    added: "2026-05-04"
+    revised: ""
+
+  - name: MINIMUM_PRICE_RATIO
+    status: active
+    source: design/gdd/artwork-system.md
+    referenced_by:
+      - design/gdd/artwork-system.md    # defines minimum_price formula
+      # design/gdd/acquisition-system.md  — not yet written; add when authored
+    value: 0.65
+    unit: fraction of asking_price (0.0–1.0)
+    notes: "minimum_price = floor(asking_price × MINIMUM_PRICE_RATIO).
+      Default 0.65; safe range 0.50–0.85. Never set above 1.0.
+      Not shown to the player — revealed through dialogue (artist goes cold)."
+    added: "2026-05-04"
+    revised: ""
+
+  - name: trust_delta_cap
+    status: active
+    source: design/gdd/dialogue-system.md
+    referenced_by:
+      - design/gdd/dialogue-system.md   # Formula 5; AC tests 102–103
+      # design/gdd/acquisition-system.md  — not yet written; add when authored
+    value: 20
+    unit: trust points per session (±)
+    notes: "Hard cap applied to composed trust delta before it is written to DialogueMemory.
+      Sum of all trust_delta effects on a single choice is clamped to [-20, +20].
+      Change requires code edit (not an authored tuning knob). Safe range: ±10 to ±25."
+    added: "2026-05-04"
+    revised: ""

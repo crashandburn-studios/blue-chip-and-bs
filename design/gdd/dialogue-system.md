@@ -392,7 +392,7 @@ Computed once at session entry (EVALUATING state), cached for the session durati
 
 ```
 trust_noise    = (100 - npc_consistency) / 10   [integer division]
-trust_effective = clamp(trust_stored + rand_int(-trust_noise, +trust_noise), 0, 100)
+trust_effective = clamp(trust_stored + randi_range(-trust_noise, +trust_noise), 0, 100)
 ```
 
 Formula 3 uses `trust_effective` in place of `trust_current` for TL evaluation.
@@ -405,9 +405,9 @@ Formula 3 uses `trust_effective` in place of `trust_current` for TL evaluation.
 | Effective trust | `trust_effective` | int | 0–100 | Trust used for TL evaluation this session |
 
 **Output range:** Always [0, 100].
-**Example:** `npc_consistency = 40`, `trust_stored = 55`. `trust_noise = (100-40)/10 = 6`. `rand_int(-6, +6) = -3`. `trust_effective = clamp(55-3, 0, 100) = 52`.
+**Example:** `npc_consistency = 40`, `trust_stored = 55`. `trust_noise = (100-40)/10 = 6`. `randi_range(-6, +6) = -3`. `trust_effective = clamp(55-3, 0, 100) = 52`.
 **Character examples:** Marcus (chaotic painter) `consistency = 35` → noise ±6; Sharp dealer `consistency = 90` → noise ±1.
-**Note:** `rand_int` is seeded per session entry, not per beat — the noise value is stable within a session, preventing flickering TL states.
+**Note:** `randi_range` is called once at session entry, not per beat — the noise value is stable within a session, preventing flickering TL states.
 
 ## Edge Cases
 

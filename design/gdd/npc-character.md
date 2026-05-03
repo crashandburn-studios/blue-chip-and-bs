@@ -1,8 +1,8 @@
 # NPC / Character System
 
-> **Status**: In Revision
+> **Status**: Approved
 > **Author**: Gregor Rosenauer + agents
-> **Last Updated**: 2026-05-02
+> **Last Updated**: 2026-05-04
 > **Implements Pillar**: Pillar 1 — Everyone Has an Angle / Pillar 3 — Comedy as Skin, Heart as Core
 
 ## Overview
@@ -43,11 +43,13 @@ This system (the character registry) is the foundation but does not deliver the 
 |---|---|---|
 | Characters have their own locations on their own schedule | NPC/Character (availability windows) + Location/Navigation (scene rendering) | This GDD + Location/Nav GDD |
 | Something is happening that isn't about you (the Zurich buyer) | Social Events System — ambient NPC-to-NPC social presence | **Undesigned** — Social Events GDD must specify |
-| Characters never initiate contact (missed connections, word-through-a-third-party) | Social Events or Dialogue System revision | **Undesigned** — must be explicitly designed; this system provides no NPC-to-player contact mechanism |
+| NPC-to-player contact (missed connections, word-through-a-third-party) | Social Events System | **Act 1: intentionally correct** — player always initiates as the unestablished outsider. Acts 2+: Social Events System specifies NPC-to-player contact conditions, channels, and triggers. This system provides the authored predicates (Layer F); Social Events owns the delivery mechanism. |
 | Character unavailability feels like their life, not a gate | `interstitial_lines` rotation (this GDD) + Location/Navigation scene rendering | This GDD (rotation) + Location/Nav GDD (rendering) |
 | Earned intimacy across acts | Dialogue System (trust accumulation) + NPC/Character (`interstitial_lines` rotation) | Dialogue GDD + this GDD |
 
 **If no downstream system is designed to close a gap, that gap is a permanent creative limitation — not a deferred feature.** The Social Events GDD must specify whether and how NPC-to-NPC social behavior is represented. Until it does, the Zurich buyer does not exist in the game world.
+
+**MVP experience scope**: Without the Social Events System designed and implemented, act 1 delivers character-availability infrastructure and trust-differentiated absence — not a living scene. The full insider fantasy ("something is happening that isn't about you") requires Social Events to specify how NPC activity becomes player-legible. This is not a defect in MVP; it is the honest scope boundary of a foundation-layer GDD.
 
 ## Detailed Design
 
@@ -186,9 +188,18 @@ Evaluation: a character's outbound trigger is active if the current act is in ra
 4.1 Every character in the catalog must have a completed `angle` field before that character can be implemented. This is a two-tier quality gate:
 
 1. **Structural gate (automated)**: the field must be present, non-empty, follow the `[want] | [behavioral expression]` format with both components non-empty, and contain exactly one `|` separator. Checked at catalog load time (see AC-NPC-027). CI-checkable.
-2. **Editorial gate (human)**: the completed angle passes the generative test in Rule 4.3. Applied by Narrative Director review at content milestones. The structural gate is a minimum — it cannot pass a bad angle.
+2. **Editorial gate (human)**: the completed angle passes the generative test in Rule 4.3, and the character's `angle_test_scenes` authoring field (see below) contains at least two unpopulated-until-playtesting scene predictions. **Milestone trigger**: this review must occur before the character's first dialogue session is authored — not at a vague "content milestone." The structural gate is a minimum — it cannot pass a bad angle.
 
 Both gates must pass before a character is implementation-ready.
+
+**`angle_test_scenes` authoring field** (authoring doc only — not system-read): Two to three bullet points describing specific unwritten scenes the angle *predicts* — scenes that would emerge naturally if the angle is real. If the `angle_test_scenes` field cannot be populated, the angle is post-hoc documentation and fails the editorial gate. At playtesting, check whether these predicted scenes manifested in actual content; if not, the angle may need revision before Act 2 authoring.
+
+Example (Marco):
+- *He hears you're showing an artist he introduced you to. He doesn't come to the opening, sends someone else instead.*
+- *He asks you for a favor using language that buries the ask — you have to decide whether to surface it or let him save face.*
+- *He gives a stranger a better deal than you because you were present and he couldn't be seen giving you preferential treatment.*
+
+This field is not validated at load time and is not checked by CI. It is the human reviewer's primary tool. For a solo developer, populate this field immediately after writing the angle — before you know whether the scenes actually work. Review the field's accuracy at the end of each act's content authoring.
 
 4.2 An `angle` has two required components:
 - The want: what this character needs, even if they'd never admit it
@@ -269,6 +280,13 @@ The Acquisition System calls `is_character_departed(npc_id)` before gate evaluat
 
 **Act variant file convention**: Act-specific overrides are stored as `res://assets/data/characters/[npc_id]_act[N].json`. The base definition is `res://assets/data/characters/[npc_id].json` (always present; reflects the character's act 1 state). At act transition N, the Scene/Act System attempts to load `res://assets/data/characters/[npc_id]_act[N].json` — if found, it is merged onto the base definition (variant fields overwrite base fields; unspecified fields retain base values) and the merged result replaces the catalog entry. If not found, the base definition is retained (see EC-21). A departure variant therefore only needs to specify `is_permanently_departed: true` and a new `interstitial_lines` array — all other fields inherit from the base.
 
+**Merge algorithm — shallow only, no recursive descent**:
+```
+for key in variant.keys():
+    base[key] = variant[key]   # full replacement at the top-level key; no recursive merge into nested objects
+```
+`interstitial_lines` is a top-level key. When a variant specifies `"interstitial_lines": { "neutral": ["Departure line."] }`, the entire `interstitial_lines` object from the base is replaced — the base's `warm` or `low` bands are not preserved. This is correct and intentional: departed characters must not show warm-register lines authored for the pre-departure relationship. A standard deep-merge utility (which recurses into nested objects by default) will produce the wrong result — implement the merge as the shallow key-replacement above.
+
 Only one variant file per character per act is permitted. The base file is never modified at runtime.
 
 **Departure revision tracking (authoring-doc only)**: To prevent untracked second-pass content, departure variant files should include a `pending_departure_revision_acts` field — an array of act numbers at which a revised `interstitial_lines.neutral` is planned. This field is not read by the NPC System at runtime; it is authoring documentation only. Example: `"pending_departure_revision_acts": [4, 5]` signals that acts 4 and 5 each need a revised departure line array authored. A tooling validator may surface characters whose `pending_departure_revision_acts` contains the current act but whose variant file for that act has not been authored. Without this field, planned departure arc revisions have no structural anchor and are at high risk of shipping incomplete on an indie timeline.
@@ -289,7 +307,17 @@ Only one variant file per character per act is permitted. The base file is never
 |---|---|---|---|
 | `character_definition_reloaded` | `(npc_id: String)` | A character catalog entry is replaced at act-boundary reload | Dialogue System (to reset rotation index per Rule 7.5) |
 
-**Subscriber discovery**: Since `NpcSystem` is recommended as a scene node rather than an autoload (see Initialization order note in Rule 2), the Dialogue System cannot connect to this signal via a static singleton reference. The connection mechanism — node group lookup, signal bus, or direct node path — must be specified in the Dialogue System GDD. Recommended approach: `NpcSystem` adds itself to a well-known group (e.g., `"npc_system"`) at `_ready()`, and the Dialogue System discovers it at its own `_ready()` via `get_tree().get_nodes_in_group("npc_system")[0].character_definition_reloaded.connect(...)`. Until the Dialogue System GDD specifies the mechanism, this is an open integration point.
+**Subscriber discovery**: Since `NpcSystem` is recommended as a scene node rather than an autoload (see Initialization order note in Rule 2), the Dialogue System cannot connect to this signal via a static singleton reference. The connection mechanism — node group lookup, signal bus, or direct node path — must be specified in the Dialogue System GDD. Recommended approach: `NpcSystem` adds itself to a well-known group (e.g., `"npc_system"`) at `_ready()`, and the Dialogue System connects via deferred group lookup:
+
+```gdscript
+func _ready() -> void:
+    await get_tree().process_frame   # required — ensures NpcSystem._ready() has run
+    var systems := get_tree().get_nodes_in_group("npc_system")
+    assert(systems.size() > 0, "NpcSystem not found — check scene tree order")
+    systems[0].character_definition_reloaded.connect(_on_character_definition_reloaded)
+```
+
+**The `await get_tree().process_frame` is mandatory.** In Godot 4, `_ready()` fires bottom-up in scene-tree order. If the Dialogue System's `_ready()` executes before `NpcSystem._ready()`, the group is empty and `[0]` throws "Array index 0 out of bounds" — a hard crash. The one-frame defer is safe because `character_definition_reloaded` is only emitted at act boundaries, never at scene start. The Dialogue System GDD must specify this pattern explicitly. Until it does, this is an open integration point requiring the deferred connection approach above.
 
 ---
 
@@ -312,7 +340,7 @@ All functions are read-only. No system may write to a CharacterDefinition field 
 |---|---|---|---|
 | `catalog_reload_count` | `int` (read-only) | Initialized to `0`; incremented by `1` each time any catalog entry is replaced via act-boundary reload. Never decremented. Callers may read but must not write. | AC-NPC-016 (test verification of reload occurrence) |
 
-**GDScript types note**: Return types use GDScript 4 typed-array syntax (`Array[String]`, `Array[CharacterDefinition]`). `CharacterDefinition` must be declared as `class_name CharacterDefinition extends RefCounted` in its own `.gd` file for typed arrays to resolve. `String?` and `CharacterDefinition?` denote nullable returns (GDScript: check for `null` before use).
+**GDScript types note**: Return types use GDScript 4 typed-array syntax (`Array[String]`, `Array[CharacterDefinition]`). `CharacterDefinition` must be declared as `class_name CharacterDefinition extends RefCounted` in its own `.gd` file for typed arrays to resolve. `String?` and `CharacterDefinition?` in this table are **documentation shorthand only** — `?` is not valid GDScript 4 syntax and will produce a parse error if used literally in a function signature. In implementation, write the return type without `?` (e.g., `-> CharacterDefinition`, `-> String`) and add a `## returns null if not found` doc comment. GDScript 4 allows returning `null` from typed-class functions; callers **must** null-check before use. For stricter typing, use `-> Variant` as the return type for any function that may return `null` alongside a typed value. Implementation note: `catalog_reload_count` should be implemented as a GDScript 4 getter property with a private backing variable to enforce the read-only contract — see R12 in the review log.
 
 **`get_characters_by_role()` departure filtering**: This function excludes characters where `is_permanently_departed = true`. Implementation: iterate `catalog.values()`, filter by `character.role == role AND NOT character.is_permanently_departed`, collect into `Array[CharacterDefinition]` and return. Departed characters must not propagate into Social Events, Rival Curator, or any system using role-based queries. (See also AC-NPC-015.)
 
@@ -431,11 +459,11 @@ Determines whether an `artist_relationship_gate` on an `ArtworkItem` is satisfie
 
 ```
 gate_satisfied(gate, artwork_id) =
+    // PRECONDITION: gate is non-null — callers must not invoke this function when gate is null (Rule 6.3)
     npc_id = gate.npc_id
     if is_character_departed(npc_id):
-        if gate == null OR gate.min_trust == null: return true
+        if gate.min_trust == null: return true
         return trust_stored(npc_id) >= gate.min_trust   // conditional bypass — see Rule 6.4
-    if gate == null: return true
     trust_ok  = (gate.min_trust == null) OR (trust_stored(npc_id) >= gate.min_trust)
     flag_ok   = (gate.required_flag == null) OR (npc_flags(npc_id)[gate.required_flag] == true)
     return trust_ok AND flag_ok
@@ -444,7 +472,7 @@ gate_satisfied(gate, artwork_id) =
 **Returns**: `bool` — `true` if the gate is cleared and acquisition may proceed.
 
 **Inputs:**
-- `gate` — the `artist_relationship_gate` object from `ArtworkItem` (may be `null`)
+- `gate` — the `artist_relationship_gate` object from `ArtworkItem` (non-null — see PRECONDITION above; Acquisition System must null-check per Rule 6.3 before invoking)
 - `artwork_id` — the calling artwork's ID, used only for error logging
 - `trust_stored(npc_id)` — the accumulated trust value from `DialogueMemory` (not `trust_effective`)
 - `npc_flags(npc_id)` — the flag dictionary from `DialogueMemory` for this character
@@ -662,7 +690,7 @@ The NPC / Character System sits in the Foundation layer — it has no upstream d
 | Knob | Location | Default | Safe Range | Gameplay Effect |
 |---|---|---|---|---|
 | `trust_baseline` | Per-character authored field in `[npc_id].json` | Varies by role (see Role Taxonomy defaults) | 0–100 | Sets the starting relationship floor with each character. Higher values allow earlier access to trust-gated artworks; lower values require more dialogue investment before acquisition unlocks. |
-| `npc_consistency` | Per-character authored field in `[npc_id].json` | Varies by character personality | 10–100 | Controls trust noise in Dialogue System Formula 6: `trust_noise = (100 - npc_consistency) / 10`. `randi_range(-trust_noise, trust_noise)` uses **inclusive bounds on both ends** (e.g., `npc_consistency = 10` → noise uniform over {-9, …, +9}). High consistency (100) → noise ±0; (80) → noise ±2; a predictable character whose trust gates are stable. Low consistency (10–30) → noise ±9; a mood-driven character whose trust gates fluctuate session to session. **Do not set below 10.** **Effective tuning resolution**: because the formula uses integer division, `npc_consistency` has 10 discrete noise levels, not 91. Values 10–19 all produce `trust_noise = 9`; values 20–29 produce `trust_noise = 8`; and so on in 10-point bands. Authoring `npc_consistency = 45` and `npc_consistency = 41` produces identical noise — tune in increments of 10 for meaningful effect. |
+| `npc_consistency` | Per-character authored field in `[npc_id].json` | Varies by character personality | 10–100 | Controls trust noise in Dialogue System Formula 6: `trust_noise = (100 - npc_consistency) / 10`. `randi_range(-trust_noise, trust_noise)` uses **inclusive bounds on both ends** (e.g., `npc_consistency = 10` → noise uniform over {-9, …, +9}). High consistency (100) → noise ±0; (80) → noise ±2; a predictable character whose trust gates are stable. Low consistency (10) → noise ±9 (maximum volatility); a mood-driven character whose trust gates fluctuate session to session. **Do not set below 10.** **Effective tuning resolution**: because the formula uses integer division, `npc_consistency` has 10 discrete noise levels, not 91. Only `npc_consistency = 10` produces `trust_noise = 9` — values 11–20 produce `trust_noise = 8`. The correct band table: `10 → ±9`, `11–20 → ±8`, `21–30 → ±7`, `31–40 → ±6`, `41–50 → ±5`, `51–60 → ±4`, `61–70 → ±3`, `71–80 → ±2`, `81–90 → ±1`, `91–100 → ±0`. Authoring `npc_consistency = 45` and `npc_consistency = 41` produces identical noise (both ±5) — tune in increments of 10 for meaningful effect. |
 | `availability_windows` count | Per-character authored field | Varies | 1–8 windows | More windows → more complex availability pattern, higher authoring cost, higher risk of EC-7 window shadows. Characters with more than 5 windows should be reviewed for simplification. |
 | `act_min` / `act_max` spread | Per window in `[npc_id].json` | Varies | `act_min` ≥ 1; `act_max` ≤ total act count or `null` | Wide windows (3+ acts) are permissive; narrow windows (1 act) create tight availability pressure. Use `act_max: null` for "always available from `act_min` onward" — preferred over sentinel values like `999`. Narrow windows on key acquisition characters increase puzzle difficulty; widen if playtesting shows the acquisition loop is frustrating. |
 | `artist_relationship_gate.min_trust` | Per artwork in `ArtworkItem` | null (no gate) | 0–100; null to disable | Trust threshold for artwork acquisition. Recommended: 40–60 for mid-tier artworks (2–3 positive dialogue sessions), 65–80 for marquee pieces (significant relationship investment). Values above 85 are effectively "completionist only" given typical trust delta caps. |
@@ -887,6 +915,7 @@ Given: two character definition files share the same `npc_id`. Files are sorted 
 When: the catalog loads.
 Then: `get_character(npc_id)` returns only the first-loaded definition's data (verified by a field unique to the file whose name sorts first), and an error is logged naming both filenames.
 Failure: the second definition silently wins; no log is produced; the system crashes; or the sort is not applied in code and relies on OS-native file enumeration order (OS order is not a substitute for an explicit sort and is itself a failure mode).
+Implementation note: `DirAccess.get_files()` returns all files in the directory, including Godot-generated `.json.import` meta files. The implementation must filter to files whose name ends with exactly `.json` (not `.json.import` or any other extension) before sorting and processing. Failure to filter will cause the catalog loader to attempt JSON parsing on import meta files, producing silent load failures or corrupted entries.
 
 **AC-NPC-003a — Absent `interstitial_lines` field is normalized to fallback at load time** `BLOCKING`
 Given: a character JSON file has no `interstitial_lines` field at all.
