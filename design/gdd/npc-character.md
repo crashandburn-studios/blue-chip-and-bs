@@ -159,7 +159,7 @@ Evaluation: a character's outbound trigger is active if the current act is in ra
 | `critic` | Shapes critical reception; attends shows; writes reviews | 30–50 |
 | `connector` | Knows everyone; trades in introductions; no single agenda | 45–70 |
 | `operator` | Legally or socially marginal; has access to things the legit scene doesn't (loan sharks, fixers, people who run things) | 25–50 |
-| `aspirant` | Scene-adjacent but not yet established — circling the scene, credible enough to attend events, not trusted or settled enough to be a reliable actor in it. Their arc may involve breaking in, being used and discarded, or discovering the scene was not what they wanted. | 20–40 |
+| `aspirant` | Scene-adjacent but not yet established — circling the scene, credible enough to attend events, not trusted or settled enough to be a reliable actor in it. Their arc may involve breaking in, being used and discarded, or discovering the scene was not what they wanted. | 30–40 |
 
 3.2 `role` is metadata for authoring clarity and future content routing. It does not gate any system function directly. Systems that need to distinguish artists use the `is_artist` bool, not role matching.
 
@@ -177,9 +177,9 @@ Evaluation: a character's outbound trigger is active if the current act is in ra
 
 3.4 A character may have multiple tags without conflict. A character with no tags is valid — tags are optional descriptors, not requirements.
 
-3.5 **Aspirant vs. scene member**: `aspirant` is the only role that does not presuppose scene membership. An aspirant character is known to scene insiders as someone trying to get in — present at events, not fully trusted, social capital still unverified. Their lower `trust_baseline` band (20–40) reflects the friction of unverified reputation. An aspirant may transition to another primary role at an act boundary via act variant file (Rule 7.1) when their arc resolves — this is the most common use of act-boundary role changes.
+3.5 **Aspirant vs. scene member**: `aspirant` is the only role that does not presuppose scene membership. An aspirant character is known to scene insiders as someone trying to get in — present at events, not fully trusted, social capital still unverified. Their lower `trust_baseline` band (30–40) reflects the friction of unverified reputation. An aspirant may transition to another primary role at an act boundary via act variant file (Rule 7.1) when their arc resolves — this is the most common use of act-boundary role changes.
 
-**`low` band authoring restriction**: Aspirant characters must not author a `low` interstitial band. The `low` band is designed for relationships that have gone cold; an aspirant's `trust_baseline` floor (20–40) means first-encounter `trust_stored` may fall within the `low` selection range (≤30), but an aspirant's unavailability on first encounter must read "not yet in" rather than "no longer welcome." Leave the `low` band absent for all aspirant characters. This is an authoring discipline constraint, not a system-validated rule — the load-time normalizer does not check role-based band restrictions.
+**`low` band authoring restriction**: Aspirant characters must not author a `low` interstitial band. The `low` band is designed for relationships that have gone cold; an aspirant's `trust_baseline` floor (30–40) means first-encounter `trust_stored` will not fall below the `neutral` band threshold (31–59), but an aspirant's unavailability on first encounter must read "not yet in" rather than "no longer welcome." Leave the `low` band absent for all aspirant characters. This is an authoring discipline constraint, not a system-validated rule — the load-time normalizer does not check role-based band restrictions.
 
 ---
 
@@ -373,7 +373,7 @@ The NPC System does not maintain a per-character state machine. Character availa
 |---|---|---|
 | `AVAILABLE` | At least one window matches current act + world state | Character is findable at the returned location_id |
 | `UNAVAILABLE` | No window matches | Character is not findable; next entry from the matching `interstitial_lines` trust band is shown on dialogue attempt (Dialogue System selects band based on current `trust_stored`) |
-| `DEPARTED` | `is_permanently_departed = true` | Character is gone; next entry from departed variant's `interstitial_lines` is shown; all artwork gates for this artist evaluate as satisfied |
+| `DEPARTED` | `is_permanently_departed = true` | Character is gone; next entry from departed variant's `interstitial_lines` is shown; artwork gates evaluate per NPC-3 conditional bypass (Rule 6.4) — `required_flag` is unconditionally bypassed; `min_trust` is bypassed only if `trust_stored(npc_id) >= gate.min_trust` at evaluation time |
 
 State transitions are triggered by:
 - `AVAILABLE → UNAVAILABLE`: act advances out of all windows, or a `blocked_by_flag` becomes set, or a `required_flag` is cleared (note: flags are never cleared per Dialogue System Rule 4.2 — this case is theoretical)
@@ -694,7 +694,7 @@ The NPC / Character System sits in the Foundation layer — it has no upstream d
 | `availability_windows` count | Per-character authored field | Varies | 1–8 windows | More windows → more complex availability pattern, higher authoring cost, higher risk of EC-7 window shadows. Characters with more than 5 windows should be reviewed for simplification. |
 | `act_min` / `act_max` spread | Per window in `[npc_id].json` | Varies | `act_min` ≥ 1; `act_max` ≤ total act count or `null` | Wide windows (3+ acts) are permissive; narrow windows (1 act) create tight availability pressure. Use `act_max: null` for "always available from `act_min` onward" — preferred over sentinel values like `999`. Narrow windows on key acquisition characters increase puzzle difficulty; widen if playtesting shows the acquisition loop is frustrating. |
 | `artist_relationship_gate.min_trust` | Per artwork in `ArtworkItem` | null (no gate) | 0–100; null to disable | Trust threshold for artwork acquisition. Recommended: 40–60 for mid-tier artworks (2–3 positive dialogue sessions), 65–80 for marquee pieces (significant relationship investment). Values above 85 are effectively "completionist only" given typical trust delta caps. |
-| Role taxonomy `trust_baseline` bands | Authored convention (not an enforced config field) | See Role Taxonomy table | Artist: 30–55; Dealer: 35–60; Collector: 40–65; Critic: 30–50; Connector: 45–70; Operator: 25–50; Aspirant: 20–40 | These are authoring conventions, not enforced constraints. Deliberate outliers are permitted for specific character designs but must be documented in the character's `voice_notes`. |
+| Role taxonomy `trust_baseline` bands | Authored convention (not an enforced config field) | See Role Taxonomy table | Artist: 30–55; Dealer: 35–60; Collector: 40–65; Critic: 30–50; Connector: 45–70; Operator: 25–50; Aspirant: 30–40 | These are authoring conventions, not enforced constraints. Deliberate outliers are permitted for specific character designs but must be documented in the character's `voice_notes`. |
 | `background_time_of_day` | Per-character authored enum | `afternoon` (implicit default) | `morning` / `afternoon` / `night` | Affects tone of dialogue scenes through background art variant. An authoring decision about character personality — not a gameplay tuning knob. Listed here because it shapes perceived character and should be chosen intentionally, not left as default. |
 
 ---

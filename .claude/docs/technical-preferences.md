@@ -5,7 +5,7 @@
 
 ## Engine & Language
 
-- **Engine**: Godot 4.6 (pinned — see docs/engine-reference/godot/VERSION.md)
+- **Engine**: Godot 4.7 (target — feature-complete beta, ~June 2026 final; see docs/engine-reference/godot/VERSION.md)
 - **Language**: GDScript
 - **Rendering**: Godot 2D renderer (CanvasItem / CanvasLayer)
 - **Physics**: Godot 2D physics (static bodies + Area2D triggers only — no simulation needed)

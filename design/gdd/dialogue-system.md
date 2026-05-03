@@ -1,8 +1,8 @@
 # Dialogue System
 
-> **Status**: Complete
+> **Status**: Approved
 > **Author**: Gregor Rosenauer + Claude Code agents
-> **Last Updated**: 2026-04-24
+> **Last Updated**: 2026-05-04
 > **Implements Pillar**: Pillar 1 — Everyone Has an Angle / Pillar 4 — Flow Over Friction
 
 ## Overview
@@ -63,7 +63,12 @@ effect contains `end_session: true`.
 1.5 Sessions are played exactly once. If the player initiates dialogue with an NPC
 whose current session is complete but whose next session is not yet unlocked, an
 **interstitial line** is shown — the next entry from the NPC's authored `interstitial_lines`
-rotation (array defined in NPC/Character System GDD, Layer A). The Dialogue System owns
+rotation (array defined in NPC/Character System GDD, Layer A). Band selection for the
+rotation uses `trust_stored`: `≤ 30 → low`, `31–59 → neutral`, `≥ 60 → warm` (thresholds
+defined in NPC/Character System GDD Layer A; see that document for the full schema). Note:
+the `warm` interstitial threshold (60 = `WARM_MAINTAIN`) is intentionally below
+`WARM_ENTER` (65) — a character who peaked warm and fell to 60–64 still serves warm
+interstitials while no longer triggering the warm portrait state. The Dialogue System owns
 and persists the per-NPC rotation index in `DialogueMemory`; it cycles through entries in
 authoring order, returning to index 0 after the last entry. When a character's definition
 is reloaded at an act boundary (including permanent departure), the Dialogue System resets
@@ -85,12 +90,12 @@ all** — they do not appear greyed-out, produce no count change, and do not exi
 the player's perspective. Beats are authored knowing which choices will be visible on
 each path.
 
-2.3 **Threshold Lock (TL):** A choice is TL when the NPC's trust does not meet its
-numeric condition (e.g., `trust >= 60`). TL choices are **always rendered**, styled
-with a muted visual state, and display an authored `lock_reason` string describing
-the relationship state in character terms — never as a number (e.g., *"He doesn't
-trust you enough for this yet"*). TL choices are not selectable; clicking them
-produces no effect.
+2.3 **Threshold Lock (TL):** A choice is TL when the NPC's `trust_stored` does not
+meet its numeric threshold (e.g., `trust_stored >= 60`). TL choices are **not rendered
+at all** — they are invisible, identical in rendering behavior to PEL choices. No
+`lock_reason` string is authored or displayed. When the threshold is met, the choice
+appears as fully available. Beats are authored knowing which choices will be visible
+at different trust levels.
 
 2.4 Every beat that contains choices must have at least one available (non-locked)
 choice. This is a hard authoring constraint.
@@ -164,6 +169,8 @@ is always authored as final fallback.
 
 Multiple conditions on one opener are AND-joined. First match wins.
 
+`prior_trust_gte` and `prior_trust_lte` compare against `trust_stored` recorded at the prior session's exit — not `trust_effective`, which is session-local and is never persisted.
+
 6.3 The opener is a non-skippable narration beat displayed before the first interactive
 beat. It signals the relationship's current temperature without exposition.
 
@@ -210,6 +217,13 @@ authored, not generated.
 conditions. The fallback is never a dead end — it is a complication with a new path
 forward.
 
+8.4 **S3 cold-state agency:** If an NPC's trust is in the `cold` range (`trust_stored ≤ 30`)
+at the time the resolution session is evaluated, the fallback outcome is likely to fire.
+S3 sessions for NPCs who may enter resolution from cold must author a fallback whose
+narrated outcome still implies an ongoing relationship — a partial deal, a deferred
+conversation, a door left open. Authors must verify this by authoring a second recovery
+path in later act sessions that is reachable from cold (see Authoring Standard Rule 6).
+
 ---
 
 ### States and Transitions
@@ -239,11 +253,13 @@ Transitions:
   TRANSITIONING     → AWAITING_CHOICE  next beat has choices
   TRANSITIONING     → EXITING          next beat is [session_end] marker
   RESOLVING_S3      → NARRATING        outcome selected; play result beats
+  RESOLVING_S3      → EXITING          release error fallback — outcome table has no narration beats (should not occur; log violation)
+  NARRATING         → IDLE             interstitial line displayed; player advances; no session active, no result to write
   NARRATING         → EXITING          S3 final result beat complete
+  EVALUATING        → IDLE             session prerequisite flags not met and no interstitial to show; return silently
   EXITING           → IDLE             session result written; machine discarded
 
 Invalid (must be guarded):
-  AWAITING_CHOICE → anything when a TL-locked choice is clicked: no transition.
   APPLYING_EFFECT is not interruptible — input disabled during this state.
 ```
 
@@ -273,11 +289,13 @@ sure this is the right moment"). Test: replace the NPC with someone who has rent
 If the line still fits their mouth, it's self-protective. If it sounds like someone who
 could afford to say no, rewrite it.
 
-**Rule 2 — Subtext Seeding: Hint Before the Lock**
-Every threshold-gated option must be preceded by a seed line in prior dialogue that
-signals what the player would need to understand to unlock it. The seed must read as
-authentic character texture even without the gate — if it only makes sense as a hint,
-rewrite it. Seeds may appear in prior sessions or earlier in the same scene.
+**Rule 2 — Subtext Seeding: Hint Before the Threshold**
+Every trust-gated choice must be preceded by a seed line in prior dialogue that
+signals what the player would need to understand to earn it. Since trust-gated choices
+are invisible until the threshold is met (Rule 2.3), the seed is the only visible signal
+the player has that a deeper path exists. The seed must read as authentic character
+texture even without the gate — if it only makes sense as a hint, rewrite it. Seeds may
+appear in prior sessions or earlier in the same scene.
 *Failure mode:* "I'd trust you more if you knew my history" is a signpost. "My last
 show — the collector who bought the big piece never called again" is a seed.
 
@@ -300,6 +318,23 @@ laughs *at* the character in a way the game endorses. Write the emotional truth 
 then find the comedy in how the character expresses it — not in the truth itself. Every
 scene must contain at least one line not played for comedy. This is the load-bearing
 emotional beat; do not cut it to tighten the scene.
+
+**Rule 6 — Cold-Recovery Path Required**
+Every NPC must have at least one authored session or session path whose openers are
+reachable from the `cold` portrait state (`trust_stored ≤ 30`) and whose choice effects
+can produce a net-positive trust delta from that state. A character locked in `cold` with
+no authored recovery path creates content the player cannot reach — a direct violation of
+Pillar 4 (Flow Over Friction). This is an authoring standard, not a code check. Authoring
+review must verify this constraint for every NPC before their content is marked complete.
+*Test:* Set `trust_stored = 0` for an NPC and attempt to navigate their session tree.
+Every content path must remain accessible or openable from this state.
+
+**Rule 7 — No All-Exits-Negative Final Beat**
+No session may have all of its exit paths (paths that lead to the final beat) result in
+a net-negative trust delta. At least one path through every session must be net-neutral
+or net-positive. This prevents a session from functioning as a pure trust sink with no
+redemptive path — which would eventually hard-lock `cold` state. Authoring review
+enforces this per-session.
 
 ## Formulas
 
@@ -333,19 +368,21 @@ emotional beat; do not cut it to tighten the scene.
 
 ---
 
-### Formula 3 — Threshold Lock Evaluation
+### Formula 3 — Trust Gate Evaluation
 
-`unlocked = (trust_current >= threshold)`
+`visible = (trust_stored >= threshold)`
 
 | Variable | Symbol | Type | Range | Description |
 |---|---|---|---|---|
-| Current trust | `trust_current` | int | 0–100 | Trust at beat render time |
-| Authored threshold | `threshold` | int | 1–100 | Authored per TL choice |
-| Unlock result | `unlocked` | bool | {true, false} | Whether the choice is rendered available |
+| Stored trust | `trust_stored` | int | 0–100 | Persisted trust at beat render time — not `trust_effective` |
+| Authored threshold | `threshold` | int | 1–100 | Authored per TL choice; non-null enforced at load time |
+| Visibility result | `visible` | bool | {true, false} | Whether the choice is rendered (`true`) or invisible (`false`) |
 
 **Output range:** Boolean.
-**Example:** `trust_current = 55`, `threshold = 60`. `55 >= 60 = false` — choice shown greyed-out with lock reason.
-**Open question (→ Edge Cases):** Should a world-state flag be able to bypass a threshold entirely (e.g., a specific object grants access regardless of trust)? Deferred — not in scope for this version.
+**Example:** `trust_stored = 55`, `threshold = 60`. `55 >= 60 = false` — choice is not rendered (invisible, same as PEL).
+**Load-time validation:** If `threshold` is null or absent on a TL choice, emit a load-time error identifying the choice ID; default to `threshold = 100` so the choice is never visible rather than silently always visible.
+**Note:** `trust_effective` (Formula 6) is NOT used here. Trust gate evaluation uses only the persisted `trust_stored` value. `trust_effective` is reserved for portrait state evaluation only.
+**Open question (→ Edge Cases):** Should a world-state flag bypass a threshold entirely? Deferred — not in scope for this version. Model as a PEL conversion: visible on the bypass path, hidden otherwise.
 
 ---
 
@@ -368,6 +405,7 @@ return fallback_outcome   # final entry, conditions: [], always matches
 **Tie-breaking:** Cannot occur — first-match-wins on authoring order.
 **Example:** Table: rank 0 requires `trust >= 70`; rank 1 requires `trust >= 40`; rank 2 has no conditions. `trust_current = 50`. Rank 0 fails; rank 1 passes → rank 1 returned.
 **Authoring invariant:** Every S3 session table must end with an unconditioned fallback entry. The authoring tool must enforce this.
+**Combinatorial authoring guidance:** When combining trust and flag conditions on an S3 outcome, the first fully-satisfied outcome wins. Authors should order from most specific (most conditions, highest trust thresholds) to least specific (fewer conditions, lower thresholds) to prevent less-specific outcomes from shadowing more specific ones. If an outcome requires `trust >= 70 AND flag_X = true`, it must appear before any outcome that requires only `trust >= 40` — otherwise the lower-trust outcome will fire first whenever it is satisfied, regardless of flag_X.
 
 ---
 
@@ -395,28 +433,38 @@ trust_noise    = (100 - npc_consistency) / 10   [integer division]
 trust_effective = clamp(trust_stored + randi_range(-trust_noise, +trust_noise), 0, 100)
 ```
 
-Formula 3 uses `trust_effective` in place of `trust_current` for TL evaluation.
-
 | Variable | Symbol | Type | Range | Description |
 |---|---|---|---|---|
 | NPC consistency | `npc_consistency` | int | 10–100 | Authored per NPC |
 | Noise range | `trust_noise` | int | 0–9 | Half-width of random noise band |
 | Stored trust | `trust_stored` | int | 0–100 | Actual persisted trust value |
-| Effective trust | `trust_effective` | int | 0–100 | Trust used for TL evaluation this session |
+| Effective trust | `trust_effective` | int | 0–100 | Trust used for portrait state evaluation this session only |
 
 **Output range:** Always [0, 100].
 **Example:** `npc_consistency = 40`, `trust_stored = 55`. `trust_noise = (100-40)/10 = 6`. `randi_range(-6, +6) = -3`. `trust_effective = clamp(55-3, 0, 100) = 52`.
 **Character examples:** Marcus (chaotic painter) `consistency = 35` → noise ±6; Sharp dealer `consistency = 90` → noise ±1.
-**Note:** `randi_range` is called once at session entry, not per beat — the noise value is stable within a session, preventing flickering TL states.
+**Scope of trust_effective:** Computed once at session entry (`EVALUATING` state) and cached for the session duration. Used exclusively for portrait state evaluation (warm/cold/neutral thresholds in Visual Requirements). NOT used for trust gate evaluation (Formula 3 uses `trust_stored` only). Never written to `DialogueMemory` or persisted to disk.
+
+**DialogueMemory schema:** `DialogueMemory` must be a named `Resource` subclass (not a plain `Dictionary`) to enable typed serialisation. Required fields:
+
+| Field | GDScript type | Description |
+|---|---|---|
+| `trust_stored` | `int` | Persisted trust value |
+| `interstitial_rotation_index` | `int` | Current position in the interstitial array |
+| `flag_dict` | `Dictionary` | `{ StringName: bool }` — StringName keys for efficient comparison |
+| `session_results` | `Array[SessionResult]` | Ordered list of completed session records |
+
+`SessionResult` is an inner class with fields: `session_id: StringName`, `outcome: StringName`, `trust_at_exit: int`, `flags_set: Array[StringName]`.
 
 ## Edge Cases
 
-- **If trust reaches 0:** All TL choices with threshold > 0 are locked. At least one
+- **If trust reaches 0:** All TL choices with threshold > 0 are invisible. At least one
   available choice must still exist per beat (authoring constraint Rule 2.4). The player
   cannot be stuck. The S3 fallback outcome covers the minimum deal at any trust level.
+  Authoring Rule 6 requires at least one net-positive recovery path from cold state.
 
 - **If trust reaches 100:** No rule change — formulas clamp normally. No special
-  "max trust" behaviour is triggered; high trust simply unlocks more TL options.
+  "max trust" behaviour is triggered; high trust simply makes more TL choices visible.
 
 - **If a beat has only TL-locked choices and no available choice (authoring error):**
   Violates Rule 2.4. In debug: assert and crash with beat ID logged. In release:
@@ -454,8 +502,9 @@ Formula 3 uses `trust_effective` in place of `trust_current` for TL evaluation.
 
 | System | Relationship | Nature | Interface |
 |---|---|---|---|
+| **NPC / Character System** | Upstream (hard) | Cannot function without | Provides `CharacterDefinition` resources: `interstitial_lines` (tiered by band), `npc_consistency`, `trust_baseline`, availability windows, departure state. The Dialogue System must subscribe to `character_definition_reloaded` using the deferred-connection pattern from NPC/Character GDD Rule 7.6: `await get_tree().process_frame` before `get_tree().get_nodes_in_group("npc_system")` lookup, then connect a handler that resets `interstitial_rotation_index` for the reloaded `npc_id` (Rule 1.5). |
 | **Scene / Act System** | Upstream (hard) | Cannot function without | Writes `world_state` flags that unlock sessions and satisfy prerequisites. Dialogue reads `world_state` at beat render and session entry. |
-| **Save / Load System** | Upstream (hard) | Cannot function without | Persists NPC state dicts (flags, trust, session results) and `world_state` dict. Dialogue provides a serialisable snapshot; save system owns the write. |
+| **Save / Load System** | Upstream (hard) | Cannot function without | Persists NPC state dicts (flags, trust, session results) and `world_state` dict. Dialogue provides a serialisable snapshot; save system owns the write. `DialogueMemory` must be a named `Resource` subclass so the save system can register it as a serialisable type (see Formula 6 for schema). |
 | **Reputation System** | Downstream (soft) | Reputation enhanced by dialogue, operates independently | Trust values and NPC flags read by Reputation at show time to compute the hidden score. Dialogue does not call Reputation. |
 | **Show Outcome System** | Bidirectional | Reads dialogue state to determine show results; writes market/scene flags that affect future dialogue | *Into dialogue:* show success writes `market_*` and `scene_*` flags to `world_state`, unlocking new NPC sessions and changing option availability. *From dialogue:* world-state flags set during dialogue (artist attendance, deal terms, relationship state) determine show outcome tiers. When the player promotes the right artists successfully, this strengthens styles and shifts the market — surfacing new options in future NPC conversations. |
 | **Loft / Wall System** | Downstream (soft) | Optional cross-system influence | Art acquired via dialogue may set flags relevant to loft placement (e.g., `npc_marcus_attended_show`). Flows via `world_state`; no direct coupling. |
@@ -490,13 +539,15 @@ Every dialogue-capable NPC requires a minimum of **four portrait states**, each 
 | State ID | Display condition | Visual character |
 |---|---|---|
 | `neutral` | Default; no other condition satisfied | Controlled presentation — the NPC's social mask. Readable but unrevealing. |
-| `warm` | `trust_effective >= 65` at beat render | Posture opens. The mask has a gap in it. Not smiling — available. |
-| `cold` | `trust_effective <= 25` at beat render | Closed posture, face angled slightly away from frame. Still performing, but no longer for the player. |
-| `guarded` | Any TL-locked choice is visible in the current beat | Active self-protection. The NPC senses the player is pushing somewhere. Not hostile — braced. |
+| `warm` | Enter: `trust_effective >= WARM_ENTER (65)`. Maintain: `trust_effective >= WARM_MAINTAIN (60)` | Posture opens. The mask has a gap in it. Not smiling — available. |
+| `cold` | Enter: `trust_effective <= COLD_ENTER (25)`. Maintain: `trust_effective <= COLD_MAINTAIN (30)` | Closed posture, face angled slightly away from frame. Still performing, but no longer for the player. |
+| `guarded` | Trigger TBD — prior trigger (TL choice visible) removed; see Open Questions | Active self-protection. The NPC senses the player is pushing somewhere. Not hostile — braced. |
 
 Priority order: `guarded` > `warm` > `cold` > `neutral`.
 
-**Transitions:** 4-frame linear cross-fade at 60fps (~67ms). Portrait state is re-evaluated at every beat load, not mid-beat — a portrait never changes while text is advancing.
+**Hysteresis rule:** Portrait state tracks a previous-state value across beats. A portrait that entered `warm` (trust_effective ≥ 65) remains `warm` as long as trust_effective ≥ 60 (`WARM_MAINTAIN`); it reverts to `neutral` only when trust_effective drops below 60. Likewise, a portrait in `cold` remains `cold` as long as trust_effective ≤ 30 (`COLD_MAINTAIN`). This prevents flickering when trust oscillates near a threshold. The portrait system must maintain an enum or flag for current state across beat renders.
+
+**Transitions:** 4-frame linear cross-fade at 60fps (~67ms), implemented using two overlapping `TextureRect` nodes (`PortraitA` and `PortraitB`) with `Tween.tween_property()` on `modulate.a`. The outgoing state is held on the lower node; the incoming state fades in on the upper node. `AnimationPlayer` is not used for this — alpha tweening between two `TextureRect` nodes is the correct Godot 4 cross-fade approach and avoids frame-count coupling to the animation system. Portrait state is re-evaluated at every beat load, not mid-beat — a portrait never changes while text is advancing.
 
 **Art direction note:** The `guarded` state reads as a coat being pulled closed, not a threat. The tell is in the hands and the neck — not making eye contact, but not looking away either.
 
@@ -567,10 +618,8 @@ Portrait sits left-of-center, bottom-anchored to viewport edge, with ~15% horizo
 | State | Visual treatment |
 |---|---|
 | Available | Full opacity · marker indicator (small irregular dash/bracket) · hover triggers SFX |
-| TL-locked | 40% opacity · redaction mark replaces indicator · `lock_reason` string below at smaller size, same 40% opacity · blocked cursor on hover · no click event · no hover SFX |
+| TL-locked | Not rendered — list reflows (identical to PEL; trust threshold not met) |
 | PEL-locked | Not rendered — list reflows as if the choice was never authored |
-
-The redaction mark (not a padlock, not an X) signals: there is something here you cannot read yet, and the text itself knows it.
 
 **Typography:**
 
@@ -579,12 +628,10 @@ The redaction mark (not a padlock, not an X) signals: there is something here yo
 | NPC speech body | 18px at 1080p | Regular |
 | Speaker label | 14px | Bold or hand-lettered display |
 | Available choice | 16px | Regular |
-| TL-locked choice | 16px | Regular at 40% opacity |
-| Lock reason string | 13px | Light/Regular at 40% opacity, indented 16px |
 
 13px is the absolute accessibility floor — no element may go below it.
 
-**Contrast requirements:** Body copy at full opacity: minimum 4.5:1 against panel background (WCAG AA). TL-locked text at 40% opacity: minimum 3.0:1. Measured against actual rendered panel texture, not a flat colour value.
+**Contrast requirements:** Body copy at full opacity: minimum 4.5:1 against panel background (WCAG AA). Measured against actual rendered panel texture, not a flat colour value.
 
 ---
 
@@ -611,7 +658,6 @@ The redaction mark (not a padlock, not an X) signals: there is something here yo
 | Choices appear | `NARRATING → AWAITING_CHOICE` | `dlg_choices_appear` | One frame of ambient cut — the room held its breath. Sub-100ms. |
 | Choice hover (available) | Cursor enters available choice hit area | `dlg_choice_hover` | A pen hovering over a word. Small, dry, invitational. |
 | Choice selected | `AWAITING_CHOICE → APPLYING_EFFECT` | `dlg_choice_select` | Committed. Pen marks the page — heavier than hover, lighter than a slam. |
-| TL-locked click attempt | Click on TL-locked choice | `dlg_choice_locked_attempt` | Almost silence. A muffled contact — pushing a door with no handle. Not a buzzer. Rate-limited to one trigger per 500ms per choice. |
 | Trust shift up | `APPLYING_EFFECT` with `delta > 0` | `dlg_trust_gain` | Warmth entering a room. A single soft interval (minor third or major second). Interior information — not broadcast. |
 | Trust shift down | `APPLYING_EFFECT` with `delta < 0` | `dlg_trust_loss` | A weight placed on a surface. Dissonant by a half-step from ambient music. Not a failure sound — "that cost something." |
 | Session exit (normal) | `EXITING → IDLE`, non-S3 | `dlg_session_close` | The door closing properly. Nearly inaudible — music restoration is the primary signal. |
@@ -630,9 +676,7 @@ The redaction mark (not a padlock, not an X) signals: there is something here yo
 
 - Minimum font size: 13px at 1080p — absolute floor, no exceptions
 - Body copy: ≥ 4.5:1 contrast ratio against panel background (WCAG 2.1 AA)
-- TL-locked text at 40% opacity: ≥ 3.0:1 contrast ratio — below this the text becomes illegible rather than muted
-- **Two-cue rule for TL-locked state:** Lock state must be communicated by at least two independent visual channels simultaneously. Current implementation satisfies this: opacity reduction + symbol shape change (marker → redaction mark) + lock reason string (third cue). If either primary cue is removed in production, art director review is required before ship
-- No information is conveyed by colour alone: available vs. locked is communicated by opacity + symbol + text; trust shifts are communicated by SFX character, not colour
+- No information is conveyed by colour alone: available vs. gated choices is communicated by presence or absence (invisible choices leave no trace); trust shifts are communicated by SFX character, not colour
 - Portrait state is communicated by painted pose and expression — no runtime colour overlays or tints
 - No dialogue element flashes between 3Hz–50Hz. The 67ms portrait cross-fade is a single transition event — within spec. At 30fps fallback it extends to ~133ms — still acceptable
 
@@ -647,13 +691,13 @@ The dialogue panel is a single full-viewport scene. It is not a floating window,
 ```
 DialogueScreen (CanvasLayer)
 ├── Background (TextureRect — fills viewport, Z-index 0)
-├── Portrait (TextureRect — left-anchored, Z-index 1, animated via AnimationPlayer)
-├── DialoguePanel (PanelContainer — Z-index 2)
+├── PortraitA (TextureRect — left-anchored, Z-index 1, outgoing portrait)
+├── PortraitB (TextureRect — left-anchored, Z-index 2, incoming portrait — alpha tween target)
+├── DialoguePanel (PanelContainer — Z-index 3)
 │   ├── SpeakerLabel (Label)
 │   ├── BodyText (RichTextLabel — no scroll, auto-height)
 │   └── ChoiceList (VBoxContainer)
-│       ├── ChoiceButton × N (Button — up to 4)
-│       └── [LockReasonLabel below each locked ChoiceButton]
+│       └── ChoiceButton × N (Button — up to 4; only available choices instantiated)
 └── ClickArea (full-panel Control — narration beat advance target)
 ```
 
@@ -686,17 +730,11 @@ Each choice is rendered as a `Button` node configured for the following states:
 - Focus state (gamepad/keyboard navigation): same visual as hover
 
 **TL-locked choice:**
-- Rendered but not interactable — `disabled = true` on the `Button` node
-- Label text and `LockReasonLabel` at 40% modulate alpha
-- Redaction mark replaces the marker indicator
-- Mouse cursor changes to blocked state on hover
-- `dlg_choice_locked_attempt` SFX fires on click attempt (connect to `pressed` signal — verify in engine reference whether `pressed` fires on disabled buttons in Godot 4.6 before implementation; may require a separate `gui_input` handler)
-- Rate-limited: SFX fires at most once per 500ms per button instance
-- Not focusable via keyboard/gamepad navigation — focus skips over disabled buttons automatically
+- Not instantiated — identical to PEL behavior. When `trust_stored < threshold` at beat render, no `ChoiceButton` node is created. `VBoxContainer` reflows naturally; no gap, redaction mark, or placeholder.
 
 **PEL-locked choice:**
-- Not instantiated — the `ChoiceButton` node is never created for this beat
-- `VBoxContainer` reflows naturally; no gap or placeholder
+- Not instantiated — the `ChoiceButton` node is never created for this beat.
+- `VBoxContainer` reflows naturally; no gap or placeholder.
 
 ---
 
@@ -708,7 +746,6 @@ Each choice is rendered as a `Button` node configured for the following states:
 |---|---|---|
 | Click anywhere on panel | `NARRATING` | Advance beat (via `ClickArea`) |
 | Click available choice | `AWAITING_CHOICE` | Select choice → `APPLYING_EFFECT` |
-| Click TL-locked choice | `AWAITING_CHOICE` | Fire `dlg_choice_locked_attempt` SFX; no state change |
 | `ui_accept` (Enter/Space) | `NARRATING` | Advance beat |
 | `ui_accept` | `AWAITING_CHOICE` | Confirm focused choice (if available) |
 | `ui_up` / `ui_down` | `AWAITING_CHOICE` | Cycle focus through available choices only |
@@ -720,11 +757,10 @@ Each choice is rendered as a `Button` node configured for the following states:
 | Advance beat | A / Cross | `NARRATING` |
 | Move choice focus | D-pad up/down | `AWAITING_CHOICE` |
 | Select choice | A / Cross | `AWAITING_CHOICE`, choice focused |
-| Attempt locked choice | A / Cross on TL-locked | Fire `dlg_choice_locked_attempt` SFX; no state change |
 
 Gamepad focus starts on the first available (non-disabled) choice when `AWAITING_CHOICE` is entered. D-pad navigation wraps — from last choice, down goes to first; from first, up goes to last. Disabled (TL-locked) choices are excluded from the focus cycle.
 
-**Input lock:** All input is disabled during `APPLYING_EFFECT`. The `DialogueScreen` node must set `process_mode = PROCESS_MODE_DISABLED` on the input layer for the duration of this state, then re-enable on transition to `TRANSITIONING`. This prevents double-clicks from queuing a second choice selection.
+**Input lock:** All input is disabled during `APPLYING_EFFECT`. `PROCESS_MODE_DISABLED` blocks `_process` and `_physics_process` but does NOT block `_input` or `_gui_input` in Godot 4 — do not rely on it for input suppression. The correct approach: (a) overlay a full-viewport `Control` node with `mouse_filter = MOUSE_FILTER_STOP` during `APPLYING_EFFECT` and re-hide it on `TRANSITIONING`, or (b) check a state guard at the top of all `_input()` and `_gui_input()` handlers and return early when in `APPLYING_EFFECT`. Either approach prevents double-clicks from queuing a second choice selection.
 
 ---
 
@@ -767,15 +803,15 @@ The minimum supported resolution is 1280 × 720 (720p). At 720p, font sizes scal
 
 10. Given a beat with a PEL choice whose required flag is absent, confirm the choice is not rendered — no button, no placeholder, no gap. Remaining choices reflow.
 11. Given a beat with a PEL choice whose required flag is present, confirm the choice renders as fully available.
-12. Given a TL choice whose threshold is not met by `trust_effective`, confirm it renders at 40% opacity with a `lock_reason` string below it.
-13. Given a TL-locked choice, confirm clicking it produces no state transition — system remains in `AWAITING_CHOICE`.
-14. Given a TL-locked choice, confirm clicking it fires `dlg_choice_locked_attempt` SFX.
-15. Given a TL-locked choice clicked within the last 500ms, confirm a second click does not fire the SFX again.
-16. Given a TL-locked choice, confirm the redaction mark replaces the marker indicator — no padlock or X.
-17. Given a TL-locked choice, confirm the `lock_reason` string is at 40% opacity, indented 16px, and does not reference a numeric trust value.
-18. Confirm D-pad and keyboard navigation skip TL-locked choices — focus cycles only through available choices.
-19. Given a TL choice whose `trust_effective` meets the threshold, confirm it renders at full opacity with the marker indicator and is selectable.
-20. Given a beat with both PEL and TL conditions unmet, confirm the PEL choice is absent while the TL choice is present and styled as locked.
+12. Given a TL choice whose `trust_stored` does not meet its authored threshold, confirm the choice is not rendered — no button, no placeholder, no gap in the choice list (identical to PEL behavior).
+13. Given the portrait is in `warm` state (was entered at `trust_effective ≥ 65`) and the next beat computes `trust_effective = 62`: confirm the portrait remains `warm` (62 ≥ `WARM_MAINTAIN` = 60).
+14. Given the portrait is in `warm` state and the next beat computes `trust_effective = 58`: confirm the portrait reverts to `neutral` (58 < `WARM_MAINTAIN` = 60).
+15. Given the portrait is in `cold` state (was entered at `trust_effective ≤ 25`) and the next beat computes `trust_effective = 28`: confirm the portrait remains `cold` (28 ≤ `COLD_MAINTAIN` = 30).
+16. Given the portrait is in `cold` state and the next beat computes `trust_effective = 32`: confirm the portrait reverts to `neutral` (32 > `COLD_MAINTAIN` = 30).
+17. Given a TL choice whose `trust_stored` exactly equals its authored threshold (e.g., stored = 60, threshold = 60), confirm the choice is rendered as fully available (gate evaluation is `≥`, inclusive).
+18. Given a beat with both a PEL-locked choice and a TL-locked choice (both conditions unmet), confirm neither is rendered — only available choices appear in the list, with no gaps or placeholders.
+19. Given a TL choice whose `trust_stored` meets the threshold, confirm it renders at full opacity with the marker indicator and is selectable.
+20. Given a beat where TL and PEL conditions together leave no available choices, confirm the authoring-error handling fires (Rule 2.4) — not a silent empty beat.
 
 ### Trust and npc_consistency
 
@@ -788,7 +824,7 @@ The minimum supported resolution is 1280 × 720 (720p). At 720p, font sizes scal
 27. Given `npc_consistency = 100`, confirm `trust_noise = 0` and `trust_effective` equals `trust_stored` exactly.
 28. Given `npc_consistency = 10`, confirm `trust_noise = 9` and `trust_effective` is `trust_stored` offset by rand in [−9, +9], clamped to [0, 100].
 29. Confirm `trust_effective` does not change between beats within a session — TL gate states do not flicker mid-session.
-30. Confirm `trust_effective` (not `trust_stored`) is used for TL evaluation. Verify both directions: stored below threshold but effective above (choice available); stored above threshold but effective below (choice locked).
+30. Confirm `trust_stored` (not `trust_effective`) is used for trust gate evaluation (Formula 3). Verify both directions: `trust_stored` below threshold but `trust_effective` above → choice invisible; `trust_stored` above threshold but `trust_effective` below → choice visible and selectable. Confirm `trust_effective` is used only for portrait state (warm/cold thresholds).
 
 ### NPC Opener Adaptation
 
@@ -835,16 +871,16 @@ The minimum supported resolution is 1280 × 720 (720p). At 720p, font sizes scal
 
 ### Visual
 
-65. Given `trust_effective >= 65`, confirm the portrait displays the `warm` state.
-66. Given `trust_effective <= 25`, confirm the portrait displays the `cold` state.
-67. Given a beat with at least one TL-locked choice visible, confirm the portrait displays `guarded` regardless of `trust_effective`.
-68. Given `trust_effective >= 65` and a TL-locked choice simultaneously visible, confirm the portrait displays `guarded` (not `warm`).
-69. Given `trust_effective` between 26–64 and no TL-locked choices, confirm the portrait displays `neutral`.
+65. Given `trust_effective >= 65` at session start (portrait previously `neutral`), confirm the portrait enters `warm` state.
+66. Given `trust_effective <= 25` at session start (portrait previously `neutral`), confirm the portrait enters `cold` state.
+67. Given the `guarded` portrait state: confirm no beat in the current test suite triggers it — its activation condition is undefined pending redesign (see Open Questions). This AC is a placeholder and will be replaced when the guarded trigger is specified.
+68. Given a portrait in `warm` state receiving three consecutive beats with `trust_effective` values of 61, 63, 62: confirm the portrait remains `warm` across all three beats (all ≥ `WARM_MAINTAIN` = 60).
+69. Given `trust_effective` between 31–64 with portrait previously in `neutral`, confirm the portrait displays `neutral`.
 70. Confirm portrait state is evaluated at beat load and does not change while the beat's text is displaying.
 71. Given a portrait state change between two consecutive beats, confirm the transition is a linear cross-fade completing in ~67ms.
 72. Confirm a PEL choice leaves no gap, placeholder, or blank space — remaining choices are contiguous.
 73. Confirm available choices display the marker indicator (not a redaction mark, padlock, or X).
-74. Confirm TL-locked choices display the redaction mark in place of the marker indicator.
+74. Confirm TL-locked choices leave no redaction mark, padlock, placeholder, or gap — they are invisible and the list reflows as if they were never authored.
 75. Confirm the portrait is left-anchored with its bottom edge at the viewport edge and ~15% horizontal overlap into the text panel zone.
 
 ### Audio
@@ -858,12 +894,12 @@ The minimum supported resolution is 1280 × 720 (720p). At 720p, font sizes scal
 82. Confirm `dlg_beat_advance` fires each time a narration beat is advanced.
 83. Confirm `dlg_choices_appear` fires when a choice beat loads and the choice list becomes visible.
 84. Confirm `dlg_choice_hover` fires when the mouse enters an available choice's hit area.
-85. Confirm `dlg_choice_hover` does not fire when the mouse enters a TL-locked choice's hit area.
+85. Confirm `dlg_choice_hover` does not fire in the area where a TL-locked or PEL-locked choice would have been — since invisible choices have no hit area, no hover event can occur at their position.
 86. Confirm `dlg_choice_select` fires when an available choice is selected.
-87. Confirm `dlg_choice_locked_attempt` fires when a TL-locked choice is clicked.
+87. Confirm no `dlg_choice_locked_attempt` SFX exists or fires — this event was removed when TL choices became invisible (Rule 2.3). Verify the event ID is absent from the audio event registry.
 88. Confirm `dlg_trust_gain` fires after a positive-delta choice, during transition to `TRANSITIONING` (not during `APPLYING_EFFECT`).
 89. Confirm `dlg_trust_loss` fires after a negative-delta choice, during transition to `TRANSITIONING`.
-90. Confirm a zero-delta choice triggers neither `dlg_trust_gain` nor `dlg_trust_loss`.
+90. Confirm a zero-delta choice triggers neither `dlg_trust_gain` nor `dlg_trust_loss`. For multi-effect choices that compose to zero (e.g., `delta_a = +10`, `delta_b = -10`, composed = 0), confirm the same — the composed delta is evaluated, not each individual effect.
 91. Confirm `dlg_session_close` fires on normal session exit (non-S3).
 92. Confirm `dlg_s3_open` fires on S3 session entry and is audibly distinct from `dlg_session_open`.
 93. Confirm `dlg_s3_outcome` fires at the first narration beat of the S3 outcome block.
@@ -905,3 +941,9 @@ Static backgrounds are specified for first-pass production. Subtle ambient anima
 
 **6. World-state flag audit process (→ define before Act 2 authoring begins)**
 The `world_state` dictionary has no runtime size limit. Flag namespace collisions are prevented by naming convention only. Before Act 2 authoring begins, a flag audit process must be defined: who owns the master flag list, how new flags are registered, and what tooling exists to detect namespace collisions at load time. This is a production and tooling concern, not a system design concern — flagged here to ensure it is addressed before the flag count becomes unmanageable.
+
+**7. `guarded` portrait trigger redesign (→ required before portrait art is commissioned)**
+The prior `guarded` trigger — "any TL-locked choice is visible in the current beat" — was removed when TL choices became invisible (Rule 2.3). A replacement trigger must be designed before `guarded` portrait art is commissioned. Options to evaluate: (a) `guarded` fires when the player is in a beat with choices that have authored trust thresholds exceeding `trust_stored` (even though those choices are invisible — the NPC senses the player's want without the player showing it); (b) `guarded` fires based on a session-level authored flag ("this session is high-stakes"); (c) `guarded` is removed entirely — only three portrait states needed. Decision impacts portrait art scope; must be resolved before the art director commissions `char_*_portrait_guarded.webp` assets.
+
+**8. Save-scumming trust_effective re-roll (→ explicit design decision, Pillar 4)**
+The Dialogue System writes session state on exit, not entry. A player can save before initiating a session and reload to re-roll `trust_effective` (and therefore which portrait state they see and which choices are visible, since portrait uses trust_effective). Per Pillar 4 (Flow Over Friction), this is intentionally permitted — preventing it would require writing a "session-in-progress" flag on entry, adding complexity for a behavior that is not harmful to the intended experience. This decision is documented here so implementers do not add a guard against it without deliberate design intent.

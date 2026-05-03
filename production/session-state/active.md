@@ -1,26 +1,52 @@
 # Active Session State
 
-**Task**: NPC / Character System GDD — APPROVED
-**Status**: Pass 7 review complete. 1 blocker found (line 475 gate input contradiction) — resolved same session. Document status: Approved.
-**File**: design/gdd/npc-character.md
-**Completed**: 2026-05-04
+**Task**: /design-system scene-act — GDD COMPLETE, READY FOR REVIEW
+**Status**: All sections written. Pending /design-review.
+**Completed**: 2026-05-03
 
-## Progress
+## Session Summary
 
-- [x] Phase 1–5: Systems index, Artwork System GDD — done
-- [x] NPC / Character System GDD — all sections written
-- [x] First review: 12 blockers, all resolved
-- [x] Second review: 6 blockers, all resolved
-- [x] Third review: 16 blockers found; 10 resolved session 1, 6 resolved session 2
-- [x] Fourth review: 26 new blockers — **MAJOR REVISION NEEDED (REJECT)**
-- [x] Fifth revision pass — Wave 1 complete (2026-05-02)
-- [x] Fifth revision pass — Wave 2 complete (2026-05-02)
-- [x] Fifth revision pass — Wave 3 complete (2026-05-02)
-- [x] Sixth review: 3 blockers + 5 recommended items — all resolved (2026-05-03)
-- [x] Seventh review: 1 blocker (stale "(may be null)" on NPC-3 Inputs line) — resolved (2026-05-04)
-- [x] **NPC / Character System GDD — APPROVED** (2026-05-04)
+Scene/Act System GDD (System #4) fully authored. Key design decisions made:
 
-## Next Step
+1. **Flag API**: Two-parameter `set_flag(event, entity?, value?)` with `Dictionary[StringName, Variant]` storage. Replaces prior `Dictionary[StringName, bool]`. Value flags (`economy.debt.incurred`) support bribery/loan-shark mechanics.
+2. **Flag namespace**: `domain.event_name` (two segments) + optional entity qualifier. No entity names embedded in flag keys — specifics always go in parameters.
+3. **Act advancement trigger**: Show completion (Artwork System calls `try_advance_act()`). ActDefinition.required_story_flags gates concurrent narrative conditions.
+4. **One NPC per interactable**: Deterministic authoring. `narrator_bark` fallback for non-NPC objects.
+5. **flag_set_on_click**: Advisory only. Authoring rule + QA AC enforcing it never gates anything.
+6. **Two distinct signals**: `act_boundary_entered(act_id)` vs `scene_transition_requested(location_id)` — must never be conflated.
+7. **Bark UI**: Cardstock lower-third card, auto-dismiss 3.5s, no portrait, no music duck.
 
-Run `/design-system scene-act` — Scene / Act System is next in design order (#4).
-Can also run `/design-system location-navigation` (#5) in parallel (no dependency on Scene/Act).
+## Files Modified This Session
+
+| File | Change |
+|---|---|
+| design/gdd/scene-act.md | Created — full GDD, all 8 sections complete |
+| design/gdd/systems-index.md | Scene/Act: Not Started → In Review; progress tracker updated |
+| docs/engine-reference/godot/VERSION.md | Godot 4.6 → 4.7 target (prior session) |
+| .claude/docs/technical-preferences.md | Engine line updated to 4.7 (prior session) |
+| design/gdd/dialogue-system.md | Full revision pass, 12 blockers resolved (prior session) |
+| design/gdd/reviews/dialogue-system-review-log.md | Review log entry appended (prior session) |
+
+## Systems Status
+
+| System | Status |
+|---|---|
+| Dialogue System | **Approved** |
+| Artwork System | **Approved** |
+| NPC / Character System | **Approved** |
+| Scene / Act System | **In Review** |
+
+## Key Open Questions in scene-act.md
+
+- OQ1: MVP act count (3 vs 5) — no design impact, just array length
+- OQ2: Market System integration — `market_flags_active` stub until Market GDD authored
+- OQ3: Debt repayment / clearance mechanic — deferred to Economy design session
+- OQ4: Bark UI visual design — deferred to Art Director / UX session
+- OQ5: `requires_flag_event` + `requires_flag_entity` split — update scene data before implementation
+
+## Next Steps
+
+1. Run `/design-review design/gdd/scene-act.md` — full review with specialist agents
+2. After approval: run `/review-all-gdds` for cross-GDD holistic review (4 GDDs now)
+3. Design next system: Location/Navigation System (#5 in design order)
+4. Resolve Open Question #7 (guarded portrait trigger) in dialogue-system.md before portrait art is commissioned

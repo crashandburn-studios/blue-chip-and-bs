@@ -317,9 +317,10 @@ market_value_new = clamp(
 | `MARKET_VALUE_FLOOR` | `$10` | `$5 – $50` | Minimum `market_value` after any downward update. Prevents pieces becoming worthless. Lower → cursed or bombed pieces can crater; higher → softens show failure consequences. |
 | `MARKET_VALUE_CAP_RATIO` | `10.0` | `5.0 – 20.0` | Maximum `market_value` as a multiple of `asking_price`. Controls upside on a breakout piece. Lower → caps the fantasy of discovery; higher → allows legend-tier outcomes. |
 | `ACT_PRICE_MULTIPLIER_ACT_1` | `1.0×` | `0.8× – 1.2×` | Baseline price multiplier for Act 1. Adjusts overall economy entry difficulty. |
-| `ACT_PRICE_MULTIPLIER_ACT_2` | `1.5×` | `1.2× – 2.0×` | Act 2 price escalation. How quickly the market heats up. |
-| `ACT_PRICE_MULTIPLIER_ACT_3` | `2.0×` | `1.5× – 2.5×` | Act 3 pressure. By this point, good pieces should feel expensive. |
-| `ACT_PRICE_MULTIPLIER_ACT_4` | `3.0×` | `2.0× – 4.0×` | Late-game ceiling. Trophy acquisitions cost real money. |
+| `ACT_PRICE_MULTIPLIER_ACT_2` | `1.3×` | `1.1× – 1.8×` | Act 2 price escalation. How quickly the market heats up. |
+| `ACT_PRICE_MULTIPLIER_ACT_3` | `1.7×` | `1.4× – 2.2×` | Act 3 pressure. By this point, good pieces should feel expensive. |
+| `ACT_PRICE_MULTIPLIER_ACT_4` | `2.2×` | `1.8× – 3.0×` | Act 4 escalation. Serious collectors are paying attention. |
+| `ACT_PRICE_MULTIPLIER_ACT_5` | `3.0×` | `2.0× – 4.0×` | Late-game ceiling. Trophy acquisitions cost real money. |
 | `CURSE_MAGNITUDE_SCALE` | `1–3` | `1–5` | Severity steps for each `curse_effects[]` entry. Magnitude 1 is embarrassing; 3 is financially damaging. Values above 3 risk Pillar 4 violation (frustrating rather than funny). |
 | `STARTING_CASH` | `$400` | `$200 – $800` | Player's cash at game start. $400 creates a "pick 2 of 3" tension in Act 1. Lower → more constrained, acquisition feels urgent. Higher → eases early friction, reduces stakes. |
 | `THEMATIC_TAGS_PER_PIECE` | `2–4` | `1–5` | Authored range of `thematic_tags[]` entries per artwork. Fewer tags → cleaner show curation decisions. More tags → richer NPC reaction possibilities but curating a thematic show becomes easier. |
