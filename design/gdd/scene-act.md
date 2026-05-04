@@ -1,8 +1,8 @@
 # Scene / Act System
 
-> **Status**: In Review (Revised) — revision complete; pending re-review
+> **Status**: Approved — 2026-05-05
 > **Author**: Gregor Rosenauer + Claude Code agents
-> **Last Updated**: 2026-05-04
+> **Last Updated**: 2026-05-05
 > **Implements Pillar**: Pillar 4 — Flow Over Friction / Pillar 1 — Everyone Has an Angle
 
 ## Overview
@@ -31,8 +31,8 @@ not by interacting with this system directly.
 
 #### 1. World State
 
-- Storage: `world_state: Dictionary[String, Variant]` — keys are `String` (not `StringName`); values are either `true` (boolean flag) or a positive `float` (value flag).
-- All reads and writes go through the public API. Direct dictionary access from outside `SceneActManager` is forbidden.
+- Storage: `_world_state: Dictionary[String, Variant]` — backing field (underscore prefix = GDScript private convention); keys are `String` (not `StringName`); values are either `true` (boolean flag) or a positive `float` (value flag).
+- All reads and writes go through the public API. Direct `_world_state` access from outside `SceneActManager` is a code review failure — enforced by source inspection, not by a language keyword. The field carries no `@export` and no public setter.
 
 **Public API:**
 
@@ -42,7 +42,8 @@ not by interacting with this system directly.
 | `has_flag` | `(event: StringName, entity: StringName = &"") -> bool` | `true` iff stored value is `true` or `> 0.0` |
 | `get_flag_value` | `(event: StringName, entity: StringName = &"") -> float` | Returns `0.0` if not set or boolean |
 | `clear_flag` | `(event: StringName, entity: StringName = &"") -> void` | Removes key; `has_flag` → false. Silent no-op if key not present. |
-| `get_acts_until_departure` | `(npc_id: StringName) -> int` | Returns `0` if no departure scheduled; returns `N` if the NPC departs N acts from `current_act`. Used by NPC/Character System to trigger authored farewell content. |
+| `get_acts_until_departure` | `(npc_id: StringName) -> int` | Returns `0` if no departure scheduled (or if departing at end of current act — sentinel is shared). Returns `N ≥ 1` if the NPC departs N acts from now. Scans `npc_departures` arrays of acts from `current_act` onward. Callers should act only on `N == 1` (trigger farewell content this act) — treat `0` as "no action needed." Used by NPC/Character System to trigger authored farewell content. |
+| `get_current_act_definition` | `() -> ActDefinition` | Returns the `ActDefinition` resource for `current_act`. Used by Artwork System to read `act_price_multiplier`; used internally by bark selection to check `available_npc_ids`. |
 
 **Internal key composition** (never written externally):
 ```
@@ -71,14 +72,14 @@ Authoring vocabulary is kept small: add a new event type only when no existing t
 #### 3. Act Structure
 
 - Five acts defined as `ActDefinition` resources (`act_1.tres`–`act_5.tres`), authored in the Godot inspector.
-- `SceneActManager` autoload owns: `current_act: int` (1-based, read-only), `world_state`, and an `Array[ActDefinition]`.
+- `SceneActManager` autoload owns: `current_act: int` (1-based, read-only), `_world_state`, and an `Array[ActDefinition]`.
 
 ```gdscript
 class_name FlagAssignment extends Resource
 
 @export var event: StringName
 @export var entity: StringName = &""
-@export_range(0.0, 100000.0, 0.01) var value: float = 0.0
+@export_range(0.0, 100000.0) var value: float = 0.0
 ```
 
 `FlagAssignment` is the typed payload for any exported array that must call `set_flag(event, entity, value)`. Authored in the Godot inspector as `.tres` resources within each `ActDefinition`. An entry with `entity = &""` and `value = 0.0` is a plain boolean flag; non-empty entity or non-zero value uses the full API.
@@ -92,7 +93,6 @@ class_name ActDefinition extends Resource
 
 @export_group("Advancement Gates")
 @export var required_story_flags: Array[StringName]   # fully-qualified world_state keys that MUST be set to gate advancement (e.g., &"npc.introduced.marco")
-@export var preferred_story_flags: Array[StringName]  # fully-qualified keys that influence nudge content tone; do NOT gate advancement
 
 @export_group("World State")
 @export var flags_set_on_enter: Array[FlagAssignment] # flags applied when this act begins; supports entity-qualified and value flags
@@ -101,6 +101,7 @@ class_name ActDefinition extends Resource
 @export_group("Availability")
 @export var available_location_ids: Array[StringName]
 @export var available_npc_ids: Array[StringName]
+@export var npc_departures: Array[StringName]         # NPCs who leave after this act ends; absent from available_npc_ids in all subsequent acts
 
 @export_group("Economy")
 @export_range(1.0, 3.0, 0.1) var act_price_multiplier: float = 1.0
@@ -109,13 +110,12 @@ class_name ActDefinition extends Resource
 #### 4. Act Advancement
 
 - **Trigger**: Artwork System calls `try_advance_act()` at show resolution.
-- **Condition check**: `current_act < 5` AND all keys in `required_story_flags` of the *next* `ActDefinition` are truthy in `world_state` (direct key lookup — no API call overhead needed here since evaluation is internal to `SceneActManager`).
-- **If conditions met**: call `set_flag()` for each entry in `flags_set_on_enter` (using `FlagAssignment.event`, `.entity`, `.value`), increment `current_act`, reset `_advancement_ready_fired` to `false`, emit `act_boundary_entered(act_id)` and await synchronous listener completion.
-- **If conditions not met**: reset `_advancement_ready_fired` to `false` and return silently. This reset ensures the nudge signal can re-fire in a subsequent `set_flag()` call — it prevents the nudge being permanently silenced after a failed show attempt.
+- **Condition check**: `current_act < 5` AND all keys in `required_story_flags` of the *next* `ActDefinition` are truthy in `_world_state`. Internal evaluation: `_world_state.has(String(flag)) and _world_state[String(flag)]` — `StringName`-to-`String` conversion is required because `_world_state` is typed `Dictionary[String, Variant]`. No API call overhead; evaluation is internal to `SceneActManager`.
+- **If conditions met**: call `set_flag()` for each entry in `flags_set_on_enter` (using `FlagAssignment.event`, `.entity`, `.value`), increment `current_act`, reset `_advancement_ready_fired` to `false`, emit `act_boundary_entered(act_id)` (GDScript signals are synchronous — all connected listeners execute inline before the emit call returns).
+- **If conditions not met**: return silently. `_advancement_ready_fired` is **not** reset — the nudge has already fired and the player has been prompted. `_advancement_ready_fired` resets only when an act successfully advances.
 - **One advancement per resolution**: re-entrant `try_advance_act()` calls received during `ADVANCING` state are **dropped** (not queued). The next call fires only at the next show resolution.
 - **act_advancement_ready signal**: On every `set_flag()` call, after storing the value, call `_check_act_advancement_ready()`. This checks: `current_act < 5` AND all `required_story_flags` of the next act are satisfied AND `_advancement_ready_fired == false`. If all true: emit `act_advancement_ready(next_act_id)` and set `_advancement_ready_fired = true`. This fires once per act-pair, giving the Dialogue System and bark system a hook to surface NPC nudge content toward hosting a show.
 - **Authoring constraint — flag overlap across acts**: Each act's `required_story_flags` MUST include at least one flag that can only be set *during* that act (i.e., not already set at act entry). If all flags for Act N+1 are satisfiable before Act N begins, `act_advancement_ready` will fire on the first `set_flag()` call of Act N — before the player has done anything. Content authors must verify this constraint during act authoring.
-- **Preferred flags**: `preferred_story_flags` entries are checked on every `set_flag()` call but do NOT gate `try_advance_act()`. Their satisfaction state is read by the Dialogue System to select nudge content tone (e.g., warm vs. urgent NPC phrasing). Never add a flag to both arrays — it would redundantly gate and tone-check the same condition.
 
 #### 5. Signal Ownership
 
@@ -176,29 +176,32 @@ class_name SceneInteractable extends Resource
 #### 8. Bark Selection
 
 1. If `bark_npc_id` is empty → use `narrator_bark` only; skip steps 2–4.
-2. If NPC is not in `current_act_definition.available_npc_ids` → skip bark silently; click is valid.
+2. If NPC is not in `get_current_act_definition().available_npc_ids` → skip steps 3–4; fall through to step 5 (`narrator_bark`).
 3. Read `DialogueMemory[bark_npc_id].trust_stored`. If no `DialogueMemory` entry exists for this NPC (not yet encountered in dialogue), treat `trust_stored` as `0` (use `barks_low`). Apply thresholds (identical to Dialogue System):
    - `trust_stored ≤ 30` → `barks_low`
    - `31 ≤ trust_stored ≤ 59` → `barks_neutral`
    - `trust_stored ≥ 60` → `barks_warm`
 4. Select the next bark from the chosen array via rotation (Rule 9).
-5. If selected array is empty → fall through to `narrator_bark`. If also empty → silent click (not an error).
+5. If the selected band array is empty, or control reached here from step 2 → display `narrator_bark`. If `narrator_bark` is also empty → silent click (not an error).
 
 #### 9. Bark Rotation
 
 ```gdscript
-class BarkRotationEntry:
-    var band: StringName = &""
-    var next_index: int = 0
+class_name BarkRotationEntry extends Resource
+
+@export var cursors: Dictionary[StringName, int] = {}
 ```
 
 - `SceneActManager` maintains `bark_rotation: Dictionary[StringName, BarkRotationEntry]` — key is `object_id`.
 - **On each bark (serve-then-advance order)**:
-  1. If no entry exists for `object_id`: create `BarkRotationEntry` with `band = current_band`, `next_index = 0`. Serve `array[0]`.
-  2. If entry exists and `current_band ≠ stored.band`: reset `stored.next_index = 0`, update `stored.band`. Serve `array[0]`.
-  3. If entry exists and `current_band == stored.band`: serve `array[stored.next_index]`, then increment `stored.next_index` by 1, wrapping at `array.size()`.
-- **Per-band cursor is NOT stored**: returning to a prior band always resets to index 0. There is no per-band persistence — only the most recent band+cursor is retained.
-- `bark_rotation` is scene-scoped and persisted in Save/Load alongside `world_state`. The `BarkRotationEntry` inner class provides a typed serialization contract for Save/Load.
+  1. If no entry exists for `object_id`: create a new `BarkRotationEntry` (empty `cursors` dict).
+  2. If `array.is_empty()`: return `""` without modifying `cursors`. Rule 8 step 5 catches this return value and falls through to `narrator_bark`.
+  3. Get the current band's cursor: `cursor = entry.cursors.get(current_band, 0)`.
+  4. Serve `array[cursor]`.
+  5. Advance: `entry.cursors[current_band] = (cursor + 1) % array.size()`.
+- **Per-band cursors are stored independently**: returning to a prior trust band resumes at that band's last cursor position. Switching bands does not reset any other band's cursor.
+- Bark selection is extracted into `_get_and_advance_bark(object_id: StringName, array: Array[String], band: StringName) -> String` for unit-test observability — tests can call this method directly without triggering a full click event.
+- `bark_rotation` is scene-scoped and persisted in Save/Load alongside `_world_state`. `BarkRotationEntry extends Resource` provides ResourceSaver-compatible serialization — consistent with `ActDefinition` and `SceneInteractable`.
 
 #### 10. Bark Display
 
@@ -239,11 +242,16 @@ class BarkRotationEntry:
 | `LOADING` | All `ActDefinition` resources loaded; `world_state` restored | `IDLE` | — |
 | `IDLE` | Artwork System: show resolved | `ADVANCING` | Call `try_advance_act()` |
 | `ADVANCING` | Advancement conditions not met | `IDLE` | — |
-| `ADVANCING` | Advancement conditions met | `IDLE` | In order: (1) apply `flags_set_on_enter`, (2) increment `current_act`, (3) reset `_advancement_ready_fired`, (4) emit `act_boundary_entered(act_id)` and await synchronous listener completion (NPC reload), (5) then process any queued navigation. |
+| `ADVANCING` | Advancement conditions met | `IDLE` | In order: (1) apply `flags_set_on_enter`, (2) increment `current_act`, (3) reset `_advancement_ready_fired`, (4) emit `act_boundary_entered(act_id)` — synchronous; NPC reload executes inline before step 5, (5) then process any queued navigation. |
 | `IDLE` | Player navigates to location | `TRANSITIONING` | Emit `scene_transition_requested(location_id)` |
 | `TRANSITIONING` | New scene fully loaded | `IDLE` | — |
 
 Re-entrant `try_advance_act()` calls received during `ADVANCING` are **dropped**, not queued. At most one act advances per show resolution. The sequential dispatch order in step 4 above ensures NPC availability is current before any queued navigation begins rendering the new scene.
+
+#### Player Experience During State Transitions
+
+- **ADVANCING**: intended to be instantaneous from the player's perspective. No loading screen, spinner, or input block is shown. `flags_set_on_enter` application and signal dispatch complete synchronously within the same frame; the player regains control in `IDLE` state without perceiving a gap.
+- **Act transition (ADVANCING → IDLE after successful advance)**: the player does not see a formal cutscene or UI announcement. The act change is felt through: NPC availability updating (new characters appear, departing ones disappear from the interactable roster), `flags_set_on_enter` flags potentially unlocking new scene interactables, and any authored Dialogue System nudges triggered by `act_advancement_ready`. No act-number title card or score screen is displayed — the world changes around the player.
 
 ---
 
@@ -251,11 +259,11 @@ Re-entrant `try_advance_act()` calls received during `ADVANCING` are **dropped**
 
 | System | Direction | What is exchanged |
 |---|---|---|
-| **Dialogue System** | Scene/Act → Dialogue | `has_flag()` / `get_flag_value()` API called by Dialogue System for S3 gate evaluation. Dialogue System must NOT access `world_state` dict directly. |
+| **Dialogue System** | Scene/Act → Dialogue | `has_flag()` / `get_flag_value()` API called by Dialogue System for S3 gate evaluation. Dialogue System must NOT access the `_world_state` backing field directly. |
 | **Dialogue System** | Dialogue → Scene/Act | `DialogueMemory.trust_stored` read by Scene/Act for bark band selection. Listens to `act_advancement_ready` to surface NPC nudge lines. |
 | **NPC / Character System** | Scene/Act → NPC | `act_boundary_entered` triggers NPC availability reload from new `ActDefinition` |
 | **Artwork System** | Artwork → Scene/Act | Show resolution calls `try_advance_act()`; reads `act_price_multiplier` from current `ActDefinition` |
-| **Save / Load System** | Bidirectional | Persists and restores `world_state` and per-scene `bark_rotation` |
+| **Save / Load System** | Bidirectional | Persists and restores `_world_state` and per-scene `bark_rotation` |
 | **Market System** *(future)* | Scene/Act → Market | `act_boundary_entered` delivers `market_flags_active` from new `ActDefinition` |
 
 ---
@@ -272,7 +280,7 @@ key(event, entity):
 
 Example: `key(&"npc.introduced", &"marco")` → `"npc.introduced.marco"` (String, not StringName)
 
-> **Godot implementation note:** `StringName + "." + StringName` produces `String` in GDScript 4. The `world_state` dictionary uses `Dictionary[String, Variant]` to match the composed key type. All external callers pass `StringName` parameters; conversion to `String` happens inside the API methods.
+> **Godot implementation note:** `StringName + "." + StringName` produces `String` in GDScript 4. The `_world_state` backing field uses `Dictionary[String, Variant]` to match the composed key type. All external callers pass `StringName` parameters; conversion to `String` happens inside the API methods.
 
 **F2 — Act Price Multiplier**
 
@@ -282,7 +290,7 @@ effective_price = base_price × act_price_multiplier
 
 - `base_price` — defined on `ArtworkItem` resource (Artwork System GDD)
 - `act_price_multiplier` — float in [1.0, 3.0], set per `ActDefinition` in inspector. Artwork System GDD is authoritative for the per-act authored values and ceiling.
-- **Interface**: the Artwork System reads `SceneActManager.get_current_act_definition().act_price_multiplier` (or an equivalent public getter) when evaluating a show offer. The multiplication is performed inside the Artwork System — `SceneActManager` does not compute `effective_price`.
+- **Interface**: the Artwork System reads `SceneActManager.get_current_act_definition().act_price_multiplier` when evaluating a show offer. The multiplication is performed inside the Artwork System — `SceneActManager` does not compute `effective_price`.
 
 **F3 — Bark Trust Band**
 
@@ -306,6 +314,7 @@ Thresholds are identical to Dialogue System Formula 3. The warm threshold is `WA
 - **No DialogueMemory entry for NPC**: treat `trust_stored` as `0` for band selection (barks_low or narrator_bark fallback).
 - **Act 5 show completion**: `try_advance_act()` detects `current_act == 5`; returns without action; no signal fires.
 - **`required_story_flags` partially met at show resolution**: act does not advance. If `act_advancement_ready` has not yet fired, this means not all flags are set yet — normal state. If `act_advancement_ready` has already fired (all flags set, waiting for a show), NPC nudge content is already in play via the signal.
+- **Required flag cleared then re-set after `act_advancement_ready` fired**: nudge does **not** re-fire. `_advancement_ready_fired` resets only when an act successfully advances, not on flag clear. If game mechanics can remove a required flag after the nudge has fired, content authors must ensure the farewell/nudge experience is complete before that point — the system will not re-nudge automatically.
 - **Value flag cleared**: `clear_flag()` removes the key; `has_flag()` → false; `get_flag_value()` → 0.0. Silently succeeds if the key was not present.
 - **Double-advancement guard**: `ADVANCING` state drops re-entrant `try_advance_act()` calls. One act advances per show at most.
 - **Location navigation during `ADVANCING`**: navigation is queued; `scene_transition_requested` fires only after `act_boundary_entered` listeners have completed (NPC reload done).
@@ -321,7 +330,7 @@ Thresholds are identical to Dialogue System Formula 3. The warm threshold is `WA
 - **Dialogue System** *(Depends On)*: reads `has_flag()` / `get_flag_value()` for S3 gate evaluation; reads `DialogueMemory.trust_stored` per NPC for bark band selection. Scene/Act must be listed in Dialogue System's Depended On By section.
 - **NPC / Character System** *(Depends On; Depended On By)*: `act_boundary_entered` triggers NPC reload; `ActDefinition.available_npc_ids` governs which NPCs are present per act.
 - **Artwork System** *(Depended On By)*: calls `try_advance_act()`; reads `act_price_multiplier` from current `ActDefinition`.
-- **Save / Load System** *(Depends On)*: persists `world_state` and `bark_rotation`; restores on game load before `LOADING → IDLE` transition.
+- **Save / Load System** *(Depends On)*: persists `_world_state` and `bark_rotation`; restores on game load before `LOADING → IDLE` transition.
 - **Market System** *(Depends On — future)*: subscribes to `act_boundary_entered`; reads `market_flags_active` from new `ActDefinition`.
 
 ---
@@ -353,7 +362,7 @@ Thresholds are identical to Dialogue System Formula 3. The warm threshold is `WA
 - AC 8: `set_flag(&"economy.debt.incurred", value = -100.0)` → an error-level message is logged; `world_state` unchanged; `has_flag(&"economy.debt.incurred")` → `false`.
 - AC 9: `clear_flag(&"npc.nonexistent")` → no error; `world_state` unchanged. (Silent no-op on absent key.)
 - AC 10: `set_flag(&"npc.introduced", &"marco")`; `set_flag(&"npc.introduced", &"elena")`; `has_flag(&"npc.introduced", &"marco")` → `true`; `has_flag(&"npc.introduced", &"elena")` → `true`. (Multiple entity qualifiers for same event co-exist.)
-- AC 11: `world_state` property is not accessible via direct assignment from a script that is not `SceneActManager`. *[Code review gate — verify via source inspection that `world_state` is declared without `@export` and without a public setter.]*
+- AC 11: `_world_state` backing field is not accessible via direct assignment from a script that is not `SceneActManager`. *[Code review gate — verify via source inspection that `_world_state` is declared without `@export` and without a public setter.]*
 
 **Act Advancement — Unit/Integration Tests**
 
@@ -377,13 +386,13 @@ Thresholds are identical to Dialogue System Formula 3. The warm threshold is `WA
 - AC 23: Fixture: NPC `trust_stored = 45` (mid-neutral). Assert: bark from `barks_neutral`.
 - AC 24: Fixture: NPC `trust_stored = 30` (upper boundary of low band). Assert: bark from `barks_low`.
 - AC 25: Fixture: NPC has no `DialogueMemory` entry. Assert: bark from `barks_low` (trust_stored treated as 0).
-- AC 26: Automated timer test: show bark, `await get_tree().create_timer(BARK_DISPLAY_DURATION + 0.3).timeout`. Assert: bark node is no longer visible (hidden or freed).
+- AC 26: Auto-dismiss test: inject a mock timer into the bark display component (test double that fires immediately on command). Assert: bark node is hidden or freed after the mock timer fires. *[Do not use a real `create_timer()` call — wall-clock waits make tests slow and non-deterministic. Provide a timer abstraction that tests can trigger synchronously.]*
 - AC 27: NPC `bark_npc_id` not in `current_act_definition.available_npc_ids`. Assert: `narrator_bark` is shown (not silence); no error-level log message is generated. *[Requires GUT error-watching to confirm no push_error was called.]*
 - AC 28: Fixture: `barks_warm` is empty; `narrator_bark = "Nice piece."`. NPC `trust_stored = 65`. Click. Assert: `narrator_bark` text displayed.
 - AC 29: Fixture: all band arrays empty; `narrator_bark = ""`. Click. Assert: no bark displayed; no push_error or error log.
 - AC 30: `bark_rotation` cycling: fixture with `barks_neutral` = `["A", "B", "C"]`, `trust_stored = 45`. Click 3× in same session. Assert: each click returns a distinct entry (`A`, `B`, `C` in order). 4th click returns `A`.
-- AC 31: Index persistence: click twice (index at 1). Exit and re-enter location. Click again. Assert: entry at index 1 returned (not reset to 0). *[Integration test — requires location navigation in test harness.]*
-- AC 32: Trust-band change resets rotation cursor: fixture `trust_stored = 45` (neutral); click once (neutral index advances to 1). Change `trust_stored` to 65 (warm). Click once. Assert: bark from `barks_warm[0]`. Change `trust_stored` back to 45. Click. Assert: bark from `barks_neutral[0]` (cursor reset to 0 on each band change — there is NO per-band cursor persistence; only one band+index is stored per object).
+- AC 31: Per-band cursor persistence across location exit: fixture `barks_neutral`, `trust_stored = 45`. Click twice — first click serves `barks_neutral[0]` and advances cursor to 1; second click serves `barks_neutral[1]` and advances cursor to 2. Exit and re-enter location. Click again. Assert: `barks_neutral[2]` returned — per-band cursor was not reset on location exit. *[Integration test — requires location navigation in test harness.]*
+- AC 32: Per-band cursor independence: fixture `trust_stored = 45` (neutral); click once — serves `barks_neutral[0]`, neutral cursor now at 1. Change `trust_stored` to 65 (warm); click twice — serves `barks_warm[0]` then `barks_warm[1]`, warm cursor now at 2. Change `trust_stored` back to 45; click once. Assert: bark from `barks_neutral[1]` — the neutral band's cursor was preserved at 1 independently of the warm cursor. *[Verifies per-band cursor independence.]*
 - AC 33: `requires_flag_event` set; flag not met. Click. Assert: no bark fires; no state change; no error.
 
 **Authoring Audit — Manual QA**
@@ -398,7 +407,7 @@ Thresholds are identical to Dialogue System Formula 3. The warm threshold is `WA
 
 **Act Advancement — Additional Unit Tests**
 
-- AC 38 (B9): `_advancement_ready_fired` resets on failed advancement. Fixture: `current_act = 1`; all `required_story_flags` for act 2 satisfied; `_advancement_ready_fired` is `true` (signal already fired). Clear one required flag (`clear_flag()`). Call `try_advance_act()` (conditions not met). Assert: (a) act does not advance; (b) a subsequent `set_flag()` call that re-satisfies the cleared flag causes `act_advancement_ready` to fire again. *[Verifies the reset-on-failure rule prevents permanent nudge silence after a failed show.]*
+- AC 38 (B6): `_advancement_ready_fired` is not reset on failed show. Fixture: `current_act = 1`; all `required_story_flags` for act 2 satisfied; `act_advancement_ready` has fired; `_advancement_ready_fired` is `true`. Clear one required flag via `clear_flag()` (conditions now unmet). Call `try_advance_act()` — returns silently without advancing. Assert: (a) `current_act` is still `1`; (b) `_advancement_ready_fired` is still `true`; (c) re-set the cleared flag via `set_flag()`; assert `act_advancement_ready` does **not** fire again. *[Verifies no-reset-on-failure: the nudge fires exactly once per act-pair regardless of failed show attempts.]*
 
 **World State — Additional Unit Tests**
 
@@ -418,6 +427,8 @@ Thresholds are identical to Dialogue System Formula 3. The warm threshold is `WA
 
 7. **Prototype path for Acts 1 / 3 / 5** — Which acts form the minimum playable narrative slice? Act 1 (setup) + Act 3 (midpoint crisis) + Act 5 (finale) is one candidate. Deferred to producer milestone planning.
 
+8. **Narrator identity** — `narrator_bark` is used throughout as a fallback for NPC-absent and empty-band states, but the GDD does not establish whether the narrator is a named, voiced character or an unattributed flavor-text layer. Does *Blue Chip and Bullsh\*t* have a narrator? If yes: what is their identity, register, and relationship to the player? If no: `narrator_bark` should be renamed to `flavor_text` or `ambient_text` to avoid implying a speaker. Deferred to Narrative Director session.
+
 ## Required Cross-GDD Updates — Status
 
 The following cross-GDD changes were identified during the Scene/Act GDD revision. Status as of 2026-05-04:
@@ -427,3 +438,4 @@ The following cross-GDD changes were identified during the Scene/Act GDD revisio
 | A | Dialogue System — Rule 7.1 | `world_state { flag_id: bool }` → `Dictionary[String, Variant]`; prohibit direct dict access; add `has_flag()` / `get_flag_value()` as only read paths; update Rule 7.3 naming convention table to `domain.event_name[.entity_id]` format | ✅ **Applied 2026-05-04** |
 | B | NPC/Character System — NPC-1 formula & AvailabilityWindow schema | Split `required_flag: String?` / `blocked_by_flag: String?` → `_event: StringName` + `_entity: StringName` pairs; update formula to use `SceneActManager.has_flag()`; mark OQ-7 resolved via `get_acts_until_departure()` | ✅ **Applied 2026-05-04** |
 | C | Dialogue System — Rule 7.3 example key | `economy.debt_incurred` example key → `economy.debt.incurred` (three-segment form matching Rule 2 table) | ✅ **Applied 2026-05-04** |
+| D | Artwork System — `ArtworkItem` `asking_price` ceiling | Reduce inspector `@export_range` ceiling for `asking_price` from $50,000 to $30,000 to match the five-act economic model. At the ceiling, `asking_price` $30k × `act_price_multiplier` 3.0 = $90k maximum offer — consistent with the game's economic scale. | ❌ **Pending** |

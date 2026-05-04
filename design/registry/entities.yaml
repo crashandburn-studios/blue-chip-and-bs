@@ -37,7 +37,7 @@
 #   Each entry: name, status, source, referenced_by[], attributes{}, added, revised
 
 version: 1
-last_updated: "2026-05-04"  # act_price_multiplier_max added after consistency-check
+last_updated: "2026-05-05"  # scene-act.md added to WARM_MAINTAIN.referenced_by
 
 # ─── ENTITIES ────────────────────────────────────────────────────────────────
 # Named game-world objects: enemies, NPCs, characters, factions, bosses.
@@ -126,6 +126,7 @@ constants:
     referenced_by:
       - design/gdd/npc-character.md
       - design/gdd/dialogue-system.md
+      - design/gdd/scene-act.md          # bark band selection threshold (trust_stored-based, F3)
     value: 60
     unit: trust_effective (0–100 int)
     notes: "Portrait stays warm when trust_effective >= 60 (prevents flicker at boundary).
