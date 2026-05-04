@@ -1,35 +1,50 @@
 # Active Session State
 
-**Task**: Cross-GDD updates — COMPLETE
-**Status**: dialogue-system.md and npc-character.md updated. Ready for /consistency-check.
+**Task**: Scene/Act GDD revision — COMPLETE
+**Status**: All 13 blocking items from design-review resolved. dialogue-system.md BUG-12 also fixed.
 **Completed**: 2026-05-04
 
-## Cross-GDD Updates Applied
+## Revision Summary — design/gdd/scene-act.md
 
-### dialogue-system.md
-- **Rule 7.1**: `world_state { flag_id: bool }` → `Dictionary[String, Variant]`; added prohibition on direct dict access; `has_flag()` / `get_flag_value()` are the only sanctioned read paths
-- **Rule 7.3**: Old prefix convention (`npc_*`, `market_*`, `scene_*`, `player_*`) marked **DEPRECATED**; replaced with `domain.event_name[.entity_id]` convention table matching Scene/Act GDD
+All blocking items from the `/design-review design/gdd/scene-act.md` NEEDS REVISION verdict have been addressed:
 
-### npc-character.md
-- **AvailabilityWindow struct**: Split `required_flag: String?` → `required_flag_event: StringName?` + `required_flag_entity: StringName?`; split `blocked_by_flag: String?` → `blocked_by_flag_event: StringName?` + `blocked_by_flag_entity: StringName?`
-- **Rule 5.3**: Updated prose to reference `SceneActManager.has_flag(event, entity)` instead of direct dict access
-- **Rule 5.7**: `get_character_location` signature: removed `world_state: Dictionary` param; function calls `has_flag()` internally
-- **NPC-1 formula**: `required_flag_satisfied = (W.required_flag == null) OR (world_state[W.required_flag] == true)` → `SceneActManager.has_flag(W.required_flag_event, W.required_flag_entity ?? &"")`; `blocked_flag_clear` similarly updated
-- **JSON example (line ~248)**: `"required_flag": "scene_act3_started"` → `"required_flag_event": "story.act3_started"` + null entity fields
-- **Dependencies table — Scene/Act row**: Updated interface description; OQ-7 marked resolved
-- **Interface Summary**: `get_character_location(npc_id, act, world_state)` → `(npc_id, act)`; `get_characters_at_location(location_id, act, world_state)` → `(location_id, act)`
+| Blocker | Resolution |
+|---|---|
+| BUG-04/05: `flags_set_on_enter: Array[StringName]` can't express entity/value flags | `FlagAssignment` Resource class added; field type changed to `Array[FlagAssignment]` |
+| BUG-01: `act_advancement_ready` missing from Interactions table | Added to Dialogue System → Scene/Act row |
+| BUG-02: Rule 4 advancement flow doesn't apply `flags_set_on_enter` via API | Rule 4 updated: each entry applied via `FlagAssignment.event`, `.entity`, `.value` |
+| BUG-03: `_advancement_ready_fired` not reset on failed `try_advance_act()` | Rule 4 updated: reset on failure; AC 38 added |
+| BUG-06: Rule 9 bark rotation order (advance-then-serve skips index 0) | Clarified as serve-then-advance; AC 30 verifies |
+| BUG-07: `BarkRotationEntry` untyped inner dict | Named inner class `BarkRotationEntry` with typed fields |
+| BUG-08: F3 hardcodes `60` instead of referencing `WARM_MAINTAIN` | F3 updated to `WARM_MAINTAIN (60)` with registry reference |
+| BUG-09: AC 32 asserts per-band cursor persistence that doesn't exist | AC 32 corrected: cursor resets to 0 on band change |
+| BUG-10: OQ 5 (bark suppression) unresolved | Rule 10 updated with attenuation rule; OQ 5 marked resolved |
+| BUG-11: No authoring rules for flag-gated silent interactables | Rule 11 B6 added: narrator_bark or visual-inactive required |
+| BUG-12: `economy.debt_incurred` key in dialogue-system.md mismatches Scene/Act convention | Fixed in dialogue-system.md Rule 7.3 table → `economy.debt.incurred` |
+| R1: `preferred_story_flags` field missing from `ActDefinition` | Added to `ActDefinition` schema |
+| R9: F2 lacks interface contract (who computes `effective_price`) | F2 updated: Artwork System reads multiplier, performs multiplication |
+
+### Additional improvements applied
+- Rule 11: B5 (flag breadcrumb requirement), B7 (consequence-flag authoring convention)
+- ACs 7/8: push_error → "error-level message logged" language
+- AC 15: removed "same frame" language; "no intermediate await"
+- AC 16: rewrote precondition (was ambiguous — all flags pre-set contradicted test purpose)
+- ACs 36–39: new ACs for LOADING→IDLE, IDLE→TRANSITIONING, _advancement_ready_fired reset, value-flag gate
+- OQs 6/7: new open questions for observed_objects deferred feature and Acts 1/3/5 prototype path
+- Required Cross-GDD Updates section: all three items (A, B, C) marked ✅ Applied 2026-05-04
 
 ## Systems Status
 
 | System | Status |
 |---|---|
-| Dialogue System | **Approved** ✅ (cross-GDD update applied) |
+| Dialogue System | **Approved** ✅ (cross-GDD updates + BUG-12 key fix applied) |
 | Artwork System | **Approved** ✅ |
-| NPC / Character System | **Approved** ✅ (cross-GDD update applied) |
-| Scene / Act System | **In Review (Revised)** — awaiting re-review |
+| NPC / Character System | **Approved** ✅ (cross-GDD updates applied) |
+| Scene / Act System | **In Review (Revised)** — revision complete; ready for re-review |
 
 ## Next Steps
 
-1. Run `/consistency-check` — validate entity registry against all 4 GDDs
-2. Run `/design-review design/gdd/scene-act.md` — re-review after revision
-3. Run `/review-all-gdds` — holistic review across 4 GDDs
+1. Run `/design-review design/gdd/scene-act.md` — re-review after full revision pass
+2. If approved: run `/review-all-gdds` — holistic cross-system review across all 4 GDDs
+3. If approved: run `/consistency-check` — verify registry after all changes
+4. Update systems-index.md to mark Scene/Act as Approved (after re-review verdict)

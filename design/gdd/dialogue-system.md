@@ -211,7 +211,7 @@ or story flags), or choice effects explicitly marked as world-event effects.
 | `npc` | NPC relationship events | `set_flag(&"npc.introduced", &"marco")` → key `"npc.introduced.marco"` |
 | `market` | Art market conditions | `set_flag(&"market.neo_exp_hot")` → key `"market.neo_exp_hot"` |
 | `story` | Story/act triggers | `set_flag(&"story.act2_started")` → key `"story.act2_started"` |
-| `economy` | Economy events (may carry a value) | `set_flag(&"economy.debt_incurred", &"", 500.0)` → key `"economy.debt_incurred"` |
+| `economy` | Economy events (may carry a value) | `set_flag(&"economy.debt.incurred", &"", 500.0)` → key `"economy.debt.incurred"` |
 | `player` | Player-state flags | `set_flag(&"player.in_debt")` → key `"player.in_debt"` |
 
 **Old prefixes (do not use):** `npc_*`, `market_*`, `scene_*`, `player_*`
