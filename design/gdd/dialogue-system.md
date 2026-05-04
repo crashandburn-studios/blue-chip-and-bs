@@ -183,20 +183,38 @@ what the NPC volunteers vs. withholds.
 
 **7. World-State Dictionary**
 
-7.1 A single shared flat dictionary `world_state { flag_id: bool }` is maintained
-alongside per-NPC state. It persists for the full playthrough.
+7.1 A single shared flat dictionary `world_state: Dictionary[String, Variant]` is maintained
+alongside per-NPC state. It persists for the full playthrough. Values are either `bool`
+(`true`) for presence flags or `float` for quantified flags (e.g., debt amounts). The
+Dialogue System does **not** read world_state directly — it calls the Scene/Act System API:
+
+- `SceneActManager.has_flag(event: StringName, entity: StringName = &"") -> bool`
+- `SceneActManager.get_flag_value(event: StringName, entity: StringName = &"") -> float`
+
+Direct dictionary access (`world_state[key]`) is **forbidden** in dialogue scripts —
+the two-parameter API is the only sanctioned read path.
 
 7.2 World-state flags are written by: game events (act/scene transitions setting market
 or story flags), or choice effects explicitly marked as world-event effects.
 
 7.3 Flag ID naming convention — required to prevent collisions:
 
-| Prefix | Use |
-|---|---|
-| `npc_*` | Cross-NPC relationship flags (e.g., `npc_allied_with_marcus`) |
-| `market_*` | Art market conditions (e.g., `market_neo_exp_hot`) |
-| `scene_*` | Story/act triggers (e.g., `scene_act2_started`) |
-| `player_*` | Player-state flags set outside dialogue (e.g., `player_in_debt`) |
+> **⚠️ DEPRECATED** — the prefix-based convention below (`npc_*`, `market_*`, `scene_*`,
+> `player_*`) is superseded by the two-segment `domain.event_name[.entity_id]` convention
+> defined in the Scene/Act GDD (Rule 1). **Do not author new flags using the old prefixes.**
+> Existing authored content must migrate before content production begins.
+
+**Current convention (`domain.event_name[.entity_id]`):**
+
+| Domain | Use | Example |
+|---|---|---|
+| `npc` | NPC relationship events | `set_flag(&"npc.introduced", &"marco")` → key `"npc.introduced.marco"` |
+| `market` | Art market conditions | `set_flag(&"market.neo_exp_hot")` → key `"market.neo_exp_hot"` |
+| `story` | Story/act triggers | `set_flag(&"story.act2_started")` → key `"story.act2_started"` |
+| `economy` | Economy events (may carry a value) | `set_flag(&"economy.debt_incurred", &"", 500.0)` → key `"economy.debt_incurred"` |
+| `player` | Player-state flags | `set_flag(&"player.in_debt")` → key `"player.in_debt"` |
+
+**Old prefixes (do not use):** `npc_*`, `market_*`, `scene_*`, `player_*`
 
 7.4 The dialogue system reads from `world_state` but does not own it. World-state is
 managed by the Scene/Act system (see Interactions with Other Systems).

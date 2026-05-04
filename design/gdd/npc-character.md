@@ -221,15 +221,17 @@ This field is not validated at load time and is not checked by CI. It is the hum
 
 ```
 AvailabilityWindow {
-    location_id:    String    // where the character is findable in this window
-    act_min:        int       // inclusive lower bound of act range (minimum 1)
-    act_max:        int?      // inclusive upper bound; null = no upper bound (character available indefinitely)
-    required_flag:  String?   // world_state flag that must be SET for this window to apply; null = no requirement
-    blocked_by_flag: String?  // world_state flag that, if SET, suppresses this window; null = no suppression
+    location_id:          String      // where the character is findable in this window
+    act_min:              int         // inclusive lower bound of act range (minimum 1)
+    act_max:              int?        // inclusive upper bound; null = no upper bound (character available indefinitely)
+    required_flag_event:  StringName? // event segment of flag that must be SET; null = no requirement
+    required_flag_entity: StringName? // entity qualifier for required_flag_event; null = no entity
+    blocked_by_flag_event:  StringName? // event segment of flag that, if SET, suppresses this window; null = no suppression
+    blocked_by_flag_entity: StringName? // entity qualifier for blocked_by_flag_event; null = no entity
 }
 ```
 
-5.3 A window matches if: (a) the current act is within `[act_min, act_max]`, (b) `required_flag` is null or set in world state, and (c) `blocked_by_flag` is null or not set in world state. All three conditions are AND-joined.
+5.3 A window matches if: (a) the current act is within `[act_min, act_max]`, (b) `required_flag_event` is null or the flag is set per `SceneActManager.has_flag(required_flag_event, required_flag_entity)`, and (c) `blocked_by_flag_event` is null or `has_flag(blocked_by_flag_event, blocked_by_flag_entity)` returns false. All three conditions are AND-joined.
 
 5.4 The NPC System evaluates windows in authoring order. The first matching window determines the character's current `location_id`. No tiebreaker — authoring order is the priority order.
 
@@ -237,7 +239,7 @@ AvailabilityWindow {
 
 5.6 `home_location_id` is informational metadata — used by authoring tools and UI as a default. It is not used by the availability evaluation. A character's home location is where they are most often, but the evaluation uses `availability_windows` exclusively.
 
-5.7 The NPC System query: `get_character_location(npc_id: String, current_act: int, world_state: Dictionary) -> String?` — returns the matching `location_id` or `null`.
+5.7 The NPC System query: `get_character_location(npc_id: StringName, current_act: int) -> StringName?` — returns the matching `location_id` or `null`. The function calls `SceneActManager.has_flag()` internally rather than accepting a `world_state` dictionary parameter — the Scene/Act System is the single read path for all flag state.
 
 **Example `availability_windows` entry (JSON):**
 ```json
@@ -245,8 +247,10 @@ AvailabilityWindow {
   "location_id": "chelsea_gallery",
   "act_min": 3,
   "act_max": 3,
-  "required_flag": "scene_act3_started",
-  "blocked_by_flag": null
+  "required_flag_event": "story.act3_started",
+  "required_flag_entity": null,
+  "blocked_by_flag_event": null,
+  "blocked_by_flag_entity": null
 }
 ```
 
@@ -412,10 +416,10 @@ window_match(W, current_act, world_state) =
 
 where:
     act_in_range             = (current_act >= W.act_min) AND (W.act_max == null OR current_act <= W.act_max)
-    required_flag_satisfied  = (W.required_flag == null) OR (world_state[W.required_flag] == true)
-    blocked_flag_clear       = (W.blocked_by_flag == null)
-                               OR (W.blocked_by_flag NOT IN world_state)
-                               OR (world_state[W.blocked_by_flag] == false)
+    required_flag_satisfied  = (W.required_flag_event == null)
+                               OR SceneActManager.has_flag(W.required_flag_event, W.required_flag_entity ?? &"")
+    blocked_flag_clear       = (W.blocked_by_flag_event == null)
+                               OR NOT SceneActManager.has_flag(W.blocked_by_flag_event, W.blocked_by_flag_entity ?? &"")
 ```
 
 **Returns**: `bool` — `true` if the window applies.
@@ -665,12 +669,12 @@ The NPC / Character System sits in the Foundation layer — it has no upstream d
 | **Dialogue System** | `trust_baseline` to initialize `DialogueMemory.trust_stored` on first encounter; `npc_consistency` for Formula 6 trust noise; `interstitial_lines` (tiered band object) for no-session display; portrait and background asset paths for scene rendering | `get_character(npc_id)` | Initializes from NPC/Character at session start. After initialization, Dialogue System owns the runtime values — NPC/Character is not consulted again for that session's trust values. Dialogue System owns the per-band rotation indices and selects the active band based on `trust_stored` at display time. Dialogue System GDD must specify the advance-warning mechanism before permanent departure (OQ-7 mandatory constraint). |
 | **Artwork System** | Validates `artist_id` references against the character catalog; reads `is_artist` as a convenience check | `is_valid_npc_id(npc_id)` | `artist_id` values in `ArtworkItem` must resolve to known `npc_id` entries. Artwork System is authoritative for which artworks an artist produced; NPC/Character is authoritative for whether the artist exists. |
 | **Acquisition System** | Checks departure state before evaluating `artist_relationship_gate` | `is_character_departed(npc_id)` | Departed character → gate bypassed. Trust threshold evaluation is between Acquisition System and DialogueMemory; this system contributes only the departure check. |
-| **Location / Navigation System** | Character location at runtime for a given act and world state; which characters are at a given location | `get_character_location(npc_id, act, world_state)`, `get_characters_at_location(location_id, act, world_state)` | NPC/Character owns the *availability window spec*. Location/Navigation owns the *runtime spatial presence*. This system evaluates the window; Location/Navigation uses the result. |
+| **Location / Navigation System** | Character location at runtime for a given act; which characters are at a given location | `get_character_location(npc_id, act)`, `get_characters_at_location(location_id, act)` | NPC/Character owns the *availability window spec*. Location/Navigation owns the *runtime spatial presence*. This system evaluates the window (calling `SceneActManager.has_flag()` internally); Location/Navigation uses the result. |
 | **Reputation System** *(undesigned)* | Character records by `npc_id` to determine which characters' trust values contribute to the score and with what weight | `get_character(npc_id)` (provisional) | Dependency direction and exact interface provisional — Reputation GDD must specify. Open question: does departure remove a character from the scoring pool? (see Edge Cases) |
 | **Show Outcome System** *(undesigned)* | Character records referenced in `ArtworkItem.npc_reactions[].npc_id` to resolve stance contributions at show time | `get_character(npc_id)`, `is_character_departed(npc_id)` (provisional) | Provisional — Show Outcome GDD must specify. Open question: do departed NPCs participate in reaction resolution? (see Edge Cases) |
 | **Social Events System** *(undesigned)* | Which characters attend a given event — by role and location availability | `get_characters_by_role(role)`, `get_characters_at_location(...)` (provisional) | Provisional — Social Events GDD must specify. |
 | **Save / Load System** | Registers serializer at `_ready()` | `SaveSystem.register_serializer("npc_catalog", serialize, deserialize)` | Serializer payload is empty in standard play — all data reloads from JSON. Registration-only dependency; no data flows back from Save/Load to this system. |
-| **Scene / Act System** | Triggers character definition reload at act boundaries; provides `world_state` dict to query functions | Act-transition callback (provisional — Scene/Act GDD undesigned) | NPC/Character does not store `world_state` — it reads from the caller-provided dict per query. Act transition mechanism defined by Scene/Act GDD. Scene/Act GDD must specify the advance-warning mechanism before permanent departure (OQ-7 mandatory constraint). |
+| **Scene / Act System** | Triggers character definition reload at act boundaries; owns `world_state` read path; provides advance-warning query for NPC departure | `SceneActManager.has_flag()`, `SceneActManager.get_acts_until_departure(npc_id)` | NPC/Character calls `has_flag()` for all flag reads — no direct dict access. `get_acts_until_departure(npc_id: StringName) -> int` returns 0 if no departure scheduled, N if N acts remain. NPC/Character owns farewell UX on this signal; Scene/Act owns the data. **(OQ-7 resolved — Scene/Act GDD v1 defines this interface.)** |
 
 ---
 
@@ -679,8 +683,8 @@ The NPC / Character System sits in the Foundation layer — it has no upstream d
 | Interface Function | Callers |
 |---|---|
 | `get_character(npc_id)` | Dialogue System, Artwork System, Reputation System, Show Outcome System |
-| `get_character_location(npc_id, act, world_state)` | Location / Navigation System |
-| `get_characters_at_location(location_id, act, world_state)` | Location / Navigation System, Social Events System |
+| `get_character_location(npc_id, act)` | Location / Navigation System |
+| `get_characters_at_location(location_id, act)` | Location / Navigation System, Social Events System |
 | `is_valid_npc_id(npc_id)` | Artwork System |
 | `is_character_departed(npc_id)` | Acquisition System, Show Outcome System |
 | `get_characters_by_role(role)` | Social Events System, Rival Curator System |

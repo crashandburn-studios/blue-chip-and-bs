@@ -17,10 +17,10 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 
 | # | System Name | Category | Priority | Status | Design Doc | Depends On |
 |---|-------------|----------|----------|--------|------------|------------|
-| 1 | Dialogue System | Narrative | MVP | **Approved** | design/gdd/dialogue-system.md | NPC/Character System, Save/Load |
+| 1 | Dialogue System | Narrative | MVP | **Approved** *(cross-GDD update pending — Rules 7.1/7.3 flag API migration)* | design/gdd/dialogue-system.md | NPC/Character System, Save/Load, Scene/Act System |
 | 2 | Artwork System | Economy | MVP | **Approved** | design/gdd/artwork-system.md | — |
-| 3 | NPC / Character System | Core | MVP | **Approved** | design/gdd/npc-character.md | — |
-| 4 | Scene / Act System | Core | MVP | In Review | design/gdd/scene-act.md | Dialogue System, NPC/Character System, Artwork System, Save/Load |
+| 3 | NPC / Character System | Core | MVP | **Approved** *(cross-GDD update pending — NPC-1 formula flag API migration; OQ-7 resolved)* | design/gdd/npc-character.md | Scene/Act System |
+| 4 | Scene / Act System | Core | MVP | In Review (Revised) | design/gdd/scene-act.md | Dialogue System, NPC/Character System, Artwork System, Save/Load |
 | 5 | Location / Navigation System | Core | MVP | Not Started | — | Scene/Act, NPC/Character |
 | 6 | Loft / Wall Arrangement System | Gameplay | MVP | Not Started | — | Artwork, NPC/Character |
 | 7 | Show Outcome System | Gameplay | MVP | Not Started | — | Dialogue, Reputation, Loft/Wall, Economy |
