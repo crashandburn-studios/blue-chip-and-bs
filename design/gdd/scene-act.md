@@ -332,6 +332,7 @@ Thresholds are identical to Dialogue System Formula 3. The warm threshold is `WA
 - **Artwork System** *(Depended On By)*: calls `try_advance_act()`; reads `act_price_multiplier` from current `ActDefinition`.
 - **Save / Load System** *(Depends On)*: persists `_world_state` and `bark_rotation`; restores on game load before `LOADING → IDLE` transition.
 - **Market System** *(Depends On — future)*: subscribes to `act_boundary_entered`; reads `market_flags_active` from new `ActDefinition`.
+- **Location / Navigation System** *(Depended On By)*: reads `current_act`; calls `has_flag()` / `set_flag()` for all location availability and visited-flag writes; requests scene transitions (exact API pending OQ-LOC-1 in Location/Navigation GDD); listens to `act_boundary_entered` to refresh available location list.
 
 ---
 
@@ -343,7 +344,7 @@ Thresholds are identical to Dialogue System Formula 3. The warm threshold is `WA
 | `act_price_multiplier` | `ActDefinition` inspector | 1.0 | 1.0 – 3.0 | Market price scaling per act. Artwork System GDD is authoritative for per-act authored values. |
 | `required_story_flags` | `ActDefinition` inspector | `[]` | — | Narrative gates controlling act advancement |
 | `available_npc_ids` | `ActDefinition` inspector | `[]` | — | Which NPCs are present in this act |
-| `available_location_ids` | `ActDefinition` inspector | `[]` | — | Which locations the player can visit in this act |
+| `available_location_ids` | `ActDefinition` inspector | `[]` | — | Which locations the player can visit in this act. **Authoring-reference only — not evaluated at runtime.** Location/Navigation System's `LocationDefinition` rules are the sole runtime availability source. See Location/Navigation GDD Rule 10. |
 | `barks_low / neutral / warm` | `SceneInteractable` inspector | `[]` | ≥ 3 lines recommended | Bark pool per trust band per object |
 
 ---

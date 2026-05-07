@@ -332,8 +332,8 @@ All functions are read-only. No system may write to a CharacterDefinition field 
 | Function | Signature | Returns | Used By |
 |---|---|---|---|
 | `get_character(npc_id)` | `String → CharacterDefinition?` | Full definition, or `null` if not found | Dialogue System, Artwork System, all callers |
-| `get_character_location(npc_id, act, world_state)` | `String, int, Dict → String?` | Matching `location_id` or `null` | Location/Navigation |
-| `get_characters_at_location(location_id, act, world_state)` | `String, int, Dict → Array[String]` | List of `npc_id` values present at this location | Location/Navigation |
+| `get_character_location(npc_id, act)` | `StringName, int → StringName?` | Matching `location_id` or `null` | Location/Navigation |
+| `get_characters_at_location(location_id, act)` | `StringName, int → Array[StringName]` | List of `npc_id` values present at this location | Location/Navigation |
 | `is_valid_npc_id(npc_id)` | `String → bool` | `true` if `npc_id` exists in catalog | Artwork System (validating `artist_id` references) |
 | `is_character_departed(npc_id)` | `String → bool` | `true` if `is_permanently_departed = true` | Acquisition System (gate evaluation) |
 | `get_characters_by_role(role)` | `String → Array[CharacterDefinition]` | All **non-departed** characters with matching primary role | Future: Social Events, Rival Curator systems |
@@ -395,12 +395,12 @@ There is no `DEPARTED → *` transition. Departure is terminal.
 | **Dialogue System** | Reads NPC/Character | At session start: reads `trust_baseline`, `npc_consistency`, `interstitial_lines` (tiered band object), portrait/background asset paths via `get_character(npc_id)`. Initializes `trust_stored` in DialogueMemory from `trust_baseline` on first encounter only. Owns the per-band rotation indices; selects active band based on `trust_stored` at display time. |
 | **Artwork System** | Reads NPC/Character | Validates `artist_id` references via `is_valid_npc_id()`. Reads `is_artist` as a convenience check. The artwork's `npc_reactions[].npc_id` values are references to this catalog; their validity is the artwork authors' responsibility. |
 | **Acquisition System** | Reads NPC/Character | Calls `is_character_departed(npc_id)` to evaluate departed-artist gate bypass. Reads `trust_stored` from DialogueMemory (not NPC System) for threshold evaluation. |
-| **Location/Navigation** | Reads NPC/Character | Calls `get_characters_at_location(location_id, act, world_state)` to determine which characters are present. Calls `get_character_location(npc_id, act, world_state)` for point lookup. |
+| **Location/Navigation** | Reads NPC/Character | Calls `get_characters_at_location(location_id, act)` to determine which characters are present. Calls `get_character_location(npc_id, act)` for point lookup. Flag evaluation is internal — NPC System calls `SceneActManager.has_flag()` per Rule 5.7; no world_state is passed by the caller. |
 | **Reputation System** | Reads NPC/Character | Reads character records by `npc_id` to determine which characters' trust values contribute to the reputation score and with what weight (provisional — Reputation GDD undesigned). |
 | **Show Outcome System** | Reads NPC/Character | Uses `npc_id` references from `ArtworkItem.npc_reactions[]` to resolve character records and evaluate stance contributions at show time (provisional — Show Outcome GDD undesigned). |
 | **Social Events System** | Reads NPC/Character | Calls `get_characters_by_role(role)` and location queries to determine who attends a given event (provisional — Social Events GDD undesigned). |
 | **Save/Load System** | Registers serializer | `register_serializer("npc_catalog", serialize, deserialize)` at `_ready()`. No payload in standard play — all data re-loaded from JSON. |
-| **Scene/Act System** | Triggers reload | Triggers character definition reload at act transitions. Provides `world_state` dict to NPC System query functions at runtime. NPC System does not store world state — it reads from the caller-provided dict. |
+| **Scene/Act System** | Triggers reload | Triggers character definition reload at act transitions via `act_boundary_entered`. NPC System calls `SceneActManager.has_flag()` internally for all flag evaluations — no world_state dict is passed at the call site (Rule 5.7). |
 
 ## Formulas
 
@@ -876,7 +876,7 @@ The NPC/Character System owns no UI directly — it is infrastructure. All playe
 
 **Owner**: Location / Navigation System
 
-**NPC/Character contributions**: The NPC System provides `get_characters_at_location(location_id, act, world_state)` — the list of `npc_id` values present. The Location/Navigation System renders in-scene presence from this list. **Caching contract**: Location/Navigation must cache this result and re-query only on act transitions or world state flag changes — not on every frame or every render tick (see NPC-4 call frequency contract).
+**NPC/Character contributions**: The NPC System provides `get_characters_at_location(location_id, act)` — the list of `npc_id` values present. Flag evaluation is internal (Rule 5.7). The Location/Navigation System queries this on travel-screen-open. **Caching contract**: Location/Navigation must not call this per-frame — query on travel-screen-open and re-query on `act_boundary_entered` or when world_state flags change (see NPC-4 call frequency contract).
 
 **Character absence rule**: Silent absence is not acceptable for characters the player has previously met. If a met character is unavailable, an `interstitial_lines` entry must be accessible — via a greyed-out interactive element, a location note, or equivalent. **This rendering decision is delegated to the Location/Navigation GDD**, which must specify the affordance. Unmet and unavailable characters are not surfaced.
 
@@ -954,31 +954,31 @@ Failure: the raw `0` is passed through to the Dialogue System, where Formula 6 p
 
 **AC-NPC-005 — First-match-wins: earlier window takes precedence** `BLOCKING`
 Given: a character has window 0 covering acts 1–5 (no flags) and window 1 covering act 3 with `required_flag: "scene_act3_started"`.
-When: `get_character_location(npc_id, act=3, world_state={"scene_act3_started": true})` is called.
+When: `SceneActManager.set_flag(&"scene_act3_started")` has been called, then `get_character_location(npc_id, act=3)` is called.
 Then: the returned `location_id` is window 0's location.
 Failure: window 1's location is returned, or null is returned.
 
 **AC-NPC-006 — `blocked_by_flag` wins when both required and blocked flags are set** `BLOCKING`
 Given: a character has exactly one availability window with `required_flag: "flag_a"` and `blocked_by_flag: "flag_b"`. Both `flag_a` and `flag_b` are `true` in `world_state`.
-When: `get_character_location(npc_id, act, world_state)` is called.
+When: `SceneActManager.set_flag(&"flag_a")` and `SceneActManager.set_flag(&"flag_b")` have been called, then `get_character_location(npc_id, act)` is called.
 Then: the function returns `null` (single window evaluated to no-match; no other windows exist).
 Failure: any non-null location_id is returned — the required flag satisfied the window despite the blocker.
 
-**AC-NPC-007 — Missing flag in `world_state` is treated as false, not an error** `BLOCKING`
-Given: a window requires `required_flag: "flag_not_yet_set"` and that key is absent from `world_state`.
-When: `get_character_location()` is called.
-Then: the window evaluates to no-match; no exception is thrown; the next window is evaluated normally.
+**AC-NPC-007 — Missing flag in world_state is treated as false, not an error** `BLOCKING`
+Given: a window requires `required_flag_event: &"flag_not_yet_set"` and that flag has NOT been set in `SceneActManager`.
+When: `get_character_location(npc_id, act)` is called.
+Then: the window evaluates to no-match; no exception is thrown; the next window is evaluated normally. `SceneActManager.has_flag()` returns `false` for an absent key — this is the expected behavior.
 Failure: the system throws a key-not-found error, or treats the missing flag as `true`.
 
-**AC-NPC-008 — `null` `world_state` is handled gracefully** `BLOCKING`
-Given: a caller passes `null` as the `world_state` argument.
-When: any location query function is called.
-Then: the system treats null as an empty dictionary (all flag lookups return `false`) and logs a warning. Window evaluation proceeds per NPC-1 with no flag satisfied: a window whose `required_flag` is non-null evaluates to no-match (flag absent → condition not satisfied); a window whose `blocked_by_flag` is non-null evaluates as if the blocker is absent (blocker not active → window not suppressed). Characters with windows requiring no flags remain findable; characters requiring any flag are unavailable.
-Failure: null dereference crash; silent treatment of null as "all flags set" (a character requiring a flag becomes available to all callers); or silent treatment of non-null `blocked_by_flag` as active (a character with no `required_flag` but a `blocked_by_flag` is incorrectly suppressed when called with null world_state).
+**AC-NPC-008 — All flag evaluations go through `SceneActManager.has_flag()`** `BLOCKING`
+Given: a caller invokes `get_character_location(npc_id, act)` or `get_characters_at_location(location_id, act)`.
+When: the function evaluates availability windows that contain flag conditions.
+Then: all flag reads use `SceneActManager.has_flag(event, entity)` — no world_state dictionary is accepted as a parameter; no direct dictionary access occurs outside of SceneActManager.
+Failure: any world_state parameter accepted by either function signature; any availability window flag check that bypasses `SceneActManager.has_flag()`.
 
 **AC-NPC-009 — `get_characters_at_location` excludes departed characters** `BLOCKING`
 Given: two characters share a location window for the current act; one has `is_permanently_departed: true`.
-When: `get_characters_at_location(location_id, act, world_state)` is called.
+When: `get_characters_at_location(location_id, act)` is called.
 Then: only the non-departed character's `npc_id` appears in the result.
 Failure: the departed character appears and is rendered as present.
 
@@ -1020,7 +1020,7 @@ Failure: `get_character("test_npc").interstitial_lines.warm` returns `["Base war
 **AC-NPC-012 — Departure is irreversible across act variants** `BLOCKING`
 Given: act 2's definition has `is_permanently_departed: true`; act 3's definition (authored in error) sets `is_permanently_departed: false`.
 When: the act transitions to act 3 and the catalog reloads.
-Then: (1) `is_character_departed(npc_id)` still returns `true`; (2) `get_character_location(npc_id, act=3, world_state={})` returns `null`; (3) `get_characters_at_location(any_location, act=3, world_state={})` does not include `npc_id`; and (4) an authoring error is logged naming the character ID and act number.
+Then: (1) `is_character_departed(npc_id)` still returns `true`; (2) `get_character_location(npc_id, act=3)` returns `null`; (3) `get_characters_at_location(any_location, act=3)` does not include `npc_id`; and (4) an authoring error is logged naming the character ID and act number.
 Failure: the character reappears in act 3 — any of the above assertions fail.
 Test infrastructure note: assertion (4) requires log capture. The test harness must redirect `push_error()`/`print_err()` output to a capturable buffer before triggering the act transition, then assert the buffer contains both the character ID and act number. **Spike required before implementing this assertion**: GUT does not natively intercept `push_error()` — `gut.p()` is GUT's print function, not a `push_error()` capture mechanism. Before treating assertion (4) as blocking-testable, validate the exact GUT + Godot 4.6 mechanism for capturing `push_error()` output in headless test mode, or specify the custom logger mock required. If the spike shows this is not feasible without significant infrastructure, downgrade assertion (4) to advisory and document the limitation.
 
@@ -1123,8 +1123,8 @@ Failure: the window sometimes evaluates to true (when the flag is unset), produc
 
 **AC-NPC-024 — `get_characters_at_location()` returns an empty array, not `null`, when no characters are present** `BLOCKING`
 Given: a location where no character has an availability window matching the current act and world_state (or all matching characters are departed).
-When: `get_characters_at_location(location_id, act, world_state)` is called.
-Then: the function returns an empty `Array[String]`, not `null`.
+When: `get_characters_at_location(location_id, act)` is called.
+Then: the function returns an empty `Array[StringName]`, not `null`.
 Failure: the function returns `null` — downstream callers iterating the result without a null-check will crash.
 
 **AC-NPC-025 — `trust_baseline` is correctly provided by the NPC System for first-encounter initialization** `BLOCKING`

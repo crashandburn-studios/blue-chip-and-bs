@@ -1,7 +1,8 @@
 # Active Session State
 
-**Task**: Scene/Act GDD — APPROVED 2026-05-05
-**Status**: Complete. No active work.
+**Task**: Location / Navigation System GDD
+**Status**: In Review — all sections authored; cross-GDD updates applied
+**File**: design/gdd/location-navigation.md
 
 ## Systems Status
 
@@ -18,6 +19,14 @@
 |---|---|---|---|
 | D | Artwork System | `asking_price` `@export_range` ceiling $50k → $30k | ❌ Pending (non-blocking) |
 | OQ-8 | Narrative Director | Narrator identity decision | ❌ Deferred |
+
+## Cross-GDD Review
+
+`design/gdd/gdd-cross-review-2026-05-05.md` — PASS (2026-05-05)
+- No blocking conflicts across 4 approved GDDs
+- W-1: asking_price formula semantics (quadratic vs. linear effective_price) — resolve before Show Outcome + Acquisition GDDs
+- W-2: asking_price schema ceiling $50k → $30k (Erratum D, pending)
+- I-1: NPC `get_character_location` API signature inconsistency — resolve before Location/Nav GDD
 
 ## Next Design Step
 
