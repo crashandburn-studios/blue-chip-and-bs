@@ -1,7 +1,7 @@
 # Active Session State
 
 **Task**: Location / Navigation System GDD
-**Status**: In Review — all sections authored; cross-GDD updates applied
+**Status**: Approved ✅ 2026-05-07
 **File**: design/gdd/location-navigation.md
 
 ## Systems Status
@@ -12,6 +12,7 @@
 | Artwork System | **Approved** ✅ |
 | NPC / Character System | **Approved** ✅ *(cross-GDD flag API migration applied)* |
 | Scene / Act System | **Approved** ✅ 2026-05-05 |
+| Location / Navigation System | **Approved** ✅ 2026-05-07 |
 
 ## Open Cross-GDD Work
 
@@ -30,5 +31,5 @@
 
 ## Next Design Step
 
-Next system in design order: **Location / Navigation System** (#5)
-Run `/design-system location-navigation` to author.
+Next system in design order: **Loft / Wall Arrangement System** (#6)
+Run `/design-system loft-wall` to author.

@@ -1,6 +1,6 @@
 # Location / Navigation System
 
-> **Status**: In Review
+> **Status**: Approved
 > **Author**: Gregor Rosenauer + agents
 > **Last Updated**: 2026-05-07
 > **Implements Pillar**: Pillar 4 — Flow Over Friction / Pillar 1 — Everyone Has an Angle
@@ -74,7 +74,7 @@ On travel-screen-open, LocationManager calls `NPCSystem.get_characters_at_locati
 A travel card shows a "something is different" ambient cue when `SceneActManager.has_flag(&"location.new", location_id)` returns true. This flag is set by authored content (a new NPC availability window, a flag-gated interactable, a one-time narrative beat). The cue persists until the player finds the new thing during a visit — the authored discovery path (dialogue completing, interactable triggering) clears the `location.new` flag. LocationManager reads this flag; it never sets or clears it.
 
 **Rule 9 — Visited Flag**
-LocationManager writes `SceneActManager.set_flag(&"location.visited", location_id)` on every first arrival (step 9 of Rule 6). This flag is set exactly once per location per save. Other systems may read it; LocationManager owns the write.
+LocationManager writes `SceneActManager.set_flag(&"location.visited", location_id)` on every first arrival (step 9 of Rule 6). This flag is set exactly once per location per save. Other systems may read it; LocationManager owns the write. **Authors must not set `location.visited` flags directly in scene or dialogue content** — doing so bypasses `first_location_visit` signal dispatch and will break signal-dependent systems.
 
 **Rule 10 — `available_location_ids` is Authoring-Reference Only**
 `ActDefinition.available_location_ids` in the Scene/Act GDD is a designer convenience list — not evaluated at runtime. LocationDefinition's own `act_min`, `act_max`, and flag rules are the sole runtime availability source. Authors must keep `available_location_ids` consistent with LocationDefinition data as documentation, but discrepancies have no gameplay effect.
@@ -111,7 +111,7 @@ LocationManager does not own travel screen layout or visual presentation.
 - NPC System may call `LocationManager.is_valid_location_id(id: StringName) -> bool` to validate location IDs in NPC definitions at load time
 - LocationManager never reads NPC data directly
 
-*Cross-GDD note:* `get_characters_at_location(location_id, act)` and `get_character_location(npc_id, act)` take no `world_state` parameter — they call `SceneActManager.has_flag()` internally per NPC Rule 5.7. The API table in `npc-character.md` is stale and must be corrected to remove the third parameter.
+*Cross-GDD update applied (2026-05-07):* `get_characters_at_location(location_id, act)` and `get_character_location(npc_id, act)` take no `world_state` parameter — they call `SceneActManager.has_flag()` internally per NPC Rule 5.7. The `npc-character.md` API table has been corrected (X-LOC-1).
 
 **→ Scene / Act System (coordinator)**
 - LocationManager calls `SceneActManager.has_flag(event, entity)` for all flag-based availability checks
@@ -141,9 +141,9 @@ Artwork items carry a `location_id` field for record-keeping. No runtime depende
 | `display_name` | `String` | 1–60 chars | Player-facing name on travel cards and HUD |
 | `symbol` | `String` | 1 character (unicode / symbol font glyph) | Thematic icon representing this location's character. Used on travel cards and in narrative references. E.g. `⚒` for a raw studio, `◆` for a gallery, `🔨` for an auction house. |
 | `scene_file_path` | `String` | Valid `res://` path to `.tscn` | Scene loaded when player travels here |
-| `location_type` | `String` | `studio` / `gallery` / `loft` / `venue` / `street` / `diner` / `other` | Functional category for map pin rendering and programmatic grouping |
+| `location_type` | `String` (`@export_enum`) | `studio` / `gallery` / `loft` / `venue` / `street` / `diner` / `other` | Functional category for map pin rendering and programmatic grouping. In GDScript: `@export_enum("studio","gallery","loft","venue","street","diner","other")`. |
 | `neighborhood` | `String` | 1–40 chars | Named area (e.g., `"Mott Haven"`, `"Chelsea"`, `"Williamsburg"`) |
-| `borough` | `String` | `manhattan` / `bronx` / `brooklyn` / `queens` / `other` | Borough-level grouping for coarse distance classification and story arc conditions |
+| `borough` | `String` (`@export_enum`) | `manhattan` / `bronx` / `brooklyn` / `queens` / `other` | Borough-level grouping for coarse distance classification and story arc conditions. In GDScript: `@export_enum("manhattan","bronx","brooklyn","queens","other")`. |
 | `map_position` | `Vector2` | x: 0–999, y: 0–999 | 2D position on the stylized NYC map. North = lower Y. Drives pin placement and LOC-2 distance calculations. |
 
 **Layer B — Availability Rules**
@@ -169,7 +169,7 @@ Artwork items carry a `location_id` field for record-keeping. No runtime depende
 
 | Field | Type | Description |
 |---|---|---|
-| `scene_definition_path` | `String` | Optional. `res://` path to the SceneDefinition `.tres` for this location. Required if the scene has interactables managed by SceneActManager. |
+| `scene_definition_path` | `String` | `res://` path to the SceneDefinition `.tres` for this location. **Required for all authored locations** that contain interactables, dialogue triggers, or scene-managed content. Leave empty only for stub/placeholder locations that have no authored scene content. |
 
 ---
 
@@ -183,14 +183,15 @@ Determines whether a location is available to the player at the current moment.
 |---|---|---|---|
 | `L` | `LocationDefinition` | — | LocationManager registry |
 | `act` | `int` | 1–5 | `SceneActManager.current_act` |
-| `world_state` | `Dictionary[String, Variant]` | — | Read via `SceneActManager.has_flag()` |
+
+`world_state` is **not** a parameter — all flag evaluations use `SceneActManager.has_flag()` internally.
 
 **Output:** `bool` — `true` = available, `false` = not available
 
 **Logic:**
 
 ```
-is_available(L, act, world_state):
+is_available(L, act):
   1. if L.location_id == LocationManager.LOFT_ID → return true
 
   2. if act < L.act_min → return false
@@ -285,6 +286,7 @@ Intended uses: travel card neighborhood/borough display; story arc conditions (e
 | `is_valid_location_id` | `(id: StringName) -> bool` | `true` if id exists in registry | Used by NPC System at load time |
 | `get_current_location` | `() -> LocationDefinition` | Current location, or `null` during TRANSITIONING | — |
 | `get_distance` | `(id_a: StringName, id_b: StringName) -> float` | LOC-2 result, or `-1.0` if either id invalid | Convenience wrapper around LOC-2 |
+| `is_serendipity_active` | `(id: StringName) -> bool` | `true` if `location.new` flag is set for this location | Encapsulates the `SceneActManager.has_flag(&"location.new", id)` call — UI should use this rather than querying SceneActManager directly |
 
 **State:**
 
@@ -454,7 +456,7 @@ Given: any act value (1–5) and any world_state configuration.
 When: `is_location_available(&"players_loft", act)` is called.
 Then: returns `true`.
 
-**AC-L7 — Serendipity cue follows the flag**
+**AC-L7 — Serendipity cue follows the flag** `[MANUAL]`
 Given: `location.new` flag is set for a location.
 When: the travel screen is opened.
 Then: that location's card shows the serendipity cue indicator.

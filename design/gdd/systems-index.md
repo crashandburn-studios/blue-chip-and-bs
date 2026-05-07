@@ -21,7 +21,7 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 | 2 | Artwork System | Economy | MVP | **Approved** | design/gdd/artwork-system.md | — |
 | 3 | NPC / Character System | Core | MVP | **Approved** *(cross-GDD update pending — NPC-1 formula flag API migration; OQ-7 resolved)* | design/gdd/npc-character.md | Scene/Act System |
 | 4 | Scene / Act System | Core | MVP | **Approved** *(2026-05-05)* | design/gdd/scene-act.md | Dialogue System, NPC/Character System, Artwork System, Save/Load |
-| 5 | Location / Navigation System | Core | MVP | **In Review** | design/gdd/location-navigation.md | Scene/Act, NPC/Character |
+| 5 | Location / Navigation System | Core | MVP | **Approved** *(2026-05-07)* | design/gdd/location-navigation.md | Scene/Act, NPC/Character |
 | 6 | Loft / Wall Arrangement System | Gameplay | MVP | Not Started | — | Artwork, NPC/Character |
 | 7 | Show Outcome System | Gameplay | MVP | Not Started | — | Dialogue, Reputation, Loft/Wall, Economy |
 | 8 | Save / Load System | Persistence | MVP | Not Started | — | (ADR-0002 written; GDD for gameplay contract needed) |
@@ -154,8 +154,8 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 |--------|-------|
 | Total systems identified | 19 |
 | Design docs started | 0 |
-| Design docs approved | 4 (Dialogue System, Artwork System, NPC/Character System, Scene/Act System) |
-| Design docs in review | 1 (Location/Navigation System) |
+| Design docs approved | 5 (Dialogue System, Artwork System, NPC/Character System, Scene/Act System, Location/Navigation System) |
+| Design docs in review | 0 |
 | MVP systems designed | 5 / 9 |
 | Vertical Slice systems designed | 0 / 5 |
 | Alpha systems designed | 0 / 2 |
