@@ -52,5 +52,10 @@
 
 ## Next Design Step
 
-Next system in design order: **Show Outcome System** (#7)
-Run `/design-system show-outcome` to author.
+**Task**: Show Outcome System GDD
+**Status**: Complete — Pending Review 🔄
+**File**: design/gdd/show-outcome.md
+**Current section**: All sections written and approved (A–K, 33 ACs, 5 OQs)
+**Pending cross-GDD**:
+- X-SO-1: NPC/Character GDD — `show_reactions: Array[ShowReaction]` Layer H
+- X-SO-2: Scene/Act GDD — `act_show_completed` signal definition
