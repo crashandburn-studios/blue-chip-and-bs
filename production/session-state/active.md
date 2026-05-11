@@ -1,8 +1,8 @@
 # Active Session State
 
-**Task**: Location / Navigation System GDD
-**Status**: Approved ✅ 2026-05-07
-**File**: design/gdd/location-navigation.md
+**Task**: Loft / Wall Arrangement System GDD
+**Status**: In Design — Sections A + B + C written; starting Section D (Formulas/Schemas)
+**File**: design/gdd/loft-wall.md
 
 ## Systems Status
 
