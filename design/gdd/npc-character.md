@@ -143,6 +143,18 @@ OutboundContactPredicate {
 
 Evaluation: a character's outbound trigger is active if the current act is in range, `required_flag` is satisfied, `blocked_by_flag` is clear, and `trust_stored ≥ min_trust` (if specified). All conditions are AND-joined. Missing flags are treated as `false`.
 
+**Layer G — Loft Reactions** *(read by Loft / Wall Arrangement System; cross-GDD addition X-LW-1, 2026-05-10)*
+
+`loft_reactions: Array[LoftReaction]` — authored reactions this character may fire during an informal loft visit. Evaluated against the `WallSnapshot` taken at NPC arrival. Empty array means no authored loft reactions for this character.
+
+`LoftReaction` and `LoftReactionCondition` type definitions are owned by the Loft/Wall Arrangement GDD (Schema LW-S2: `design/gdd/loft-wall.md`). This field is data-only from the NPC System's perspective — it is loaded from the character's authored JSON and passed to `WallArrangementManager` on request; the NPC System does not evaluate or fire reactions itself.
+
+| Field | Type | Constraints | Description |
+|---|---|---|---|
+| `loft_reactions` | `Array[LoftReaction]` | Default: `[]` | Authored loft visit reactions. See Loft/Wall Arrangement GDD Schema LW-S2 for `LoftReaction` and `LoftReactionCondition` field definitions. |
+
+*Note: This field was previously documented in earlier design sessions as `wall_reactions[]`. The rename to `loft_reactions[]` reflects the expanded placement model (wall, floor, and ceiling placement types). Content authored under the old name must be migrated on first authoring use.*
+
 ---
 
 **3. Role Taxonomy**

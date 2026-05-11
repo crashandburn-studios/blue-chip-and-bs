@@ -59,7 +59,8 @@ You are the person in the room who notices. Everyone else is looking at the arti
    |---|---|
    | `ownership_state` | Acquisition System, Loft/Wall Arrangement, Transport System |
    | `discovery_state` | Acquisition System (scouting events) |
-   | `wall_slot_id`, `current_location` | Loft/Wall Arrangement |
+   | `wall_slot_id`, `hung_in_act` | Loft/Wall Arrangement *(X-LW-2: `hung_in_act` pending addition to Layer C)* |
+   | `current_location` | Transport System (delivery), Scene/Act System (debt collection) |
    | `price_paid`, `acquired_in_act` | Acquisition System |
    | `market_value` | Economy System |
    | `curse_revealed`, `curse_triggered` | Show Outcome System |
@@ -115,6 +116,7 @@ You are the person in the room who notices. Everyone else is looking at the arti
 | `artist_relationship_gate` | `{npc_id: String, min_trust?: int, required_flag?: String}` or null | Gate object controlling acquisition access. `npc_id` references the artist's catalog entry; `min_trust` (optional) is the minimum `trust_stored` threshold that must be met; `required_flag` (optional) is a per-NPC `DialogueMemory` flag that must be set. Both conditions AND-joined when present. Set to `null` for no gate. Full evaluation spec: NPC/Character System GDD Rule 6 and Formula NPC-3. | Acquisition |
 | `cursed` | bool | true / false | Show Outcome |
 | `curse_effects` | `{effect_type, magnitude, trigger_condition, target_npc_id?}`[] | empty array if not cursed | Show Outcome, Economy, Scene/Act |
+| `arrangement_clue` | `ArrangementClue` or null | Default: `null` | Optional embedded arrangement clue. When non-null and the piece is `OWNED_DISPLAYED`, the Loft/Wall System reveals `ArrangementClue.inspect_reveal_text` in the artwork inspect panel. `ArrangementClue` type definition: Loft/Wall Arrangement GDD Schema LW-S3. *(X-LW-3, 2026-05-10)* |
 
 **Thematic tag vocabulary** (controlled — no ad-hoc tags permitted): `identity`, `violence`, `money`, `race`, `faith`, `decay`, `transcendence`, `sex`, `power`, `nostalgia`, `community`, `commodification`
 
@@ -136,13 +138,14 @@ You are the person in the room who notices. Everyone else is looking at the arti
 |---|---|---|---|
 | `discovery_state` | String (enum) | `UNKNOWN` | Acquisition System (scouting events) |
 | `ownership_state` | String (enum) | `UNCLAIMED` | Acquisition System, Loft/Wall |
-| `current_location` | String or null | `origin_location_id` | Acquisition, Loft/Wall |
-| `wall_slot_id` | String or null | null | Loft/Wall Arrangement |
+| `current_location` | `StringName` | `origin_location_id` | Acquisition System (delivery), Scene/Act System (debt collection) |
+| `wall_slot_id` | `StringName` | `&""` | Loft/Wall Arrangement |
 | `price_paid` | int or null | null | Acquisition System |
 | `market_value` | int | = `asking_price` | Economy System |
 | `acquired_in_act` | int or null | null | Acquisition System |
 | `curse_revealed` | bool | false | Show Outcome System |
 | `curse_triggered` | bool | false | Show Outcome System |
+| `hung_in_act` | `int` | `0` | Loft/Wall Arrangement System *(X-LW-2, 2026-05-10)* — act when this piece was most recently placed in a slot. `0` = never displayed or cleared on removal. Distinct from `PlacementSlot.hung_in_act` (which records when the slot was last filled). |
 
 ---
 
@@ -182,7 +185,7 @@ You are the person in the room who notices. Everyone else is looking at the arti
 | System | Reads From Artwork | Writes To Artwork |
 |---|---|---|
 | **Acquisition System** | `asking_price`, `minimum_price`, `artist_id`, `origin_location_id`, `discovery_state`, `artist_relationship_gate`, `market_value` (for informal offer generation) | `ownership_state`, `discovery_state`, `price_paid`, `acquired_in_act` |
-| **Loft / Wall Arrangement** | `dimensions`, `visual_asset`, social metadata (visitor reactions when loft is open) | `wall_slot_id`, `current_location`, `ownership_state` |
+| **Loft / Wall Arrangement** | `dimensions`, `visual_asset`, social metadata (visitor reactions when loft is open) | `wall_slot_id`, `ownership_state`, `hung_in_act` (X-LW-2) |
 | **Show Outcome System** | Snapshot of all `OWNED_DISPLAYED` artworks at show time: `thematic_tags`, `npc_reactions`, `controversy_level`, `commercial_appeal`, `street_cred`, `cursed`, `curse_effects` | `curse_revealed`, `curse_triggered`; triggers `market_value` update via Economy |
 | **Economy System** | `asking_price`, `price_paid`, `commercial_appeal` | `market_value` |
 | **Dialogue System** | `ownership_state` and `discovery_state` indirectly via world_state flags set after acquisition | Nothing directly |
@@ -298,7 +301,7 @@ market_value_new = clamp(
 |--------|-----------|-----------|
 | **Acquisition System** | Depends on Artwork | Reads `asking_price`, `minimum_price`, `artist_id`, `origin_location_id`, `discovery_state`, `artist_relationship_gate`, `market_value` (informal offer generation); writes `ownership_state`, `discovery_state`, `price_paid`, `acquired_in_act` |
 | **Transport System** | Depends on Artwork | Reads `ownership_state` (expects `IN_TRANSIT`), `origin_location_id`, `dimensions`; writes `ownership_state` (`OWNED_STORAGE` or `LOST_TRANSIT`), `market_value` (damage penalty) |
-| **Loft / Wall Arrangement** | Depends on Artwork | Reads `dimensions`, `visual_asset`, social metadata for visitor reactions; writes `wall_slot_id`, `current_location`, `ownership_state` |
+| **Loft / Wall Arrangement** | Depends on Artwork | Reads `dimensions`, `visual_asset`, social metadata for visitor reactions; writes `wall_slot_id`, `ownership_state`, `hung_in_act` (X-LW-2 pending). Does NOT write `current_location` — that field is set by Transport System on delivery and by Scene/Act System on debt collection. |
 | **Show Outcome System** | Depends on Artwork | Reads snapshot of all `OWNED_DISPLAYED` artworks at show time: `thematic_tags`, `npc_reactions`, `controversy_level`, `commercial_appeal`, `street_cred`, `cursed`, `curse_effects`; writes `curse_revealed`, `curse_triggered`; triggers `market_value` update via Economy |
 | **Show Organization System** | No direct dependency | Show Organization inputs (catering, performance, champagne quality) feed Show Outcome alongside artwork data but do not read or write any `ArtworkItem` fields |
 | **Economy System** | Depends on Artwork | Reads `asking_price`, `commercial_appeal`; writes `market_value` after show resolution |
