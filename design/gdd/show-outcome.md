@@ -1,6 +1,6 @@
 # Show Outcome System
 
-> **Status**: In Design
+> **Status**: In Revision — Pass 1 (2026-05-18)
 > **Author**: Gregor Rosenauer + agents
 > **Last Updated**: 2026-05-11
 > **Implements Pillar**: Pillar 1 — Everyone Has an Angle / Pillar 3 — Comedy as Skin, Heart as Core
@@ -70,7 +70,7 @@ Two named configuration variants on the same resolution system — not separate 
 - Player is at the loft location
 - No show has been hosted this act (one show per act maximum)
 
-No minimum invites required. Zero invited guests triggers an authored "ghost show" scene — the loft is empty, financial result is zero, reputation delta is a small authored negative, the player gets a specific narrative beat about an empty room.
+No minimum invites required. Zero invited guests (and no walk-in arrivals) triggers the **ghost show** path — see Rule 13 and Edge Case E1 for the full revised mechanics. Summary: rep delta = `ghost_show_rep_penalty` (default −3), financial result = zero, ambient state = COLD, `absent_from_show.[npc_id]` flags written for up to 2 highest-trust invited NPCs, a morning-after authored narration beat fires after resolution before the act transition unlocks.
 
 **Rule 4 — Invitation Mechanic**
 
@@ -136,7 +136,7 @@ Crasher arrival is signalled through the ambient layer. **Crashing is a dialogue
 
 The show night plays as a hybrid:
 
-1. **Ambient layer**: Always present. Scene-setting narration and overheard fragments. Sets emotional temperature. Does not vary with outcome quality.
+1. **Ambient layer**: Always present. Scene-setting narration and overheard fragments. Sets emotional temperature. **Varies by ambient state** (COLD / WARM / ELECTRIC — see Rule 13). The ambient state is evaluated once at show-start before featured beats fire and remains constant for the show night. Authored ambient content is keyed to `(show_type_id, ambient_state)` pairs.
 2. **Featured beats** (up to `max_featured_beats`): Selection follows authored priority:
    - `fires_once_per_playthrough` reactions whose `ShowReactionCondition` is satisfied — always fire first
    - Condition-gated reactions — fill remaining slots in authored priority order
@@ -150,7 +150,7 @@ The show night plays as a hybrid:
 
 | Axis | Mechanism | Downstream Effect |
 |---|---|---|
-| **Critical reception** | Reputation delta (Formula SO-F2) | `ReputationSystem.add_reputation_delta("show_outcome", delta)` |
+| **Critical reception** | Reputation delta (Formula SO-F2) + result tier classification (Schema SO-S5) | `ReputationSystem.add_reputation_delta("show_outcome", delta)`; `act_show_completed(show_type_id, outcome_quality)` where `outcome_quality: StringName` is derived from the tier |
 | **Commercial result** | Artwork sales (Formula SO-F1) | Sold artworks → `SOLD` state; `EconomySystem.add_cash(market_value, "show_sale")` |
 | **Relationship shifts** | Per-NPC trust deltas from `reaction_quality` | `DialogueMemory.set_trust(npc_id, delta)`, capped at `trust_delta_cap = ±20` |
 | **World-state flags** | Authored flags from featured beats and crasher outcomes | `SceneActManager.set_flag(flag_event, flag_entity)` |
@@ -165,9 +165,50 @@ The show night plays as a hybrid:
 
 Financial result is never shown as a summary or total. The player experiences it through: NPC mentions in dialogue, cash balance visible in HUD between acts, follow-up contact from interested buyers next act. A crashed show's suppressed sales are felt through NPC absence and silence — not a financial penalty line.
 
+**Sale price timing:** `EconomySystem.add_cash(market_value, "show_sale")` is called with the artwork's `market_value` captured at `WallSnapshot` build time (pre-show). The `show_value_multiplier` from Schema SO-S5 is applied by the Economy System to update `market_value` *after* all sales resolve. This ensures buyers pay the pre-show market value, not a retroactively appreciated one.
+
 **Rule 12 — Show History Persistence**
 
 After each show, Show Outcome writes: set of `artwork_id`s displayed and the `act_number` to world_state (or the Save/Load record). This is consumed by the overexposure penalty in Formula SO-F2.
+
+---
+
+**Rule 13 — Ambient Layer States**
+
+The ambient layer is authored in three named states per `show_type_id`. The ambient state is evaluated once at show-start (before featured beats) from the following conditions — evaluated in priority order:
+
+| State | `ambient_state_id` | Conditions |
+|---|---|---|
+| **ELECTRIC** | `&"electric"` | `rep_delta` falls in the `&"critically_acclaimed"` tier (≥ 15). Evaluated against the *projected* delta: the pre-attendance-modifier sub-scores must already place the result in this tier. |
+| **COLD** | `&"cold"` | `attendance_modifier ≤ 0` OR `temperature_alignment ≤ −0.5` |
+| **WARM** | `&"warm"` | Default — neither ELECTRIC nor COLD conditions are met |
+
+ELECTRIC is checked first. COLD is checked second. WARM is the fallback.
+
+*Projected delta note for ELECTRIC:* compute `quality × W_QUALITY + controversy × W_CONTROVERSY + temperature × W_TEMPERATURE − overexposure`. If this pre-attendance value alone reaches 15, ELECTRIC fires regardless of attendance modifier. This prevents a sparsely-attended extraordinary show from reading as WARM.
+
+The ambient state determines:
+- The authored scene-setting narration at show-start
+- The ambient audio texture for the duration of show night
+- Background fragment lines during non-featured-beat moments
+
+Ambient state is persisted as `show.ambient_state` in world_state and may be read by the Art Critics System (#15) when authored.
+
+**Ghost show ambient state**: Always COLD regardless of other conditions.
+
+---
+
+**Rule 14 — Commercial Press Beat**
+
+After the automatic floor evaluation (Rule 10, Tier 1), if any attending NPC had `P_sale ≥ PRESS_THRESHOLD` but did not buy (the roll did not clear), the player is offered an optional commercial beat:
+
+- **Trigger condition**: at least one NPC with `P_sale ≥ PRESS_THRESHOLD (default: 0.35)` who did not clear the automatic floor roll
+- **Beat form**: a brief authored narration line ("Marcus keeps coming back to it.") followed by a single binary choice: **Press them** or **Let it sit**
+- **Press them — success** (`trust_stored ≥ authored threshold on the NPC`): the highest-P_sale non-buying NPC converts to a sale. The artwork transitions to `SOLD`. `EconomySystem.add_cash(market_value, "show_sale")` fires.
+- **Press them — fail** (trust below threshold): the NPC reads the pressure. Trust delta −5 applied. The piece does not sell. An `npc_pressured.[npc_id]` world_state flag is set for authored follow-up.
+- **Let it sit**: standard post-show interest flag (`show.interested.[npc_id].[artwork_id]`) for the highest-P_sale non-buyer.
+
+One press beat per show. Uses the standard dialogue screen — no special UI treatment. The press beat is suppressed if a scripted negotiation beat fires for the same NPC in the same show (scripted negotiation takes priority).
 
 ---
 
@@ -237,7 +278,7 @@ No backward transitions. A show once opened cannot be cancelled.
 | `min_artworks_displayed` | `int` | Precondition to host (2 / 1) |
 | `word_of_mouth_pool` | `Array[WalkInEntry]` | Fixed authored walk-in candidates; see SO-S2 |
 | `authored_crashers` | `Array[ShowCrasherEntry]` | Wild-card crashers authored at the scenario level |
-| `ghost_show_rep_penalty` | `int` | Reputation delta if show hosted with zero attendees. Default: −8 |
+| `ghost_show_rep_penalty` | `int` | Reputation delta if show hosted with zero attendees. Default: −3 |
 
 ---
 
@@ -397,15 +438,25 @@ func compute_reputation_delta(snap: WallSnapshot, show_result: ShowResult) -> in
     var temperature := compute_temperature_alignment(snap)
     var overexposure := compute_overexposure_penalty(snap)
     var attendance  := compute_attendance_modifier(show_result)
+    var curse       := compute_curse_penalty(snap)  # see SO-F3
 
     return roundi(
         (quality     * W_QUALITY)
         + (controversy * W_CONTROVERSY)
         + (temperature * W_TEMPERATURE)
         - overexposure
+        - curse
         + attendance
     )
 ```
+
+**Defined constants used in SO-F2:**
+
+| Constant | Value | Source |
+|---|---|---|
+| `ARTWORK_STREET_CRED_MAX` | `3` | Artwork System — `street_cred` range 0–3 |
+| `ARTWORK_CONTROVERSY_MAX` | `3` | Artwork System — `controversy_level` range 0–3 |
+| `WARM_MAINTAIN` | `60` | Dialogue System — `trust_stored` warm threshold |
 
 **Sub-scores:**
 
@@ -429,7 +480,7 @@ func compute_controversy_score(snap: WallSnapshot) -> float:
     for entry in snap.entries:
         var temp: int = snap.movement_temperature.get(entry.artwork.movement, 0)
         score += entry.artwork.controversy_level * temp
-    return clamp(score / (snap.entries.size() * float(ARTWORK_CONTROVERSY_MAX) * 3.0), -1.0, 1.0)
+    return clamp(score / (snap.entries.size() * float(ARTWORK_CONTROVERSY_MAX) * 1.0), -1.0, 1.0)
 ```
 
 *Temperature alignment — how well displayed movements match the current scene vibe:*
@@ -478,10 +529,95 @@ func compute_overexposure_penalty(snap: WallSnapshot) -> float:
 | All cooling movements | `temperature_alignment = −1.0`; `controversy_score` also negative — the scene noticed you're behind the curve |
 | Same artworks as last show (full overexposure) | Penalty up to `slot_count × OVEREXPOSURE_RATE` (≈ 9.0 at 6 slots). Erodes even a strong quality score. |
 
+---
+
+### Formula SO-F3 — Curse Penalty
+
+**Purpose:** Apply `curse_effects` from cursed artworks in the `WallSnapshot` to the reputation delta. Fires as part of `compute_reputation_delta` (see the `curse` term in SO-F2 above).
+
+```gdscript
+func compute_curse_penalty(snap: WallSnapshot) -> float:
+    var penalty := 0.0
+    for entry in snap.entries:
+        if not entry.artwork.cursed:
+            continue
+        if entry.artwork.curse_triggered:
+            continue  # curse fires only once per playthrough; already applied in a prior show
+        for effect in entry.artwork.curse_effects:
+            match effect.effect_type:
+                &"reputation_damage":
+                    penalty += effect.magnitude * CURSE_DAMAGE_CONSTANT
+                &"show_score_penalty":
+                    penalty += float(effect.magnitude)
+                # other effect types (forced_break, debt_increase, npc_relationship_damage)
+                # are handled by their respective systems, not here
+    return penalty
+```
+
+**Constant:**
+
+| Constant | Default | Safe Range | Effect |
+|---|---|---|---|
+| `CURSE_DAMAGE_CONSTANT` | `2.0` | `1.0–4.0` | Scales `reputation_damage` magnitude from curse effects |
+
+**Curse floor enforcement:** The Artwork System guarantees that before delivering `curse_effects` to Show Outcome, the summed magnitude is floored at 1 if multiple effects cancel. Show Outcome applies the penalty additively to the delta — no floor enforcement in this formula. The Reputation System owns the final rep score floor.
+
+**`curse_triggered` write:** After `compute_reputation_delta` returns, Show Outcome writes `curse_triggered = true` on each cursed entry whose effects fired this show. This prevents re-firing on subsequent shows.
+
+---
+
+### Schema SO-S5 — Show Result Tier Classification
+
+After `compute_reputation_delta` returns the final integer delta, the result is classified into a named tier. The tier drives: `outcome_quality` payload on `act_show_completed`, the `show_value_multiplier` provided to the Economy System, and authored scene content.
+
+```gdscript
+func classify_result_tier(rep_delta: int) -> StringName:
+    if rep_delta >= TIER_ACCLAIMED_MIN:    return &"critically_acclaimed"
+    if rep_delta >= TIER_RECEIVED_MIN:     return &"well_received"
+    if rep_delta >= TIER_MEDIOCRE_MIN:     return &"mediocre"
+    return &"failed"
+```
+
+**Tier thresholds and multipliers:**
+
+| Tier | `outcome_quality` | `rep_delta` range | `show_value_multiplier` |
+|---|---|---|---|
+| Critically Acclaimed | `&"critically_acclaimed"` | ≥ 15 | 1.4× |
+| Well-Received | `&"well_received"` | 5–14 | 1.15× |
+| Mediocre / Unremarkable | `&"mediocre"` | −4–4 | 1.0× |
+| Failed Show | `&"failed"` | ≤ −5 | 0.75× |
+
+*Ghost show:* classifies as `&"failed"` regardless of `ghost_show_rep_penalty` value.
+
+*Cursed piece modifier:* If any `curse_effects` fired, the Economy System applies an additional `×0.6` stacked on top of the show multiplier when updating `market_value`. This stacking logic lives in the Economy System, not here — Show Outcome provides only the base `show_value_multiplier`.
+
+**Constants:**
+
+| Constant | Value |
+|---|---|
+| `TIER_ACCLAIMED_MIN` | `15` |
+| `TIER_RECEIVED_MIN` | `5` |
+| `TIER_MEDIOCRE_MIN` | `−4` |
+
+**Downstream writes:**
+- `act_show_completed(show_type_id, outcome_quality)` → Scene/Act System (unlocks act transition)
+- `show_value_multiplier` → Economy System (passed alongside the `add_cash` call sequence, or via a dedicated `set_show_multiplier` call before `market_value` updates fire)
+
+---
+
 ## Edge Cases
 
 **E1 — Ghost show (zero attendees)**
-Player hosts a show having invited no one and the word-of-mouth pool produced no walk-ins. A specific authored scene plays — the loft is empty, the wine is going warm. Financial result = zero. `rep_delta = ghost_show_rep_penalty` (authored negative on `ShowDefinition`). This is not treated as a failed show; it is an authored situation with its own emotional register. No error state.
+Player hosts a show having invited no one (or all invitees declined/bailed) and the word-of-mouth pool produced no walk-ins. Resolution:
+- Financial result = zero
+- `rep_delta = ghost_show_rep_penalty` (default −3; authored on `ShowDefinition`)
+- Ambient state = COLD (forced, regardless of other conditions)
+- Result tier = `&"failed"` (regardless of rep_delta value)
+- `show_value_multiplier = 0.75` applied to all displayed artworks
+- If player had invited any NPCs this act: `absent_from_show.[npc_id]` flag written for up to 2 highest-trust (`trust_stored`) invited NPCs. These flags unlock authored follow-up dialogue options in the next act ("You said you'd come.").
+- After resolution, a **morning-after narration beat** fires before the act transition unlocks. This is a brief authored narration (no player choice) — the loft the day after, the wine bottles, the unanswered phone. Authors must provide this scene per act.
+
+No error state. The ghost show is a complication with authored consequences, not a failure with a wall of silence. Per Pillar 4: wrong choice → complication + new content, not punishment + nothing.
 
 **E2 — All invitees bail or decline**
 Player invited guests, but all declined or bailed last minute. The show runs with word-of-mouth walk-ins only (if any). If those also don't show, E1 applies. If one walk-in shows, the show runs with one attendee. Rule: a show with at least one attendee is never a ghost show.
@@ -580,9 +716,14 @@ The clue-artwork transitions to `SOLD` and is removed from the wall. Any `arrang
 | `W_CONTROVERSY` | `6` | `3–10` | Controversy component weight in SO-F2. Higher = scene reacts more strongly to provocation/conservatism alignment. |
 | `W_TEMPERATURE` | `5` | `2–8` | Temperature alignment weight in SO-F2. Higher = stronger reward/penalty for trend alignment. |
 | `OVEREXPOSURE_RATE` | `1.5` | `1.0–3.0` | Reputation penalty per artwork repeated from the previous show. Higher = stronger rotation incentive. |
-| `ghost_show_rep_penalty` | `−8` | `−15 to −3` | Authored per `ShowDefinition`. Reputation cost of hosting an empty show. |
+| `ghost_show_rep_penalty` | `−3` | `−8 to −1` | Authored per `ShowDefinition`. Reputation cost of hosting an empty show. Reduced from prior −8 default; ghost show is a redirect consequence, not a hard punishment. |
 | `max_featured_beats` | `3 / 2` | `1–4` | Per `ShowDefinition`. Hard cap on authored vignette scenes per show (loft / pop-up). |
 | `attendance_quality_cap` | `±5.0` | `±3.0–±7.0` | Clamp on the attendance quality modifier in SO-F2. Prevents a single high-trust room from dominating the reputation score. |
+| `PRESS_THRESHOLD` | `0.35` | `0.25–0.45` | Minimum `P_sale` for an NPC to qualify the optional commercial press beat (Rule 14). Raise to make the press beat rarer; lower to offer it more often. |
+| `CURSE_DAMAGE_CONSTANT` | `2.0` | `1.0–4.0` | Scales `reputation_damage` magnitude from cursed artwork `curse_effects` in SO-F3. |
+| `TIER_ACCLAIMED_MIN` | `15` | `10–20` | Minimum `rep_delta` to classify as Critically Acclaimed. |
+| `TIER_RECEIVED_MIN` | `5` | `3–8` | Minimum `rep_delta` to classify as Well-Received. |
+| `TIER_MEDIOCRE_MIN` | `−4` | `−6 to −2` | Minimum `rep_delta` to avoid Failed tier. |
 
 ---
 
@@ -658,6 +799,33 @@ The clue-artwork transitions to `SOLD` and is removed from the wall. Any `arrang
 - [ ] AC-32: On load, the correct last-show `artwork_id` set is restored and `overexposure_penalty` computes correctly for the next show
 - [ ] AC-33: All per-NPC show flags (`show.attended`, `show.bailed`, `show.attendance_mode`, `show.reaction_quality`) survive a save/load round-trip
 
+**Ambient layer:**
+- [ ] AC-34: When `rep_delta` projected pre-attendance is ≥ 15 at show-start, ambient state is ELECTRIC regardless of `attendance_modifier`
+- [ ] AC-35: When `attendance_modifier ≤ 0` OR `temperature_alignment ≤ −0.5`, ambient state is COLD (unless ELECTRIC condition is also met, in which case ELECTRIC takes priority)
+- [ ] AC-36: Ghost show ambient state is always COLD — verified by checking `show.ambient_state` flag after a zero-attendance show
+- [ ] AC-37: Ambient state is written to world_state as `show.ambient_state` before featured beats begin
+
+**Result tiers:**
+- [ ] AC-38: `act_show_completed` signal fires with `outcome_quality = &"critically_acclaimed"` when `rep_delta ≥ 15`
+- [ ] AC-39: `act_show_completed` signal fires with `outcome_quality = &"failed"` when `rep_delta ≤ −5` and for all ghost shows
+- [ ] AC-40: `show_value_multiplier` of 1.4 is passed to the Economy System for a Critically Acclaimed result; 0.75 for a Failed result
+
+**Commercial press beat:**
+- [ ] AC-41: Press beat is offered after automatic floor evaluation when at least one NPC had `P_sale ≥ PRESS_THRESHOLD` but did not buy
+- [ ] AC-42: Press beat is suppressed when a scripted negotiation beat fires for the same NPC
+- [ ] AC-43: On a successful press (trust ≥ authored threshold), the target artwork transitions to `SOLD` within the same show resolution pass
+- [ ] AC-44: On a failed press, `npc_pressured.[npc_id]` world_state flag is set and trust delta of −5 is applied before the press beat's dialogue session closes
+
+**Ghost show (revised):**
+- [ ] AC-45: Ghost show sets `absent_from_show.[npc_id]` for up to 2 highest-`trust_stored` invited NPCs — verifiable via world_state inspection after resolution
+- [ ] AC-46: Morning-after authored narration beat fires after ghost show resolution and before the act transition is made available
+- [ ] AC-47: Ghost show `rep_delta` equals `ghost_show_rep_penalty` (default −3), not a formula-computed value
+
+**Cursed artworks:**
+- [ ] AC-48: A cursed artwork whose `curse_triggered = false` contributes its `curse_effects` (types `reputation_damage` and `show_score_penalty`) to SO-F3 when included in a show
+- [ ] AC-49: After SO-F3 fires, `curse_triggered = true` is set on the artwork — a subsequent show with the same artwork does not re-apply curse effects
+- [ ] AC-50: Multiple cursed artworks in one show apply their penalties additively — verified by formula integration test with two cursed artworks
+
 ---
 
 ## Open Questions
@@ -665,8 +833,8 @@ The clue-artwork transitions to `SOLD` and is removed from the wall. Any `arrang
 **OQ-SO-1 — `show_reactions` layer placement in NPC/Character GDD (X-SO-1)**
 `CharacterDefinition` needs a new layer for `show_reactions: Array[ShowReaction]`. This parallels `loft_reactions` (Layer G, added 2026-05-10). Should it be Layer H on the same `CharacterDefinition` resource, or a separate authored `ShowReactionSet` resource to keep per-NPC authoring files smaller as content grows? Decision needed before implementation begins.
 
-**OQ-SO-2 — `act_show_completed` signal on Scene/Act System (X-SO-2)**
-Show Outcome needs to signal Scene/Act that a show has concluded, making the act transition available. The Scene/Act GDD's current interface does not define this signal. Resolve when Scene/Act GDD is revisited or when Show Outcome is implemented — whichever comes first.
+**OQ-SO-2 — `act_show_completed` signal on Scene/Act System (X-SO-2)** ✅ *Resolved 2026-05-18*
+`act_show_completed(show_type_id: StringName, outcome_quality: StringName)` — `outcome_quality` is a `StringName` derived from the result tier classification in Schema SO-S5. Valid values: `&"critically_acclaimed"`, `&"well_received"`, `&"mediocre"`, `&"failed"`. The Scene/Act GDD must be updated to define this signal as X-SO-2 (pending).
 
 **OQ-SO-3 — Reputation score as input to show attendance (Vertical Slice)**
 In MVP, word-of-mouth attendance uses authored fixed `arrival_probability` values. When the Reputation System is designed, these become base probabilities modified by a reputation multiplier. The data model accommodates this with no code change — `WalkInEntry.arrival_probability` is re-evaluated as `base_probability × reputation_modifier` rather than a flat roll.
