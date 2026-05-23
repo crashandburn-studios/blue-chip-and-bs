@@ -37,7 +37,7 @@
 #   Each entry: name, status, source, referenced_by[], attributes{}, added, revised
 
 version: 1
-last_updated: "2026-05-05"  # scene-act.md added to WARM_MAINTAIN.referenced_by
+last_updated: "2026-05-23"  # show-outcome.md added to WARM_MAINTAIN/COLD_MAINTAIN/trust_delta_cap; ARTWORK_STREET_CRED_MAX and ARTWORK_CONTROVERSY_MAX added
 
 # ─── ENTITIES ────────────────────────────────────────────────────────────────
 # Named game-world objects: enemies, NPCs, characters, factions, bosses.
@@ -127,6 +127,7 @@ constants:
       - design/gdd/npc-character.md
       - design/gdd/dialogue-system.md
       - design/gdd/scene-act.md          # bark band selection threshold (trust_stored-based, F3)
+      - design/gdd/show-outcome.md       # SO-F2 attendance modifier and SO-S6 trust_band derivation
     value: 60
     unit: trust_effective (0–100 int)
     notes: "Portrait stays warm when trust_effective >= 60 (prevents flicker at boundary).
@@ -154,6 +155,7 @@ constants:
     referenced_by:
       - design/gdd/npc-character.md
       - design/gdd/dialogue-system.md
+      - design/gdd/show-outcome.md       # SO-S6 trust_band derivation (trust_stored < COLD_MAINTAIN → &"cool")
     value: 30
     unit: trust_effective (0–100 int)
     notes: "Portrait exits cold state only when trust_effective > 30.
@@ -195,6 +197,7 @@ constants:
     source: design/gdd/dialogue-system.md
     referenced_by:
       - design/gdd/dialogue-system.md   # Formula 5; AC tests 102–103
+      - design/gdd/show-outcome.md       # Rule 9, SO-Interactions table; AC-58
       # design/gdd/acquisition-system.md  — not yet written; add when authored
     value: 20
     unit: trust points per session (±)
@@ -202,4 +205,36 @@ constants:
       Sum of all trust_delta effects on a single choice is clamped to [-20, +20].
       Change requires code edit (not an authored tuning knob). Safe range: ±10 to ±25."
     added: "2026-05-04"
+    revised: ""
+
+  - name: ARTWORK_STREET_CRED_MAX
+    status: active
+    source: design/gdd/artwork-system.md
+    referenced_by:
+      - design/gdd/artwork-system.md    # street_cred field definition (int, 0–3)
+      - design/gdd/show-outcome.md       # compute_quality_score denominator (ARTWORK_STREET_CRED_MAX * weight)
+    value: 3
+    unit: street_cred field max (int)
+    notes: "Maximum value of the street_cred field on ArtworkItem (range 0–3).
+      Used as denominator normalizer in SO-F2 compute_quality_score.
+      If Artwork System changes this range, Show Outcome silently miscalibrates —
+      any change must be propagated to show-outcome.md simultaneously.
+      Requested for registration by show-outcome.md GDD at SO-F2 cross-system coupling note."
+    added: "2026-05-23"
+    revised: ""
+
+  - name: ARTWORK_CONTROVERSY_MAX
+    status: active
+    source: design/gdd/artwork-system.md
+    referenced_by:
+      - design/gdd/artwork-system.md    # controversy_level field definition (int, 0–3)
+      - design/gdd/show-outcome.md       # compute_controversy_score denominator (ARTWORK_CONTROVERSY_MAX * entries)
+    value: 3
+    unit: controversy_level field max (int)
+    notes: "Maximum value of the controversy_level field on ArtworkItem (range 0–3).
+      Used as denominator normalizer in SO-F2 compute_controversy_score.
+      If Artwork System changes this range, Show Outcome silently miscalibrates —
+      any change must be propagated to show-outcome.md simultaneously.
+      Requested for registration by show-outcome.md GDD at SO-F2 cross-system coupling note."
+    added: "2026-05-23"
     revised: ""

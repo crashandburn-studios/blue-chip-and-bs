@@ -157,6 +157,24 @@ Evaluation: a character's outbound trigger is active if the current act is in ra
 
 ---
 
+**Layer H — Show Reactions** *(read by Show Outcome System; cross-GDD addition X-SO-1, 2026-05-21)*
+
+`show_reactions: Array[ShowReaction]` — authored featured beats, negotiation beats, and crasher encounter reactions for this character during a show. Evaluated by the Show Outcome System at show-start and beat-selection time. Empty array means no authored show reactions for this character.
+
+`trust_band_barks: Array[TrustBandBark]` — authored ambient barks for attending NPCs who did not receive a `ShowReaction` featured beat. Evaluated by the Show Outcome System for all attending NPCs not selected for featured beats.
+
+`decline_trust_threshold: int` — if `trust_stored` falls below this value between invite and show-start, the NPC attends in `ACCEPTED_HOSTILE` mode rather than `DECLINED`. Authors must set this for any character who can reach `ACCEPTED_HOSTILE` state. Set to `0` (disabled) for characters who cannot be invited to shows or who are not authored to carry unresolved tension into a show. The `show.left_hostile.[npc_id]` world_state flag is written by Show Outcome when an `ACCEPTED_HOSTILE` encounter resolves as Unresolved — this flag is available for authored dialogue branches in subsequent acts.
+
+`ShowReaction`, `ShowReactionCondition`, and `TrustBandBark` type definitions are owned by the Show Outcome GDD (Schemas SO-S3, SO-S4, SO-S6: `design/gdd/show-outcome.md`). This field is data-only from the NPC System's perspective — it is loaded from the character's authored resource and passed to `ShowOutcomeManager` on request; the NPC System does not evaluate or fire reactions itself.
+
+| Field | Type | Constraints | Description |
+|---|---|---|---|
+| `show_reactions` | `Array[ShowReaction]` | Default: `[]` | Authored show-night reactions. See Show Outcome GDD Schema SO-S3 for `ShowReaction` and SO-S4 for `ShowReactionCondition` field definitions. |
+| `trust_band_barks` | `Array[TrustBandBark]` | Default: `[]` | Ambient barks for non-featured-beat attendees. Minimum 9 per NPC (3 trust bands × 3 reaction qualities); at least 3 must be wall-specific. See Show Outcome GDD Schema SO-S6. |
+| `decline_trust_threshold` | `int` | Default: `0` (disabled) | `trust_stored` below this value at show-start → `ACCEPTED_HOSTILE` attendance mode, not `DECLINED`. Set for any NPC who can receive trust betrayal between invite and show. |
+
+---
+
 **3. Role Taxonomy**
 
 3.1 Every character has exactly one `role` and zero or more `tags`.

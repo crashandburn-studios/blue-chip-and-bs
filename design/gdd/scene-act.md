@@ -44,6 +44,7 @@ not by interacting with this system directly.
 | `clear_flag` | `(event: StringName, entity: StringName = &"") -> void` | Removes key; `has_flag` → false. Silent no-op if key not present. |
 | `get_acts_until_departure` | `(npc_id: StringName) -> int` | Returns `0` if no departure scheduled (or if departing at end of current act — sentinel is shared). Returns `N ≥ 1` if the NPC departs N acts from now. Scans `npc_departures` arrays of acts from `current_act` onward. Callers should act only on `N == 1` (trigger farewell content this act) — treat `0` as "no action needed." Used by NPC/Character System to trigger authored farewell content. |
 | `get_current_act_definition` | `() -> ActDefinition` | Returns the `ActDefinition` resource for `current_act`. Used by Artwork System to read `act_price_multiplier`; used internally by bark selection to check `available_npc_ids`. |
+| `act_show_completed` | `(show_type_id: StringName, outcome_quality: StringName) -> void` | *(X-SO-2 — added 2026-05-22)* Called by Show Outcome System after resolution is complete. Records that a show occurred this act with the given `outcome_quality` and makes the act transition available. `outcome_quality` is a `StringName` — valid values: `&"critically_acclaimed"`, `&"well_received"`, `&"mediocre"`, `&"failed"`. Internally sets `show.completed.[show_type_id]` flag and `show.outcome_quality.[show_type_id]` value in `_world_state`, then calls `try_advance_act()`. Asserts `show_type_id != &""` and that `outcome_quality` is one of the four valid values (push_error + return if not). Called at most once per act — a second call in the same act is a no-op with a `push_warning`. |
 
 **Internal key composition** (never written externally):
 ```
@@ -263,6 +264,7 @@ Re-entrant `try_advance_act()` calls received during `ADVANCING` are **dropped**
 | **Dialogue System** | Dialogue → Scene/Act | `DialogueMemory.trust_stored` read by Scene/Act for bark band selection. Listens to `act_advancement_ready` to surface NPC nudge lines. |
 | **NPC / Character System** | Scene/Act → NPC | `act_boundary_entered` triggers NPC availability reload from new `ActDefinition` |
 | **Artwork System** | Artwork → Scene/Act | Show resolution calls `try_advance_act()`; reads `act_price_multiplier` from current `ActDefinition` |
+| **Show Outcome System** | Show Outcome → Scene/Act | `act_show_completed(show_type_id, outcome_quality)` called after show resolution — records outcome and triggers act transition availability *(X-SO-2)* |
 | **Save / Load System** | Bidirectional | Persists and restores `_world_state` and per-scene `bark_rotation` |
 | **Market System** *(future)* | Scene/Act → Market | `act_boundary_entered` delivers `market_flags_active` from new `ActDefinition` |
 
@@ -330,6 +332,7 @@ Thresholds are identical to Dialogue System Formula 3. The warm threshold is `WA
 - **Dialogue System** *(Depends On)*: reads `has_flag()` / `get_flag_value()` for S3 gate evaluation; reads `DialogueMemory.trust_stored` per NPC for bark band selection. Scene/Act must be listed in Dialogue System's Depended On By section.
 - **NPC / Character System** *(Depends On; Depended On By)*: `act_boundary_entered` triggers NPC reload; `ActDefinition.available_npc_ids` governs which NPCs are present per act.
 - **Artwork System** *(Depended On By)*: calls `try_advance_act()`; reads `act_price_multiplier` from current `ActDefinition`.
+- **Show Outcome System** *(Depended On By)*: calls `act_show_completed(show_type_id, outcome_quality)` after show resolution to record outcome and unlock act transition. *(X-SO-2 — 2026-05-22)*
 - **Save / Load System** *(Depends On)*: persists `_world_state` and `bark_rotation`; restores on game load before `LOADING → IDLE` transition.
 - **Market System** *(Depends On — future)*: subscribes to `act_boundary_entered`; reads `market_flags_active` from new `ActDefinition`.
 - **Location / Navigation System** *(Depended On By)*: reads `current_act`; calls `has_flag()` / `set_flag()` for all location availability and visited-flag writes; requests scene transitions (exact API pending OQ-LOC-1 in Location/Navigation GDD); listens to `act_boundary_entered` to refresh available location list.
