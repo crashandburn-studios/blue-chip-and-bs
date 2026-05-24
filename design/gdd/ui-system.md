@@ -305,7 +305,7 @@ panel_width = floor(1024 × 0.45) = 460px
 
 Cell grid: 3 columns × 5 rows at 90×90px cells (absolute pixel art size, not scaled).
 
-*Note: Art Bible §8 currently specifies 800×600 as the canvas resolution. This GDD uses the corrected 1024×768 figure. Art Bible §8 requires a follow-up patch to update asset pipeline dimensions accordingly.*
+*Note: Art Bible §8 patched 2026-05-24 — canvas resolution updated to 1024×768 throughout. This GDD and the Art Bible are now consistent.*
 
 ## Edge Cases
 
@@ -346,7 +346,7 @@ Dialogue panel renders without a portrait — text panel extends to full width. 
 | System | What UI System consumes | GDD |
 |---|---|---|
 | Dialogue System | `session_started`, `session_completed` signals; `DialogueScreen` scene at `src/ui/dialogue/` (spec'd in ADR-0001; not re-specified here) | design/gdd/dialogue-system.md ✅ |
-| Save / Load System | `save_completed`, `save_failed`, `load_failed` signals; `SaveSystem.has_save()`, `SaveSystem.is_saving()`; save modal spec (ADR-0002) | design/gdd/save-load.md ✅ |
+| Save / Load System | `save_completed`, `save_failed`, `load_failed` signals; `SaveSystem.has_save()`; save modal spec (ADR-0002). Duplicate-save guard is in `GameCoordinator`, not `SaveSystem`. | design/gdd/save-load.md ✅ |
 | Scene / Act System | `scene_transition_requested(path)` signal; `bark_triggered(npc_id, text, duration)` signal; act-change events | design/gdd/scene-act.md ✅ |
 | Location / Navigation System | `get_available_locations(current_act)` → travel screen card list; `get_current_location()` → nameplate content; `get_characters_at_location()` → travel card NPC hints; `location.new` flag → serendipity marker | design/gdd/location-navigation.md ✅ |
 | Loft / Wall Arrangement System | `arrangement_changed` signal; artwork placement state for loft scene refresh; show trigger hotspot availability | design/gdd/loft-wall.md ✅ |
@@ -364,7 +364,7 @@ None — the UI System is the Presentation Layer. No other system depends on it.
 Art Bible §7 (UI/HUD Visual Direction) and §8 (Asset Standards) define visual rules this GDD implements. Where the two disagree, this GDD's ruling takes precedence — the Art Bible requires follow-up patches:
 
 1. §7.2 — portrait spec updated 2026-05-24 ✅
-2. §8 — canvas resolution 800×600 → 1024×768 (pending)
+2. §8 — canvas resolution patched 2026-05-24 ✅
 
 ## Tuning Knobs
 
@@ -501,6 +501,6 @@ All UI surfaces follow Art Bible §7 rules. Specific requirements not captured e
 
 **OQ-UI-1 (Non-blocking):** Economy System data contract for cash display is provisional — Economy GDD is undesigned (Vertical Slice). When Economy is designed, confirm the signal or query interface the UI System uses to retrieve current cash. Current assumption: `EconomyManager.get_cash() -> int`.
 
-**OQ-UI-2 (Non-blocking):** Art Bible §8 canvas resolution needs patching from 800×600 to 1024×768. Does not block UI implementation but should be done before asset pipeline work begins.
+**OQ-UI-2 (Resolved 2026-05-24):** Art Bible §8 canvas resolution patched from 800×600 to 1024×768. All asset dimensions in §8.3–§8.7 updated. ✅
 
 **OQ-UI-3 (Non-blocking):** Debt pressure — the GDD specifies NPC dialogue and bark cards as the channel for debt warnings. The authored content (which NPC says what, at which debt threshold) is not specified here. This is narrative content owned by the Dialogue System and NPC/Character System; it should be captured in per-NPC session design, not in the UI GDD.

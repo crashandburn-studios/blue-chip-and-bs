@@ -1,7 +1,7 @@
 # ADR-0001: Dialogue System Implementation Approach
 
 ## Status
-Proposed
+Accepted
 
 ## Date
 2026-04-24

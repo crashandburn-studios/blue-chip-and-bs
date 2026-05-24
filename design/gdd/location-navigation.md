@@ -351,7 +351,7 @@ TRANSITIONING is ephemeral state — it is not persisted in the save file. On re
 
 ### This System Is Depended On By
 
-**UI System** *(GDD not yet authored)*
+**UI System** (`design/gdd/ui-system.md` ✅ *authored 2026-05-24*)
 - Calls `get_available_locations(current_act)` to build the travel screen
 - Calls `get_current_location()` for HUD display
 - Listens to `location_arrived` and `first_location_visit` signals

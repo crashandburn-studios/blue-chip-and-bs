@@ -1,15 +1,32 @@
 # Active Session State
 
-**Task**: All 9 MVP GDDs — **COMPLETE** ✅ 2026-05-24
-**Status**: UI System Approved. All 9 MVP GDDs approved. Pre-production phase complete.
+**Task**: Systems Design → Technical Setup Gate Check — **COMPLETE** ✅ 2026-05-24
+**Status**: Gate resolved. Cross-GDD review PASS. Ready to enter Technical Setup.
 
-## Pending (non-blocking)
-- Art Bible §8 canvas resolution patch: 800×600 → 1024×768 (before asset pipeline work)
-- Location/Navigation GDD: add `suppress_nameplate_on_return: bool` property to Location resource (flagged by UI System review)
-- ADR-0002: GameCoordinator should queue duplicate `scene_transition_requested` if save in progress (flagged by UI System review EC-UI-02)
+## Gate Check Results (2026-05-24)
 
-## Next Step
-Run `/gate-check pre-production` — all 9 MVP GDDs complete.
+**Verdict**: PASS (CONCERNS resolved in-session)
+
+| Blocker | Resolution |
+|---|---|
+| B1: Promote ADR-0001 to `Accepted` | ✅ Done |
+| B2: Patch Art Bible §8 canvas resolution 800×600 → 1024×768 | ✅ Done (all §8 dimensions rescaled) |
+| B3: Run `/review-all-gdds` — refresh to 9/9 GDDs | ✅ Done — PASS verdict |
+| B4: Resolve W-1 (`asking_price` double-application) | ✅ Resolved by design (P_resist=0 in MVP) |
+
+**Cross-GDD review report**: `design/gdd/gdd-cross-review-2026-05-24.md`
+
+## Remaining Pre-Implementation Tasks
+
+These are non-blocking for entering Technical Setup but should be done before implementation sprints begin:
+
+| Task | Priority |
+|---|---|
+| Add `suppress_nameplate_on_return: bool` to location-navigation.md LOC-S1 schema | Before Loc/Nav implementation |
+| Decide engine version pin: VERSION.md targets 4.7, ADRs stamp 4.6 | Before next ADR |
+| Create `production/milestones/technical-setup.md` | Before first sprint |
+| Begin character visual profiles | During Technical Setup |
+| ADR-0002: GameCoordinator queue duplicate `scene_transition_requested` if save in progress (EC-UI-02) | Before Save/Load implementation stories |
 
 ## Systems Status
 
@@ -17,23 +34,28 @@ Run `/gate-check pre-production` — all 9 MVP GDDs complete.
 |---|---|
 | Dialogue System | **Approved** ✅ |
 | Artwork System | **Approved** ✅ |
-| NPC / Character System | **Approved** ✅ *(OQ-SL-4 applied 2026-05-23)* |
-| Scene / Act System | **Approved** ✅ 2026-05-05 |
-| Location / Navigation System | **Approved** ✅ 2026-05-07 |
-| Loft / Wall Arrangement System | **Approved** ✅ *(OQ-SL-4 applied 2026-05-23)* |
-| Show Outcome System | **Approved** ✅ *(OQ-SL-4 applied 2026-05-23)* |
-| Save / Load System | **Approved** ✅ 2026-05-24 *(third lean review — GDD complete)* |
-| UI System | **Not Started** — final MVP GDD, #9 of 9 |
+| NPC / Character System | **Approved** ✅ |
+| Scene / Act System | **Approved** ✅ |
+| Location / Navigation System | **Approved** ✅ |
+| Loft / Wall Arrangement System | **Approved** ✅ |
+| Show Outcome System | **Approved** ✅ |
+| Save / Load System | **Approved** ✅ |
+| UI System | **Approved** ✅ |
 
-## Pre-Implementation Pending
+**All 9 MVP GDDs: APPROVED** ✅
 
-| Task | Priority | Note |
-|---|---|---|
-| Update ADR-0002 | **Required before Save/Load implementation stories** | Reflect `game_initialized(is_new_game: bool)`, all 5 save triggers, GameCoordinator cleanup orchestration, full serializer key set, complete GDD Requirements table |
-| Artwork System `asking_price` ceiling | Non-blocking | $50k → $30k @export_range ceiling (noted in cross-GDD OQ-SL-4 work) |
+## ADR Status
+
+| ADR | Status |
+|---|---|
+| ADR-0001 Dialogue System Implementation | **Accepted** ✅ *(promoted 2026-05-24)* |
+| ADR-0002 Save/Load System | **Accepted** ✅ |
 
 ## Next Step
 
-1. **Update ADR-0002** — required before implementation stories for Save/Load
-2. **Design UI System** — `/design-system ui-system` (final MVP GDD, #9 of 9)
-3. After UI System: `/gate-check pre-production` (all 9 MVP GDDs complete)
+Begin Technical Setup phase. Recommended entry sequence:
+1. Create `production/milestones/technical-setup.md`
+2. Decide engine version pin (4.6 vs 4.7)
+3. Run `/create-architecture` — master architecture document
+4. Author Foundation-layer ADRs (Show Outcome, Scene/Act, UI architecture, Loft/Wall)
+5. `/sprint-plan` Technical Setup Sprint 1

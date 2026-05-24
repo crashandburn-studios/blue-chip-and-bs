@@ -958,7 +958,7 @@ The UI is organized into three categories, each with a different relationship to
 
 **Layout**: Dialogue panel occupies the lower 28% of screen height. No box outline — instead, a ragged-edge Bronx Amber border, 3–5px thick with visible irregularity. Background is a dark semi-transparent wash (Soot Black at 85% opacity) with paint-bleed edges that do not align to a clean rectangle.
 
-**Typography**: Custom pixel font. Minimum 18px line height (scaled proportionally to 800×600 canvas). All caps or mixed case based on character voice — never system default. Irregular weight variation baked into the font: some strokes are thicker, some letters slightly off-baseline. This is the font design, not a rendering error.
+**Typography**: Custom pixel font. Minimum 23px line height (scaled proportionally to 1024×768 canvas). All caps or mixed case based on character voice — never system default. Irregular weight variation baked into the font: some strokes are thicker, some letters slightly off-baseline. This is the font design, not a rendering error.
 
 **Speaker identification**: NPC portrait, left-anchored at the bottom of the viewport, with approximately 15% horizontal overlap into the dialogue text panel. The portrait is a hand-drawn character bust rendered in the project's EGA palette. Speaker is also identified by:
 1. Text color (each recurring character uses their identity color from Section 5)
@@ -1066,13 +1066,13 @@ These states can coexist on screen (one element hovered, a different element sel
 
 ---
 
-### 8.0 Governing Constraint: 800×600 Canonical Resolution (SVGA)
+### 8.0 Governing Constraint: 1024×768 Canonical Resolution
 
-The game renders at **800×600** (SVGA — Super VGA) upscaled to native display via nearest-neighbor scaling. This is the resolution of mid-1990s point-and-click adventure games at their peak (Simon the Sorcerer 2, Day of the Tentacle, early LucasArts SVGA titles). All source artwork is authored at 800×600 base resolution unless noted. This is the resolution contract the entire asset pipeline is built around.
+The game renders at **1024×768** upscaled to native display via nearest-neighbor scaling. This is a 4:3 resolution that preserves the period proportions of mid-1990s point-and-click adventure games while giving the UI System the room it needs (see `design/gdd/ui-system.md`). All source artwork is authored at 1024×768 base resolution unless noted. This is the resolution contract the entire asset pipeline is built around.
 
-The 256-color palette constraint is an aesthetic choice maintained independent of resolution. SVGA hardware supported higher color depths, but this game chooses 256 colors for period and aesthetic reasons — the VGA color palette as artistic discipline, at the SVGA spatial canvas.
+The 256-color palette constraint is an aesthetic choice maintained independent of resolution. The VGA period palette as artistic discipline remains the governing color constraint at the 1024×768 spatial canvas.
 
-**Godot 4.6 viewport setup**: Set `viewport/size` to 800×600, `stretch_mode = "canvas_items"`, `aspect = "keep"`. On 1080p displays (1920×1080), a 2.25× scale will produce slight non-integer scaling. Configure `stretch/scale_mode = "integer"` and accept letterboxing at resolutions where no clean integer scale exists (e.g. 2160p = 3.6×). Document the letterbox policy in the engine configuration before backgrounds go into production.
+**Godot 4.7 viewport setup**: Set `viewport/size` to 1024×768, `stretch_mode = "canvas_items"`, `aspect = "keep"`. On 1080p displays (1920×1080), the 4:3 content displays at 1440×1080 within the 1920×1080 frame (1.40625× — non-integer; pillarboxed with black bars). Integer scaling (2×) requires 2048×1536, which exceeds 1080p — accept non-integer upscaling on standard displays. On 4K displays (3840×2160): 2.8125× — also non-integer; pillarboxed to 2880×2160. Document the pillarbox policy in the engine configuration before backgrounds go into production.
 
 ---
 
@@ -1129,7 +1129,7 @@ BMFont spritesheets must be rendered at the font's native pixel size. Scaling th
 
 **Authoring tools**: Fony, Littera, BMFont, or Aseprite spritesheet export into a BMFont pipeline. Godot 4.6 natively reads `.fnt` files and creates a `BitmapFont` resource.
 
-**Critical gotcha**: By default, Godot may apply subpixel positioning to text, blurring pixel fonts even with nearest filter. Set `pixel_snapping = true` on any `Label` or `RichTextLabel` using this font, and set the font's `fixed_size` to the exact design size. Verify visually at 320×200 runtime before marking the font integration complete.
+**Critical gotcha**: By default, Godot may apply subpixel positioning to text, blurring pixel fonts even with nearest filter. Set `pixel_snapping = true` on any `Label` or `RichTextLabel` using this font, and set the font's `fixed_size` to the exact design size. Verify visually at 1024×768 viewport before marking the font integration complete.
 
 ---
 
@@ -1203,17 +1203,17 @@ font_pixel_irregular_main.fnt
 
 ### 8.3 Texture Resolution Tiers
 
-All assets are authored at **800×600 base resolution**. The numbers below are pixel dimensions at that resolution — they are what ships.
+All assets are authored at **1024×768 base resolution**. The numbers below are pixel dimensions at that resolution — they are what ships.
 
 ---
 
 **Backgrounds (scene art)**
 
-Full-scene interiors (Loft, gallery, squat): **800×600px** — one canvas, one background, one scene.
+Full-scene interiors (Loft, gallery, squat): **1024×768px** — one canvas, one background, one scene.
 
-Exterior scenes with horizontal pan (street, flea market): **1600×600px** — the right 800px is revealed by player movement. Pan is discrete (no sub-pixel positions).
+Exterior scenes with horizontal pan (street, flea market): **2048×768px** — the right 1024px is revealed by player movement. Pan is discrete (no sub-pixel positions).
 
-Dialogue close-up backgrounds: **400×240px** — a simplified, desaturated excerpt of the scene environment. A separate painted asset, not a crop of the scene background.
+Dialogue close-up backgrounds: **512×307px** — a simplified, desaturated excerpt of the scene environment. A separate painted asset, not a crop of the scene background.
 
 **Loft variant requirement**: The Loft requires four background paintings: Act 1, Act 2, Act 3, and Show state (Section 6.4). Plan for four at the start of production, not one. Ghost wall overlays (Section 6.4, Section 7.5 flag) are a dynamic layer composited over the background at runtime — they are not painted into the background itself.
 
@@ -1225,24 +1225,24 @@ Walking body sprites at world scale (reference scale — protagonist is the anch
 
 | Character tier | Dimensions |
 |---|---|
-| Protagonist (reference) | 120×180px |
-| Gallerist (tall, 6.5–7 head ratio) | 120×210px |
-| The Artist (shorter, denser) | 110×164px |
-| The Collector (wide trapezoid) | 132×192px |
-| The Rival (close to protagonist height) | 120×186px |
-| Background figures (Tier 3, simplified) | 90×150px |
+| Protagonist (reference) | 154×230px |
+| Gallerist (tall, 6.5–7 head ratio) | 154×269px |
+| The Artist (shorter, denser) | 141×210px |
+| The Collector (wide trapezoid) | 169×246px |
+| The Rival (close to protagonist height) | 154×238px |
+| Background figures (Tier 3, simplified) | 115×192px |
 
-Protagonist at 180px tall = 30% of screen height at 800×600. Validate this reads correctly against painted backgrounds in the first prototype before locking as the pipeline standard.
+Protagonist at 230px tall = 30% of screen height at 1024×768. Validate this reads correctly against painted backgrounds in the first prototype before locking as the pipeline standard.
 
-Dialogue close-up: **240×200px** face area within a full close-up composition of **400×300px**. Face fills at minimum 60% of the close-up frame.
+Dialogue close-up: **307×256px** face area within a full close-up composition of **512×384px**. Face fills at minimum 60% of the close-up frame.
 
 ---
 
 **Inventory items**
 
-Cell size: **90×90px** (scaled from 36×36px at 320×200; maintains the same proportional grid footprint at 800×600)
-Sprite within cell: **80×80px**, tilt baked in at authoring time (see 8.4)
-Oversized items (large canvases, rolled documents, objects): **2×1 cell** (180×90px), **160×80px** sprite — requires art direction approval per item.
+Cell size: **115×115px** (scaled from 36×36px at 320×200 via ×3.2 factor; maintains the same proportional grid footprint at 1024×768)
+Sprite within cell: **102×102px**, tilt baked in at authoring time (see 8.4)
+Oversized items (large canvases, rolled documents, objects): **2×1 cell** (230×115px), **205×102px** sprite — requires art direction approval per item.
 
 ---
 
@@ -1250,9 +1250,9 @@ Oversized items (large canvases, rolled documents, objects): **2×1 cell** (180�
 
 | Element | Dimensions |
 |---|---|
-| Dialogue panel background | 800×168px (28% of 600px height) |
-| Inventory panel | 360×600px (45% of 800px width) |
-| Inventory cell | 90×90px |
+| Dialogue panel background | 1024×215px (28% of 768px height) |
+| Inventory panel | 461×768px (45% of 1024px width) |
+| Inventory cell | 115×115px |
 | Location name text | Rendered via font sprite — no separate image asset |
 | Hotspot chalk outlines | Sized per hotspot (see 8.6) |
 
@@ -1275,7 +1275,7 @@ Hardware cursor implementation (recommended): `Input.set_custom_mouse_cursor(tex
 | Asset | Dimensions | Frames |
 |---|---|---|
 | Ink-splash click confirmation | 32×32px | 3 |
-| Blot transition (per variant) | 800×600px | 3 |
+| Blot transition (per variant) | 1024×768px | 3 |
 | Chalk outline appear/disappear | Per-hotspot size | 2 (appear) + 2 (disappear) |
 
 4 blot variants × 3 frames = **12 source images total**. Each variant has a distinct organic silhouette — not scaled or rotated versions of each other.
@@ -1299,7 +1299,7 @@ flags/srgb = 1          # sRGB on for color art; off for glyph sheets (UI alpha 
 Set `Texture Filter: Nearest` on all Sprite2D nodes, or globally via Project Settings → Rendering → Textures → Default Texture Filter: Nearest. A single background imported with linear filtering will produce a blurred, interpolated result that violates every principle in Section 6.2. Create a `.import` override preset for the `assets/art/` directory tree to enforce these settings by default, or a second artist importing a new asset will use Godot's defaults and corrupt the pixel art.
 
 **Inventory item tilt — baked in, not computed**:
-Every inventory item is authored at its final 5–15° tilt angle drawn directly within the 80×80px canvas. The tilt is not applied at runtime via Godot's `rotation_degrees`. Reason: at pixel-art resolutions with nearest-neighbor rendering, Godot's runtime rotation produces stairstepping artifacts that read as software error, not authorship. Baked tilt preserves the pixel-exact drawn quality.
+Every inventory item is authored at its final 5–15° tilt angle drawn directly within the 102×102px canvas. The tilt is not applied at runtime via Godot's `rotation_degrees`. Reason: at pixel-art resolutions with nearest-neighbor rendering, Godot's runtime rotation produces stairstepping artifacts that read as software error, not authorship. Baked tilt preserves the pixel-exact drawn quality.
 
 Tilt angles are recorded per item in `assets/art/items/tilt-ledger.json`:
 ```json
@@ -1307,7 +1307,7 @@ Tilt angles are recorded per item in `assets/art/items/tilt-ledger.json`:
 ```
 Adjacent items in the inventory grid must not share the same tilt angle — it reads as systematic.
 
-**Dialogue box opacity**: The dialogue box background (320×56px) is authored in PNG-8 with the dark wash rendered as 85% of Soot Black's value range in the palette — baked visual darkness, not a runtime alpha fade. This preserves the "painted wash" appearance. Flag for technical validation: confirm that Godot 4.6's CanvasItem modulate does not need to be set on this node, and that the baked darkness reads correctly at 320×200 viewport. If the baked approach reads incorrectly (too dark, wrong value relationship), the dialogue box may require PNG-32 with an actual alpha channel — document the decision when integration begins.
+**Dialogue box opacity**: The dialogue box background (410×72px) is authored in PNG-8 with the dark wash rendered as 85% of Soot Black's value range in the palette — baked visual darkness, not a runtime alpha fade. This preserves the "painted wash" appearance. Flag for technical validation: confirm that Godot 4.7's CanvasItem modulate does not need to be set on this node, and that the baked darkness reads correctly at 1024×768 viewport. If the baked approach reads incorrectly (too dark, wrong value relationship), the dialogue box may require PNG-32 with an actual alpha channel — document the decision when integration begins.
 
 **Color profile**: All assets authored in sRGB. No wide-gamut profiles. No embedded color profile metadata in exported PNGs — Godot does not use it, and different tools may interpret it differently.
 
@@ -1317,7 +1317,7 @@ Adjacent items in the inventory grid must not share the same tilt angle — it r
 3. Named palette file used at quantization; all 7 primaries present (pixel-count verified)
 4. Filename matches convention in 8.2
 5. Import settings verified: Nearest, Lossless, Mipmaps Off
-6. Viewed in-engine at 800×600 viewport before marked approved
+6. Viewed in-engine at 1024×768 viewport before marked approved
 
 ---
 
@@ -1387,7 +1387,7 @@ Hotspot chalk outlines are separate sprite assets composited at runtime — not 
 
 Art object palette zone: Each background's palette file reserves 40 slots for the artwork currently hanging on the walls (Section 4.3). These slots are left empty at background export and populated separately when specific artworks are placed. This keeps artwork colors visually distinct from the background palette at all times.
 
-Sign-off requirement: Every background requires art direction approval at three stages — (1) value/composition sketch, (2) color rough (palette-quantized), (3) final export at 800×600 in-engine. No background advances to integration without all three documented.
+Sign-off requirement: Every background requires art direction approval at three stages — (1) value/composition sketch, (2) color rough (palette-quantized), (3) final export at 1024×768 in-engine. No background advances to integration without all three documented.
 
 ---
 
@@ -1423,7 +1423,7 @@ No pixel-perfect borders: Every panel border and button outline is drawn with 1�
 
 `StyleBoxTexture` is the correct Godot node for the dialogue box and inventory panel backgrounds (nine-patch stretch preserving corner art). The LCD batching flag bug is fixed in 4.6.2 — `StyleBoxTexture` is safe to use without rendering artifacts.
 
-Hotspot chalk outlines are sized per interactive hotspot — each is a unique pre-drawn sprite at the hotspot's bounding dimensions in 800×600 space. For MVP scope (1 Loft, 1 Scouting location), estimate 15–25 hotspot outline sprites. These must be planned and budgeted at the start of each scene's production, not added reactively.
+Hotspot chalk outlines are sized per interactive hotspot — each is a unique pre-drawn sprite at the hotspot's bounding dimensions in 1024×768 space. For MVP scope (1 Loft, 1 Scouting location), estimate 15–25 hotspot outline sprites. These must be planned and budgeted at the start of each scene's production, not added reactively.
 
 ---
 
@@ -1443,7 +1443,7 @@ Chalk outline appear/disappear: 2 frames each direction (0% → 50% → 100% opa
 
 | Asset category | VRAM estimate | Draw calls (steady state) | Notes |
 |---|---|---|---|
-| Background (1 active) | ~1.9 MB | 1 | 800×600 RGBA8 |
+| Background (1 active) | ~3.0 MB | 1 | 1024×768 RGBA8 |
 | Characters (5 visible) | ~5–15 MB | 1 per character | Individual frames, per-scene load |
 | Inventory atlas | < 50 KB | 1 (full panel) | 3×5 grid, single atlas |
 | UI panels | < 500 KB | 2–4 | Nine-patch StyleBoxTexture |
@@ -1452,9 +1452,9 @@ Chalk outline appear/disappear: 2 frames each direction (0% → 50% → 100% opa
 | Audio (streaming music) | ~2 MB RAM | n/a | OGG decode buffer |
 | Audio (WAV SFX pool) | ~5 MB RAM | n/a | ~50 short clips |
 | Fonts | < 200 KB | n/a | Glyph sheet texture |
-| **Total (typical frame)** | **~10–15 MB VRAM** | **~10–20** | Far under all budgets |
+| **Total (typical frame)** | **~11–16 MB VRAM** | **~10–20** | Far under all budgets |
 
-At 800×600, background textures are ~1.9 MB each in VRAM. With 512 MB ceiling and stream-per-scene loading, the active footprint stays well within budget — 5–6 backgrounds loaded = ~12 MB. The binding constraint for this project is not memory — it is production time. The pipeline discipline (palette sign-off, silhouette test, export checklist) is what protects quality, not the memory ceiling.
+At 1024×768, background textures are ~3.0 MB each in VRAM (1024 × 768 × 4 bytes RGBA8). With 512 MB ceiling and stream-per-scene loading, the active footprint stays well within budget — 5–6 backgrounds loaded = ~18 MB. The binding constraint for this project is not memory — it is production time. The pipeline discipline (palette sign-off, silhouette test, export checklist) is what protects quality, not the memory ceiling.
 
 ---
 

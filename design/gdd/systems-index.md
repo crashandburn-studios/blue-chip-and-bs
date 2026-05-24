@@ -2,7 +2,7 @@
 
 > **Status**: Approved
 > **Created**: 2026-04-24
-> **Last Updated**: 2026-05-24 (Save/Load System GDD — Approved, third lean review)
+> **Last Updated**: 2026-05-24 (cross-GDD review PASS; Systems Design → Technical Setup gate: CONCERNS → resolved)
 > **Source Concept**: design/gdd/game-concept.md
 
 ---
@@ -166,10 +166,15 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 ## Next Steps
 
 - [x] ~~Approve or lean-re-review Save/Load System~~ — **Approved 2026-05-24** ✅
-- [ ] **Update ADR-0002** — reflect `game_initialized(is_new_game: bool)`, all save triggers, GameCoordinator cleanup orchestration, full serializer key set, complete GDD Requirements table. Required before Save/Load implementation stories are written.
-- [ ] Design UI System — `/design-system ui-system` (#9 of 9 MVP systems; final MVP GDD)
-- [ ] Design Artwork System — `/design-system artwork` (next in order)
-- [ ] Design Scene/Act System — `/design-system scene-act` (can run in parallel)
-- [ ] Run `/design-review design/gdd/[system].md` after each GDD is complete
-- [ ] Run `/gate-check pre-production` when all MVP systems (2–9) are designed
-- [ ] Prototype loft placement interaction before writing the Loft/Wall GDD (open design risk)
+- [x] ~~Design UI System~~ — **Approved 2026-05-24** ✅ (9 of 9 MVP GDDs complete)
+- [x] ~~Run /review-all-gdds~~ — **PASS 2026-05-24** (`gdd-cross-review-2026-05-24.md`) ✅
+- [x] ~~Run /gate-check (Systems Design → Technical Setup)~~ — **CONCERNS resolved 2026-05-24** ✅ — ADR-0001 promoted to Accepted, Art Bible §8 patched, cross-GDD review refreshed
+
+## Phase Gate Status
+**Systems Design → Technical Setup: READY TO ENTER** ✅
+
+Remaining pre-implementation tasks (before first Technical Setup sprint):
+- [ ] Add `suppress_nameplate_on_return: bool` to location-navigation.md LOC-S1 schema (W-NEW-1)
+- [ ] Create `production/milestones/technical-setup.md` (PR recommendation)
+- [ ] Decide engine version pin: VERSION.md targets 4.7, ADRs stamp 4.6 (TD-C5)
+- [ ] Begin character visual profiles (AD recommendation)

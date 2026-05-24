@@ -494,12 +494,12 @@ Show Outcome receives the `WallSnapshot` once at show-start and holds a referenc
 
 ### Downstream (this system is depended on by)
 
-**Show Outcome System** (`design/gdd/show-outcome.md` — not yet authored) — Consumer.
+**Show Outcome System** (`design/gdd/show-outcome.md` ✅ *authored 2026-05-23*) — Consumer.
 - Receives `WallSnapshot` at show-start via `WallArrangementManager.build_snapshot()`
 - Show Outcome reads snapshot fields but calls no other WallArrangementManager methods at show time
-- Interface is provisional — Show Outcome GDD will specify what `WallSnapshot` fields it reads and how it weights `placement_type` and `prominence_tier`
+- Interface confirmed in Show Outcome GDD: reads `SnapshotEntry.artwork`, `hung_in_act`, `placement_type`, `prominence_tier`, `adjacent_artwork_ids`; `WallSnapshot.act_at_show`, `movement_temperature`
 
-**UI System** (`design/gdd/ui-system.md` — not yet authored) — Consumer.
+**UI System** (`design/gdd/ui-system.md` ✅ *authored 2026-05-24*) — Consumer.
 - Listens to `artwork_placed` and `artwork_removed` signals for loft scene rendering updates
 - Calls `WallArrangementManager.get_placement_state()` on loft scene load for initial render
 - Reads `slot.placement_type` to determine UI verb (`hang` / `place` / `suspend`) and placement affordances
@@ -511,7 +511,7 @@ Show Outcome receives the `WallSnapshot` once at show-start and holds a referenc
 
 ### Peer / Infrastructure
 
-**Save / Load System** (`design/gdd/save-load.md` — not yet authored)
+**Save / Load System** (`design/gdd/save-load.md` ✅ *authored 2026-05-24*)
 - WallArrangementManager must call `SaveSystem.register_serializer("artwork_state", serialize, deserialize)` on init (ADR-0002 pattern)
 - Serialization payload: slot assignment map + discovered clue_ids + fired arrangement_unlock ids
 - Authored slot data (adjacency, capacity, placement_type, prominence_tier) is not serialized — it is stable authored data re-read on load from `PlacementSlot` resources
