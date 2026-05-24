@@ -1,10 +1,10 @@
 # ADR-0002: Save/Load System Architecture
 
 ## Status
-Proposed
+Accepted
 
 ## Date
-2026-04-24
+2026-05-24 (updated from Proposed; GDD approved same date — reflects game_initialized signal, all 5 save triggers, GameCoordinator post-load cleanup, full serializer key set)
 
 ## Engine Compatibility
 
@@ -15,7 +15,7 @@ Proposed
 | **Knowledge Risk** | HIGH — Godot 4.4–4.6 are post-LLM-cutoff |
 | **References Consulted** | `docs/engine-reference/godot/VERSION.md`, `docs/engine-reference/godot/breaking-changes.md`, `docs/engine-reference/godot/current-best-practices.md` |
 | **Post-Cutoff APIs Used** | `FileAccess.store_string()` returns `bool` since 4.4 (was `void`) — return value must be checked; this pattern requires Godot 4.4 or later |
-| **Verification Required** | (1) Confirm `user://save/` directory is created before first write on PC and Mac; (2) Test `FileAccess.get_open_error()` returns a meaningful error on permission failure; (3) Test atomic write (`.tmp` → rename) completes correctly on Mac; (4) Test full save/load round-trip with complete `DialogueMemory` after 3 NPC sessions |
+| **Verification Required** | (1) Use `DirAccess.make_dir_recursive("user://save")` — **not** `make_dir_recursive_absolute()`, which requires an OS absolute path, not a virtual path; verify directory creation on PC and Mac; (2) Test `FileAccess.get_open_error()` returns a meaningful error on permission failure; (3) Test atomic write (delete + rename) on **Windows** — `DirAccess.rename()` over an existing file fails with ERROR_ALREADY_EXISTS on Windows; use delete-then-rename pattern (see implementation sketch); (4) Test full save/load round-trip with complete `DialogueMemory` after 3 NPC sessions |
 
 ## ADR Dependencies
 
@@ -36,7 +36,9 @@ Proposed
 - Single save slot — story game with one continuous playthrough
 - Auto-save only — no manual save UI required at this stage
 - `DialogueMemory.serialize()` / `deserialize()` interface is fixed (ADR-0001); must be consumed as-is
-- Saves occur on session exit and scene/act transitions — never mid-session (GDD Rule 1.6)
+- Saves occur at five defined triggers: NPC session exit, location transition (before scene change), show resolution, loft arrangement change, and new-game initialization — never mid-session (GDD Rule 1.6)
+- `session_completed` and `arrangement_changed` triggers are suppressed while `ShowOutcomeManager` is in `HOSTING` or `RESOLVING` state; their save defers to `act_show_completed`
+- Scene transitions block on save: `scene_transition_requested` → `save_game()` → `save_completed` → `change_scene_to_file()` ordering is required
 - Save file must be human-readable and version-controlled diff-friendly
 - Save file must not use engine-serialised binary format — must survive Godot version bumps
 
@@ -117,7 +119,7 @@ signal load_failed(reason: String)
 **Atomic write implementation:**
 ```gdscript
 func save_game() -> bool:
-    DirAccess.make_dir_recursive_absolute("user://save")
+    DirAccess.make_dir_recursive("user://save")  # non-absolute variant for virtual paths
     var file := FileAccess.open(SAVE_TMP_PATH, FileAccess.WRITE)
     if file == null:
         var err := FileAccess.get_open_error()
@@ -136,9 +138,16 @@ func save_game() -> bool:
     if not ok:
         save_failed.emit("store_string failed — disk may be full")
         return false
-    # Rename .tmp over active save only after confirmed write
+    # Rename .tmp over active save — delete first for Windows compatibility.
+    # DirAccess.rename() fails with ERROR_ALREADY_EXISTS on Windows when the
+    # destination exists. Delete + rename is safe: .tmp has the valid data.
     var dir := DirAccess.open("user://save/")
-    if dir == null or dir.rename("game.json.tmp", "game.json") != OK:
+    if dir == null:
+        save_failed.emit("Cannot open save directory")
+        return false
+    if dir.file_exists("game.json"):
+        dir.remove("game.json")
+    if dir.rename("game.json.tmp", "game.json") != OK:
         save_failed.emit("Atomic rename failed")
         return false
     save_completed.emit()
@@ -152,15 +161,52 @@ func _ready() -> void:
     SaveSystem.register_serializer("dialogue_memory", serialize, deserialize)
 ```
 
-**`GameCoordinator` connects auto-save triggers:**
+**`GameCoordinator` connects all auto-save triggers and post-load cleanup:**
 ```gdscript
 # game_coordinator.gd
 func _ready() -> void:
     DialogueManager.session_completed.connect(_on_session_completed)
-    # SceneActSystem.scene_transition_requested.connect(_on_scene_transition)  # when written
+    SceneActManager.scene_transition_requested.connect(_on_scene_transition_requested)
+    ShowOutcomeManager.act_show_completed.connect(_on_act_show_completed)
+    WallArrangementManager.arrangement_changed.connect(_on_arrangement_changed)
+    game_initialized.connect(_on_game_initialized)
+    SaveSystem.load_completed.connect(_on_load_completed)
 
 func _on_session_completed(_npc_id: String, _session_id: String, _result: Dictionary) -> void:
+    # Suppressed during active show (defers to act_show_completed)
+    if not _show_is_active():
+        SaveSystem.save_game()
+
+func _on_scene_transition_requested(scene_path: String) -> void:
+    # Save must complete before scene changes (GDD Rule 4)
+    SaveSystem.save_completed.connect(
+        func(): get_tree().change_scene_to_file(scene_path),
+        CONNECT_ONE_SHOT
+    )
     SaveSystem.save_game()
+
+func _on_act_show_completed() -> void:
+    SaveSystem.save_game()
+
+func _on_arrangement_changed() -> void:
+    # Suppressed during active show (loft rearrangement blocked by show flow anyway)
+    if not _show_is_active():
+        SaveSystem.save_game()
+
+func _on_game_initialized(is_new_game: bool) -> void:
+    if is_new_game:
+        SaveSystem.save_game()
+
+func _on_load_completed() -> void:
+    # EC-SAVE-10: post-load cleanup in fixed order before systems transition to IDLE
+    SceneActManager.cleanup_expired_show_flags()
+    WallArrangementManager.validate_slot_ids()
+    DialogueManager.clamp_rotation_indices()
+    WallArrangementManager.clear_sold_artwork_flags()
+
+func _show_is_active() -> bool:
+    return ShowOutcomeManager.is_in_state(ShowOutcomeManager.State.HOSTING) or \
+           ShowOutcomeManager.is_in_state(ShowOutcomeManager.State.RESOLVING)
 ```
 
 ## Alternatives Considered
@@ -201,9 +247,17 @@ func _on_session_completed(_npc_id: String, _session_id: String, _result: Dictio
 
 | GDD System | Requirement | How This ADR Addresses It |
 |---|---|---|
-| `dialogue-system.md` | NPC state (flags, trust, session results) and `world_state` persist on session exit | `SaveSystem` calls `DialogueMemory.serialize()` on `session_completed`; result written to `user://save/game.json` |
-| `dialogue-system.md` | Session state writes on exit only — not mid-session (Rule 1.6) | Auto-save connected to `session_completed` signal, not to mid-session events |
-| `dialogue-system.md` | Save/Load system is an upstream hard dependency | This ADR satisfies that dependency; dialogue system implementation stories are now unblocked |
+| `dialogue-system.md` | NPC state (flags, trust, session results) and `world_state` persist on session exit | `SaveSystem` calls `dialogue_memory` serializer on `session_completed`; result written to `game.json` |
+| `dialogue-system.md` | Session state writes on exit only — not mid-session (Rule 1.6) | Auto-save connected to `session_completed`; trigger suppressed during show flow |
+| `dialogue-system.md` | Save/Load is an upstream hard dependency | This ADR satisfies that dependency; dialogue implementation stories are unblocked |
+| `save-load.md` | Single auto-managed save file at defined checkpoints | Registration-based serializer pattern; five `GameCoordinator` signal connections |
+| `save-load.md` | Atomic write — no corruption on crash or force-quit | `.tmp` → delete-then-rename pattern; startup crash recovery checks for orphaned `.tmp` |
+| `save-load.md` | Post-load cleanup before systems go IDLE (EC-SAVE-10) | `GameCoordinator` connects to `load_completed`; calls four named cleanup methods in fixed order |
+| `npc-character.md` | `is_permanently_departed` and runtime-divergent NPC fields persist across sessions | `npc_state` serializer key; authored `CharacterDefinition` fields are not saved — re-read on load |
+| `scene-act.md` | `current_act` and `bark_rotation` cursors persist across sessions | `scene_act` serializer key; `SceneActManager` emits `scene_transition_requested` (a save trigger) |
+| `location-navigation.md` | `current_location_id` persists across sessions | `navigation` serializer key |
+| `loft-wall.md` | Artwork `wall_slot_id` and ownership state persist; loft arrangement changes trigger save | `artwork_state` serializer key; `arrangement_changed` signal connected as a save trigger |
+| `show-outcome.md` | `show.interested.*` flags with creation-act metadata persist and expire correctly on load | `show_interest_state` serializer key; `act_show_completed` signal is the primary show-night save trigger; EC-SAVE-10 step 1 handles expiry cleanup |
 
 ## Performance Implications
 - **CPU**: Negligible — save is triggered at session exit (turn-based, not per-frame). JSON serialisation of a full NPC roster estimated < 5 ms.
@@ -222,12 +276,16 @@ if data["version"] < SAVE_VERSION:
 
 ## Validation Criteria
 - `SaveSystem.save_game()` returns `true` and `game.json` exists after a normal save
-- `SaveSystem.load_game()` round-trips `DialogueMemory` state correctly: serialize → save → load → deserialize produces identical trust, flags, and session results
+- `SaveSystem.load_game()` round-trips all six serializer payloads (`dialogue_memory`, `scene_act`, `navigation`, `artwork_state`, `npc_state`, `show_interest_state`) correctly
+- `change_scene_to_file()` is NOT called until `save_completed` has emitted after `scene_transition_requested`
+- `save_game()` is NOT called when `session_completed` or `arrangement_changed` fires while `ShowOutcomeManager` is in `HOSTING` or `RESOLVING` state
+- `save_game()` is called exactly once on `game_initialized(is_new_game: true)` and NOT called on `game_initialized(is_new_game: false)`
+- All four EC-SAVE-10 cleanup methods are called in order by `GameCoordinator._on_load_completed()` before any system transitions to IDLE
 - If `game.json.tmp` exists at startup and `game.json` is missing or older, the rename is attempted and `game.json` is recovered
 - If `FileAccess.open()` returns `null`, `save_failed` is emitted with the `FileAccess.get_open_error()` code
 - If `store_string()` returns `false`, `save_failed` is emitted and `game.json` is not updated (`.tmp` left in place)
 - Duplicate `register_serializer` key triggers an assert in debug builds
-- `SaveSystem` and `DialogueManager` have no direct reference to each other — connection is only via `GameCoordinator`
+- `SaveSystem` has no direct reference to any game system — all connections are via `GameCoordinator`
 
 ## Related Decisions
 - ADR-0001 — defines `DialogueMemory.serialize()` / `deserialize()` consumed by this system

@@ -2,7 +2,7 @@
 
 > **Status**: Approved
 > **Created**: 2026-04-24
-> **Last Updated**: 2026-05-23
+> **Last Updated**: 2026-05-24 (Save/Load System GDD — Approved, third lean review)
 > **Source Concept**: design/gdd/game-concept.md
 
 ---
@@ -17,14 +17,14 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 
 | # | System Name | Category | Priority | Status | Design Doc | Depends On |
 |---|-------------|----------|----------|--------|------------|------------|
-| 1 | Dialogue System | Narrative | MVP | **Approved** *(cross-GDD update pending — Rules 7.1/7.3 flag API migration)* | design/gdd/dialogue-system.md | NPC/Character System, Save/Load, Scene/Act System |
+| 1 | Dialogue System | Narrative | MVP | **Approved** | design/gdd/dialogue-system.md | NPC/Character System, Save/Load, Scene/Act System |
 | 2 | Artwork System | Economy | MVP | **Approved** | design/gdd/artwork-system.md | — |
-| 3 | NPC / Character System | Core | MVP | **Approved** *(cross-GDD update pending — NPC-1 formula flag API migration; OQ-7 resolved)* | design/gdd/npc-character.md | Scene/Act System |
+| 3 | NPC / Character System | Core | MVP | **Approved** *(OQ-7 resolved; cross-GDD OQ-SL-4 applied 2026-05-23 — npc_state key, is_permanently_departed serializer, set_permanently_departed API)* | design/gdd/npc-character.md | Scene/Act System |
 | 4 | Scene / Act System | Core | MVP | **Approved** *(2026-05-05)* | design/gdd/scene-act.md | Dialogue System, NPC/Character System, Artwork System, Save/Load |
 | 5 | Location / Navigation System | Core | MVP | **Approved** *(2026-05-07)* | design/gdd/location-navigation.md | Scene/Act, NPC/Character |
-| 6 | Loft / Wall Arrangement System | Gameplay | MVP | **Approved** *(2026-05-10)* | design/gdd/loft-wall.md | Artwork, NPC/Character |
-| 7 | Show Outcome System | Gameplay | MVP | **Approved** *(2026-05-23 — Pass 7 re-review, 8 required fixes applied in-session)* | design/gdd/show-outcome.md | Dialogue, Reputation, Loft/Wall, Economy |
-| 8 | Save / Load System | Persistence | MVP | Not Started | — | (ADR-0002 written; GDD for gameplay contract needed) |
+| 6 | Loft / Wall Arrangement System | Gameplay | MVP | **Approved** *(2026-05-10; cross-GDD OQ-SL-4 applied 2026-05-23 — artwork_state serializer key)* | design/gdd/loft-wall.md | Artwork, NPC/Character |
+| 7 | Show Outcome System | Gameplay | MVP | **Approved** *(2026-05-23 — Pass 7 re-review; cross-GDD OQ-SL-4 applied 2026-05-23 — show_interest_state serializer + dual-write contract)* | design/gdd/show-outcome.md | Dialogue, Reputation, Loft/Wall, Economy |
+| 8 | Save / Load System | Persistence | MVP | **Approved** ✅ *(2026-05-24 — lean re-review pass 3; GDD complete. Pre-implementation: update ADR-0002 to reflect game_initialized signal, all save triggers, GameCoordinator cleanup orchestration)* | design/gdd/save-load.md | All downstream GDDs updated via OQ-SL-4 (2026-05-23) |
 | 9 | UI System | UI | MVP | Not Started | — | Dialogue (screen spec'd), Economy, Loft/Wall, Show Outcome |
 | 10 | Reputation System | Progression | Vertical Slice | Not Started | — | NPC/Character, Scene/Act |
 | 11 | Economy System | Economy | Vertical Slice | Not Started | — | Artwork, Scene/Act |
@@ -71,7 +71,7 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 
 1. **Artwork System** — pure data catalog of artwork objects with social metadata; everything that can be hung, acquired, or shown depends on this
 2. **NPC / Character System** — character identity, availability state, and persistent non-dialogue state; every system that refers to a named character needs this
-3. **Scene / Act System** — owns `world_state` (flat `{ flag_id: bool }` dictionary); manages act containers and scene transitions; Dialogue System's world_state writes go through here
+3. **Scene / Act System** — owns `world_state` (`Dictionary[String, Variant]`); manages act containers and scene transitions; Dialogue System's world_state writes go through here
 4. **Save / Load System** — infrastructure; serializer registration pattern (ADR-0002); no game system depends on it, but all systems *register with* it
 5. **Audio System** — no gameplay dependencies; fires on events emitted by other systems
 
@@ -154,9 +154,10 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 |--------|-------|
 | Total systems identified | 19 |
 | Design docs started | 0 |
-| Design docs approved | 7 (Dialogue System, Artwork System, NPC/Character System, Scene/Act System, Location/Navigation System, Loft/Wall Arrangement System, Show Outcome System) |
+| Design docs approved | 8 (Dialogue System, Artwork System, NPC/Character System, Scene/Act System, Location/Navigation System, Loft/Wall Arrangement System, Show Outcome System, Save/Load System) |
 | Design docs in review | 0 |
-| MVP systems designed | 7 / 9 |
+| Design docs authored (pending review) | 0 |
+| MVP systems designed | 8 / 9 |
 | Vertical Slice systems designed | 0 / 5 |
 | Alpha systems designed | 0 / 2 |
 
@@ -164,8 +165,10 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 
 ## Next Steps
 
+- [x] ~~Approve or lean-re-review Save/Load System~~ — **Approved 2026-05-24** ✅
+- [ ] **Update ADR-0002** — reflect `game_initialized(is_new_game: bool)`, all save triggers, GameCoordinator cleanup orchestration, full serializer key set, complete GDD Requirements table. Required before Save/Load implementation stories are written.
+- [ ] Design UI System — `/design-system ui-system` (#9 of 9 MVP systems; final MVP GDD)
 - [ ] Design Artwork System — `/design-system artwork` (next in order)
-- [ ] Design NPC/Character System — `/design-system npc-character` (can run in parallel with Artwork)
 - [ ] Design Scene/Act System — `/design-system scene-act` (can run in parallel)
 - [ ] Run `/design-review design/gdd/[system].md` after each GDD is complete
 - [ ] Run `/gate-check pre-production` when all MVP systems (2–9) are designed

@@ -217,6 +217,12 @@ After each show, Show Outcome writes the following to world_state (or the Save/L
 - Set of `artwork_id`s displayed and the `act_number` — consumed by the overexposure penalty in SO-F2
 - `last_show_had_controversy: bool` — `true` if any displayed artwork had `controversy_level > 0` for this show (raw presence check — NOT `controversy_score > 0.0`; see SO-F2 entropy rationale) — consumed by `compute_low_controversy_entropy()` in SO-F2. Default when no prior show exists: `true` (one free safe show before entropy penalty engages).
 
+**Dual-write contract for `show.interested.*` flags**: When the Show Outcome System sets a `show.interested.{npc_id}.{artwork_id}` flag, it must perform two writes simultaneously:
+1. Write the bool value to `world_state` via `SceneActManager.set_flag("show.interested.{npc_id}.{artwork_id}", true)` — used by Dialogue System `check_flag()` lookups.
+2. Write creation-act metadata to `show_interest_state` (the separately registered dictionary): `show_interest_state["{npc_id}.{artwork_id}"] = { "created_act": current_act }` — used by post-load expiry cleanup in Save/Load EC-SAVE-10.
+
+Both writes must happen together. The Save/Load System's post-load cleanup (EC-SAVE-10) removes both entries when a flag expires (created_act + 1 ≤ current_act) or the artwork is sold. The Show Outcome System owns both writes; the Save/Load System owns cleanup.
+
 ---
 
 **Rule 13 — Ambient Layer States**
@@ -352,7 +358,7 @@ No backward transitions. A show once opened cannot be cancelled.
 | **Artwork System** | Writes | `ownership_state: SOLD` for sold artworks; all artwork data read through `WallSnapshot`, not directly |
 | **Reputation System** *(provisional)* | Writes | `ReputationSystem.add_reputation_delta("show_outcome", delta)` |
 | **Economy System** *(provisional)* | Writes | `EconomySystem.add_cash(market_value, "show_sale")` per sold artwork; `deduct_cash(resolution_cost, "crasher_payoff")` on financial crasher resolution |
-| **Save / Load System** | Registers | `SaveSystem.register("show_outcome", serialize, deserialize)` — serializes invite flags, last show snapshot, show history flags per NPC |
+| **Save / Load System** | Registers | `SaveSystem.register_serializer("show_interest_state", serialize, deserialize)` — serializes per-interest-flag creation metadata only: `{ "{npc_id}.{artwork_id}": { "created_act": int } }`. All other show history flags (`show.attended.*`, `show.outcome_quality.*`, `last_show_had_controversy`, overexposure data, etc.) are written to `world_state` via `SceneActManager.set_flag()` and captured by the `scene_act` serializer — not by this one. |
 | **UI System** | Consumer | `show_night_started` signal; featured beat content via signal; no summary screen |
 
 *Cross-GDD additions:*

@@ -512,7 +512,7 @@ Show Outcome receives the `WallSnapshot` once at show-start and holds a referenc
 ### Peer / Infrastructure
 
 **Save / Load System** (`design/gdd/save-load.md` — not yet authored)
-- WallArrangementManager must call `SaveSystem.register_serializer("loft_wall", serialize, deserialize)` on init (ADR-0002 pattern)
+- WallArrangementManager must call `SaveSystem.register_serializer("artwork_state", serialize, deserialize)` on init (ADR-0002 pattern)
 - Serialization payload: slot assignment map + discovered clue_ids + fired arrangement_unlock ids
 - Authored slot data (adjacency, capacity, placement_type, prominence_tier) is not serialized — it is stable authored data re-read on load from `PlacementSlot` resources
 
