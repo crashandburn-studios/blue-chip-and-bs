@@ -164,6 +164,7 @@ Artwork items carry a `location_id` field for record-keeping. No runtime depende
 | `short_description` | `String` | 1–120 chars | Flavor text on the travel card, written in the character's voice |
 | `map_icon_type` | `String` | Defaults to `location_type` if blank | Override for the travel screen map pin style when `symbol` alone is insufficient |
 | `travel_screen_sort_order` | `int` | `0` = top of list | Order in the travel screen list. Loft = 0. |
+| `suppress_nameplate_on_return` | `bool` | Default: `false` | When `true`, the UI System suppresses the location nameplate on `scene_ready` if the player has already visited this location in the current session. Set to `true` on the loft `LocationDefinition`. The nameplate fires on first visit; subsequent returns are silent. |
 
 **Layer D — Cross-System Interface**
 
@@ -463,6 +464,15 @@ Then: that location's card shows the serendipity cue indicator.
 Given: the flag is then cleared (authored discovery path).
 When: the travel screen is opened again.
 Then: the cue indicator is no longer shown.
+
+**AC-L8 — `suppress_nameplate_on_return` suppresses nameplate on revisit** `[MANUAL]`
+Given: a `LocationDefinition` with `suppress_nameplate_on_return = true` (e.g., the loft).
+When: the player arrives at this location for the first time in a session.
+Then: the nameplate fires normally.
+When: the player travels away and returns to the same location in the same session.
+Then: the nameplate does NOT fire on the return visit.
+Given: a `LocationDefinition` with `suppress_nameplate_on_return = false` (default).
+Then: the nameplate fires on every visit including returns.
 
 **AC-L8 — Distance calculation is correct**
 Given: two locations with known `map_position` values.
