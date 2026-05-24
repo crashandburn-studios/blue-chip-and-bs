@@ -1,61 +1,69 @@
 # Active Session State
 
-**Task**: Systems Design → Technical Setup Gate Check — **COMPLETE** ✅ 2026-05-24
-**Status**: Gate resolved. Cross-GDD review PASS. Ready to enter Technical Setup.
+**Task**: `/create-architecture` — Master Architecture Document — **COMPLETE** ✅ 2026-05-24
+**Status**: Architecture document written and TD-approved with conditions. Ready to author Foundation ADRs.
 
-## Gate Check Results (2026-05-24)
+## Architecture Document
 
-**Verdict**: PASS (CONCERNS resolved in-session)
+**File**: `docs/architecture/architecture.md`
+**TD Sign-off**: APPROVED WITH CONDITIONS (2026-05-24)
+**Coverage**: 9 MVP GDDs, 67 technical requirements extracted, 22 covered by existing ADRs, 44 gaps mapped to Required ADR list
 
-| Blocker | Resolution |
+### Conditions to resolve during Technical Setup
+
+| Condition | Priority |
 |---|---|
-| B1: Promote ADR-0001 to `Accepted` | ✅ Done |
-| B2: Patch Art Bible §8 canvas resolution 800×600 → 1024×768 | ✅ Done (all §8 dimensions rescaled) |
-| B3: Run `/review-all-gdds` — refresh to 9/9 GDDs | ✅ Done — PASS verdict |
-| B4: Resolve W-1 (`asking_price` double-application) | ✅ Resolved by design (P_resist=0 in MVP) |
+| Write ADR-0003 (Scene/Act System Architecture) | Before any Foundation-layer coding |
+| Write ADR-0004 (NPC/Character System Architecture) | Before any Foundation-layer coding |
+| Write ADR-0005 (Artwork System Architecture) | Before any Foundation-layer coding |
+| Update ADR-0001 + ADR-0002 engine stamp: 4.6 → 4.7 | Before authoring ADR-0003 |
+| Resolve OQ-5 (EC-UI-02 — duplicate scene_transition_requested guard) | Before Save/Load implementation sprint |
 
-**Cross-GDD review report**: `design/gdd/gdd-cross-review-2026-05-24.md`
+## Required ADRs (from architecture Phase 6)
 
-## Remaining Pre-Implementation Tasks
+### Foundation layer (must exist before any coding)
+- **ADR-0003**: Scene/Act System — SceneActManager, world_state, ActDefinition, FlagAssignment, flag namespace, act advancement
+- **ADR-0004**: NPC/Character System — CharacterDefinition as RefCounted, NpcSystem as scene node, catalog JSON, loft_reactions
+- **ADR-0005**: Artwork System — ArtworkItem, ArtworkCatalog Autoload, ownership/discovery enums, cursed artwork dispatch
 
-These are non-blocking for entering Technical Setup but should be done before implementation sprints begin:
+### Core layer (before Core implementation)
+- **ADR-0006**: Location/Navigation System — LocationDefinition, LocationManager state machine, LOC-1 evaluation, scene transition handshake
 
-| Task | Priority |
-|---|---|
-| Add `suppress_nameplate_on_return: bool` to location-navigation.md LOC-S1 schema | Before Loc/Nav implementation |
-| Decide engine version pin: VERSION.md targets 4.7, ADRs stamp 4.6 | Before next ADR |
-| Create `production/milestones/technical-setup.md` | Before first sprint |
-| Begin character visual profiles | During Technical Setup |
-| ADR-0002: GameCoordinator queue duplicate `scene_transition_requested` if save in progress (EC-UI-02) | Before Save/Load implementation stories |
+### Feature layer (before Feature implementation)
+- **ADR-0007**: Loft/Wall Arrangement System
+- **ADR-0008**: Show Outcome System
+- **ADR-0009**: UI System Architecture (includes dual-focus implementation — HIGH risk Godot 4.6)
 
-## Systems Status
+## Technical Setup Phase State
 
-| System | Status |
-|---|---|
-| Dialogue System | **Approved** ✅ |
-| Artwork System | **Approved** ✅ |
-| NPC / Character System | **Approved** ✅ |
-| Scene / Act System | **Approved** ✅ |
-| Location / Navigation System | **Approved** ✅ |
-| Loft / Wall Arrangement System | **Approved** ✅ |
-| Show Outcome System | **Approved** ✅ |
-| Save / Load System | **Approved** ✅ |
-| UI System | **Approved** ✅ |
+### Completed
+- [x] All 9 MVP GDDs approved ✅
+- [x] Gate: Systems Design → Technical Setup PASS ✅
+- [x] ADR-0001 (Dialogue) — Accepted ✅
+- [x] ADR-0002 (Save/Load) — Accepted ✅
+- [x] Master Architecture Document — `docs/architecture/architecture.md` ✅
 
-**All 9 MVP GDDs: APPROVED** ✅
-
-## ADR Status
-
-| ADR | Status |
-|---|---|
-| ADR-0001 Dialogue System Implementation | **Accepted** ✅ *(promoted 2026-05-24)* |
-| ADR-0002 Save/Load System | **Accepted** ✅ |
+### Remaining pre-implementation tasks
+- [ ] Update ADR-0001 engine stamp 4.6 → 4.7
+- [ ] Update ADR-0002 engine stamp 4.6 → 4.7
+- [ ] Write ADR-0003: Scene/Act System Architecture
+- [ ] Write ADR-0004: NPC/Character System Architecture
+- [ ] Write ADR-0005: Artwork System Architecture
+- [ ] Write ADR-0006: Location/Navigation System Architecture
+- [ ] Write ADR-0007: Loft/Wall Arrangement System Architecture
+- [ ] Write ADR-0008: Show Outcome System Architecture
+- [ ] Write ADR-0009: UI System Architecture
+- [ ] Create `production/milestones/technical-setup.md`
+- [ ] Begin character visual profiles
 
 ## Next Step
 
-Begin Technical Setup phase. Recommended entry sequence:
-1. Create `production/milestones/technical-setup.md`
-2. Decide engine version pin (4.6 vs 4.7)
-3. Run `/create-architecture` — master architecture document
-4. Author Foundation-layer ADRs (Show Outcome, Scene/Act, UI architecture, Loft/Wall)
-5. `/sprint-plan` Technical Setup Sprint 1
+Run `/architecture-decision` for the Foundation layer ADRs — start with ADR-0003 (Scene/Act System) as it owns world_state which everything else reads.
+
+Recommended sequence:
+1. Update ADR-0001 + ADR-0002 version stamps (5 minutes — maintenance edit)
+2. `/architecture-decision` — "Scene/Act System Architecture" (ADR-0003)
+3. `/architecture-decision` — "NPC/Character System Architecture" (ADR-0004)
+4. `/architecture-decision` — "Artwork System Architecture" (ADR-0005)
+5. Then Core layer: ADR-0006 (Location/Navigation)
+6. `/sprint-plan` Technical Setup Sprint 1 once Foundation ADRs are Accepted
