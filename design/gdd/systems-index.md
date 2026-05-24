@@ -25,7 +25,7 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 | 6 | Loft / Wall Arrangement System | Gameplay | MVP | **Approved** *(2026-05-10; cross-GDD OQ-SL-4 applied 2026-05-23 — artwork_state serializer key)* | design/gdd/loft-wall.md | Artwork, NPC/Character |
 | 7 | Show Outcome System | Gameplay | MVP | **Approved** *(2026-05-23 — Pass 7 re-review; cross-GDD OQ-SL-4 applied 2026-05-23 — show_interest_state serializer + dual-write contract)* | design/gdd/show-outcome.md | Dialogue, Reputation, Loft/Wall, Economy |
 | 8 | Save / Load System | Persistence | MVP | **Approved** ✅ *(2026-05-24 — lean re-review pass 3; GDD complete. Pre-implementation: update ADR-0002 to reflect game_initialized signal, all save triggers, GameCoordinator cleanup orchestration)* | design/gdd/save-load.md | All downstream GDDs updated via OQ-SL-4 (2026-05-23) |
-| 9 | UI System | UI | MVP | Not Started | — | Dialogue (screen spec'd), Economy, Loft/Wall, Show Outcome |
+| 9 | UI System | UI | MVP | **Approved** ✅ *(2026-05-24 — first review; 5 blockers resolved in-session. Art Bible §8 canvas 800×600→1024×768 patch pending.)* | design/gdd/ui-system.md | Dialogue (screen spec'd), Economy, Loft/Wall, Show Outcome |
 | 10 | Reputation System | Progression | Vertical Slice | Not Started | — | NPC/Character, Scene/Act |
 | 11 | Economy System | Economy | Vertical Slice | Not Started | — | Artwork, Scene/Act |
 | 12 | Acquisition System | Gameplay | Vertical Slice | Not Started | — | Dialogue, Artwork, Economy |
@@ -154,10 +154,10 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 |--------|-------|
 | Total systems identified | 19 |
 | Design docs started | 0 |
-| Design docs approved | 8 (Dialogue System, Artwork System, NPC/Character System, Scene/Act System, Location/Navigation System, Loft/Wall Arrangement System, Show Outcome System, Save/Load System) |
+| Design docs approved | 9 (Dialogue System, Artwork System, NPC/Character System, Scene/Act System, Location/Navigation System, Loft/Wall Arrangement System, Show Outcome System, Save/Load System, UI System) |
 | Design docs in review | 0 |
 | Design docs authored (pending review) | 0 |
-| MVP systems designed | 8 / 9 |
+| MVP systems designed | 9 / 9 ✅ |
 | Vertical Slice systems designed | 0 / 5 |
 | Alpha systems designed | 0 / 2 |
 

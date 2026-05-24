@@ -1,7 +1,15 @@
 # Active Session State
 
-**Task**: Save / Load System GDD — **APPROVED** 2026-05-24 (third lean review)
-**Status**: All 8 MVP GDDs approved except UI System. Pre-implementation task pending: ADR-0002 update.
+**Task**: All 9 MVP GDDs — **COMPLETE** ✅ 2026-05-24
+**Status**: UI System Approved. All 9 MVP GDDs approved. Pre-production phase complete.
+
+## Pending (non-blocking)
+- Art Bible §8 canvas resolution patch: 800×600 → 1024×768 (before asset pipeline work)
+- Location/Navigation GDD: add `suppress_nameplate_on_return: bool` property to Location resource (flagged by UI System review)
+- ADR-0002: GameCoordinator should queue duplicate `scene_transition_requested` if save in progress (flagged by UI System review EC-UI-02)
+
+## Next Step
+Run `/gate-check pre-production` — all 9 MVP GDDs complete.
 
 ## Systems Status
 

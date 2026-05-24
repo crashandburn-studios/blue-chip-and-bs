@@ -960,10 +960,12 @@ The UI is organized into three categories, each with a different relationship to
 
 **Typography**: Custom pixel font. Minimum 18px line height (scaled proportionally to 800×600 canvas). All caps or mixed case based on character voice — never system default. Irregular weight variation baked into the font: some strokes are thicker, some letters slightly off-baseline. This is the font design, not a rendering error.
 
-**Speaker identification**: No portrait. Speaker is identified by:
+**Speaker identification**: NPC portrait, left-anchored at the bottom of the viewport, with approximately 15% horizontal overlap into the dialogue text panel. The portrait is a hand-drawn character bust rendered in the project's EGA palette. Speaker is also identified by:
 1. Text color (each recurring character uses their identity color from Section 5)
 2. Sentence rhythm and vocabulary (written into the dialogue script)
 3. A 2–3 letter initial tag in the margin, rendered in the same irregular font, scratched rather than typeset (e.g., "JM:" for Jean-Michel-alike, "V:" for protagonist)
+
+*(Updated 2026-05-24 to match Dialogue System GDD — portrait spec takes precedence over the prior "no portrait" ruling.)*
 
 **Text rules**:
 - Maximum 3 lines per panel
