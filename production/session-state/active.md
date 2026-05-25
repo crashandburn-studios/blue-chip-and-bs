@@ -84,6 +84,22 @@ Resolve in order:
 2. ~~Update ADR-0002 + architecture.md with the new serializer key set from CONFLICT-1~~ ✅ 2026-05-26
 3. ~~Reconcile method name in ADR-0007 + ADR-0008 (CONFLICT-3)~~ ✅ 2026-05-26
 4. ~~Fix ADR-0009 scene-load model (CONFLICT-5: SceneContainer pattern); update main.tscn design~~ ✅ 2026-05-26
-5. Re-run `/architecture-review consistency` to verify drift is closed
+5. ~~Re-run `/architecture-review consistency` to verify drift is closed~~ ✅ 2026-05-26 (verdict CONCERNS — CONFLICT-6 surfaced as a missed CONFLICT-2-pattern amendment on ADR-0005; CONFLICT-7 trivial typing)
 6. ~~Promote ADRs 0003..0009 to Accepted~~ ✅ 2026-05-26
-7. Run `/gate-check pre-production`
+7. ~~Amend ADR-0005 with `mark_artwork_sold()` (CONFLICT-6) + typed `arrangement_clue` (CONFLICT-7)~~ ✅ 2026-05-26
+8. ~~Re-run `/architecture-review consistency` one more time to confirm CONFLICT-6 is closed and no new drift was introduced~~ ✅ 2026-05-26 — **PASS** verdict; appended re-verification section to `architecture-review-2026-05-26.md`
+9. ~~(Non-blocking) Clean up `docs/architecture/architecture.md` per CONFLICT-4~~ ✅ 2026-05-26 — 12 edit groups applied: Document Status bumped to v2, Autoload Load Order fixed (duplicate ArtworkCatalog removed; 7 entries), all Module Ownership tables refreshed (SceneActManager / ArtworkCatalog / NpcSystem / GameCoordinator / LocationManager / WallArrangementManager / ShowOutcomeManager / UIManager), all API Boundaries blocks updated to match accepted ADR signatures (added UIManager block; removed rejected `set_ownership_state`/`set_discovery_state`; renamed `get_wall_snapshot` → `build_snapshot`, `host_show` → `begin_show`), ADR Audit table expanded from 2 ADRs to 9 with conflict resolution history, Required ADRs converted to historical record, all 5 Open Questions marked resolved with resolution citations
+10. Run `/test-setup` — required before gate-check (no tests/unit, tests/integration, or tests CI workflow exist)
+11. Run `/ux-design` — required before gate-check (no design/accessibility-requirements.md or design/ux/interaction-patterns.md exist)
+12. Run `/gate-check pre-production`
+
+## Session Extract — /architecture-review 2026-05-26
+- Verdict: **CONCERNS** — CONFLICT-1/2/3/5 verified RESOLVED; new CONFLICT-6 (blocking) and CONFLICT-7 (non-blocking) found and amended on ADR-0005 the same session
+- Requirements: unchanged from 2026-05-25 (67 total — 66 covered, 1 deferred gap TR-SO-007)
+- New TR-IDs registered: None
+- GDD revision flags: None
+- Top issues:
+  - CONFLICT-6: ADR-0005 missing `mark_artwork_sold()` declared by ADR-0008 §"ArtworkCatalog Additive Update" → AMENDED in ADR-0005 §Key Interfaces, §Validation Criteria, §GDD Requirements Addressed, §Related Decisions, §Date
+  - CONFLICT-7: ADR-0005 `arrangement_clue` still untyped after ADR-0007 landed → AMENDED to `arrangement_clue: ArrangementClue = null`
+  - CONFLICT-4 (carry-over, non-blocking): architecture.md has duplicate ArtworkCatalog at Autoload positions #3 and #5 (introduced during CONFLICT-1 fix); plus pre-existing stale API surface and ADR Audit tables. Documentation cleanup; not implementation-blocking.
+- Report: `docs/architecture/architecture-review-2026-05-26.md`

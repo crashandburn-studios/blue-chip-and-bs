@@ -5,6 +5,7 @@ Accepted
 
 ## Date
 2026-05-25
+Updated: 2026-05-26 — Added `mark_artwork_sold(artwork_id: String)` to public API (single-writer for `ownership_state = SOLD`; called by ShowOutcomeManager per ADR-0008 §"ArtworkCatalog Additive Update"). Typed `arrangement_clue` field with `ArrangementClue` from ADR-0007. Resolves CONFLICT-6 and CONFLICT-7 from architecture-review-2026-05-26. No behaviour change — ADR-0008 already specifies the implementation; ADR-0007 already defines `ArrangementClue`.
 
 ## Engine Compatibility
 
@@ -117,7 +118,7 @@ var street_cred: int = 0             # 0–3
 var artist_relationship_gate = null  # { npc_id, min_trust?, required_flag? } or null
 var cursed: bool = false
 var curse_effects: Array = []        # Array of { effect_type, magnitude, trigger_condition, target_npc_id? }
-var arrangement_clue = null          # ArrangementClue or null — type owned by Loft/Wall GDD
+var arrangement_clue: ArrangementClue = null   # ArrangementClue defined in ADR-0007
 
 # ── Layer C — Runtime State (serialized; mutates during play) ─────────────────
 # Written directly by owning systems on the ArtworkItem reference returned by get_artwork().
@@ -145,6 +146,12 @@ func get_artworks_at_location(location_id: String) -> Array[ArtworkItem]
 func get_owned_displayed() -> Array[ArtworkItem]     # all OWNED_DISPLAYED artworks (Show Outcome snapshot)
 func get_all_ids() -> Array[String]                  # all catalog IDs
 func is_valid_artwork_id(id: String) -> bool
+
+# Single-writer write API — ArtworkCatalog owns ownership_state transitions to SOLD.
+# Called by ShowOutcomeManager after a successful sale negotiation. Idempotent.
+# Does NOT clear wall_slot_id (artwork stays on wall until AcquisitionSystem collects).
+# Does NOT change current_location (artwork stays at loft).
+func mark_artwork_sold(artwork_id: String) -> void
 
 # SaveSystem registration
 func _ready() -> void:
@@ -272,6 +279,7 @@ func get_curse_magnitude_sum(artwork_ids: Array[String]) -> int:
 | `artwork-system.md` | NEGOTIATING collapses to UNCLAIMED on load (Rule 13) | `_deserialize()` converts NEGOTIATING → UNCLAIMED centrally; AC-ART-008 tests this |
 | `artwork-system.md` | Cursed artwork magnitude floor enforced pre-delivery (AC-ART-011) | `get_curse_magnitude_sum()` clamps to minimum 1 when triggered artworks sum to 0 |
 | `artwork-system.md` | `minimum_price` clamped to `asking_price` on authoring error | Load-time clamp with error log; AC-ART-002 tests this |
+| `show-outcome.md` | Single-writer ownership_state transitions to SOLD (Rule 9/10) | `mark_artwork_sold(artwork_id)` is the canonical SOLD transition — called by ShowOutcomeManager after sale negotiation; idempotent on repeated calls |
 | `save-load.md` | `"artwork_catalog"` serializer registered at `_ready()` | `SaveSystem.register_serializer("artwork_catalog", ...)` called in `ArtworkCatalog._ready()` |
 | `save-load.md` | Only Layer C runtime fields in serialized payload (Rule 7.4 pattern) | `_serialize()` omits Layer A and B; only Layer C fields written; AC-ART-012 verifies |
 | `npc-character.md` | `artist_id` must reference a valid NPC catalog entry | `NpcSystem.is_valid_npc_id(artist_id)` called at load time; warning logged for invalid references |
@@ -298,10 +306,15 @@ No existing artwork code. New implementation starts from scratch in `src/core/`.
 - `artist_id` referencing a non-existent NPC → warning logged at load; artwork remains in catalog
 - Duplicate `register_serializer("artwork_catalog", ...)` call triggers assert in debug builds (ADR-0002 contract)
 - Layer C fields restored to pre-save values after full save/load cycle (AC-ART-012a)
+- `mark_artwork_sold("unknown_id")` pushes error and returns without crashing
+- `mark_artwork_sold(id)` called twice on the same artwork is idempotent — second call is a no-op; no `push_error`, no signal re-emission
+- `mark_artwork_sold(id)` sets `ownership_state == OWNERSHIP_SOLD`; does NOT modify `wall_slot_id` or `current_location`
 
 ## Related Decisions
 - ADR-0001 — Dialogue System JSON content format established the convention followed here
 - ADR-0002 — SaveSystem `"artwork_catalog"` serializer registered in `ArtworkCatalog._ready()`
 - ADR-0003 — `SceneActManager` fires `LOST_UNREACHABLE` transitions when locations lock permanently
 - ADR-0004 — `NpcSystem.is_valid_npc_id()` validates `artist_id` references at catalog load
+- ADR-0007 — `ArrangementClue` class definition used in typed `arrangement_clue` field
+- ADR-0008 — `mark_artwork_sold()` consumer; ADR-0008 §"ArtworkCatalog Additive Update" specifies the implementation that this ADR's Key Interfaces now documents
 - `design/gdd/artwork-system.md` — full system specification (ArtworkItem schema, state machine, formulas, edge cases)
