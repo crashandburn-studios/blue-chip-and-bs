@@ -30,7 +30,7 @@
 #   Superseded entries:     Grep pattern="status: superseded"
 
 version: 1
-last_updated: "2026-05-25"  # updated by ADR-0007
+last_updated: "2026-05-25"  # updated by ADR-0008
 
 # ─── STATE OWNERSHIP ─────────────────────────────────────────────────────────
 # Who is the authoritative owner of each piece of shared game state.
@@ -168,6 +168,18 @@ state_ownership:
     added: 2026-05-25
     revised: ""
     notes: "PlacementSlot Layer A (@export fields) is authored in Inspector and immutable after load. Layer B (plain var) is written only by WallArrangementManager at runtime."
+
+  - state: show_outcome_state
+    status: active
+    owner_system: show-outcome-system
+    adr: docs/architecture/adr-0008-show-outcome-system.md
+    interface: "ShowOutcomeManager Autoload #6. Query via can_host_show() -> bool, is_hosted_this_act() -> bool, get_invite_list() -> Array[StringName], get_show_state() -> ShowState. Lifecycle via begin_show(). Interest via set_show_interest(npc_id, artwork_id, value) / clear_show_interest(npc_id, artwork_id). All persistent show state (_fired_once_reactions, _last_show_artwork_ids, _last_show_had_controversy, _show_hosted_this_act, _show_interest_metadata) owned exclusively by ShowOutcomeManager."
+    write_access: show-outcome-system-only
+    referenced_by:
+      - docs/architecture/adr-0008-show-outcome-system.md
+    added: 2026-05-25
+    revised: ""
+    notes: "Two serializer keys registered: 'show_outcome' (fired reactions, last-show history, hosted-this-act) and 'show_interest_state' (interest flag expiry metadata for EC-SAVE-10 post-load cleanup)."
 
 # Example:
 #
@@ -412,10 +424,41 @@ interfaces:
       - ui-system
       - any system that reads artwork state
     adr: docs/architecture/adr-0005-artwork-system.md
-    signal_signature: "get_artwork(id: String) -> ArtworkItem / get_artworks_at_location(location_id: String) -> Array[ArtworkItem] / get_owned_displayed() -> Array[ArtworkItem] / get_all_ids() -> Array[String] / is_valid_artwork_id(id: String) -> bool / get_curse_magnitude_sum(artwork_ids: Array[String]) -> int"
-    notes: "ArtworkCatalog is a top-level Autoload (3rd in load order). Layer C state is written directly on the returned ArtworkItem reference by the designated owning system per GDD Rule 5. No system may access the internal _catalog dictionary directly."
+    signal_signature: "get_artwork(id: String) -> ArtworkItem / get_artworks_at_location(location_id: String) -> Array[ArtworkItem] / get_owned_displayed() -> Array[ArtworkItem] / get_all_ids() -> Array[String] / is_valid_artwork_id(id: String) -> bool / get_curse_magnitude_sum(artwork_ids: Array[String]) -> int / mark_artwork_sold(artwork_id: String) -> void"
+    notes: "ArtworkCatalog is a top-level Autoload (3rd in load order). Layer C state is written directly on the returned ArtworkItem reference by the designated owning system per GDD Rule 5. No system may access the internal _catalog dictionary directly. mark_artwork_sold() is the ONLY path for transitioning ownership_state to SOLD — no system writes ownership_state directly (ADR-0008 additive update)."
     referenced_by:
       - docs/architecture/adr-0005-artwork-system.md
+      - docs/architecture/adr-0008-show-outcome-system.md
+    added: 2026-05-25
+    revised: "2026-05-25 — ADR-0008 additive: mark_artwork_sold() added as sole SOLD-state writer"
+
+  - contract: show_outcome_access
+    status: active
+    pattern: direct_call
+    producer: show-outcome-system
+    consumers:
+      - ui-system
+      - scene-act-system
+    adr: docs/architecture/adr-0008-show-outcome-system.md
+    signal_signature: "can_host_show() -> bool / is_hosted_this_act() -> bool / get_invite_list() -> Array[StringName] / begin_show() -> void / get_show_state() -> ShowState / set_show_interest(npc_id: StringName, artwork_id: StringName, snapshot_market_value: int) -> void / clear_show_interest(npc_id: StringName, artwork_id: StringName) -> void"
+    notes: "ShowOutcomeManager is Autoload #6. UI System calls can_host_show() to enable/disable the 'Host a show' action. UI calls begin_show() to trigger show night. Interest flag management (set/clear_show_interest) is called by show-interaction flows, not the UI layer directly."
+    referenced_by:
+      - docs/architecture/adr-0008-show-outcome-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - contract: show_outcome_signals
+    status: active
+    pattern: signal
+    producer: show-outcome-system
+    consumers:
+      - ui-system
+      - dialogue-system
+    adr: docs/architecture/adr-0008-show-outcome-system.md
+    signal_signature: "show_night_started(show_type_id: StringName, ambient_state: StringName) / featured_beat_started(npc_id: StringName, dialogue_session_id: StringName) / show_resolved(outcome_quality: StringName, show_type_id: StringName)"
+    notes: "ADR-0009 (UI System) will define show_night_started and show_resolved consumer interfaces. DialogueSystem listens to featured_beat_started to fire the specified dialogue session. ambient_state values: 'electric' | 'warm' | 'cold'. outcome_quality values: 'critically_acclaimed' | 'well_received' | 'mediocre' | 'failed'."
+    referenced_by:
+      - docs/architecture/adr-0008-show-outcome-system.md
     added: 2026-05-25
     revised: ""
 
@@ -610,6 +653,39 @@ api_decisions:
     added: 2026-05-25
     revised: ""
 
+  - purpose: show_definition_format
+    status: active
+    api: "ShowDefinition extends Resource (.tres files at res://assets/data/show/[show_type_id]_act[N].tres)"
+    not: "JSON files — Array[WalkInEntry] and Array[ShowCrasherEntry] require manual JSON deserialization for nested objects; float arrival_probability loses Inspector range validation. Authored once per act per show type (2–3 files per act)."
+    adr: docs/architecture/adr-0008-show-outcome-system.md
+    reason: "ShowDefinition contains nested Resource arrays (WalkInEntry, ShowCrasherEntry) that are awkward in JSON. Follows ADR-0006 precedent (LocationDefinition as .tres) for authored-once structured data with nested Resource arrays. Third .tres content exception after LocationDefinition and PlacementSlot."
+    referenced_by:
+      - docs/architecture/adr-0008-show-outcome-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - purpose: show_outcome_manager_instantiation
+    status: active
+    api: "ShowOutcomeManager as Autoload #6 (SaveSystem#1 → SceneActManager#2 → ArtworkCatalog#3 → DialogueManager#4 → LocationManager#5 → ShowOutcomeManager#6 → WallArrangementManager#7)"
+    not: "Scene node — ShowOutcomeManager is called by UI System and must be available before any scene loads; group lookup would not be available at startup"
+    adr: docs/architecture/adr-0008-show-outcome-system.md
+    reason: "ShowOutcomeManager calls SaveSystem.register_serializer() in _ready() — safe at position 6 because SaveSystem is position 1. Requires ArtworkCatalog (#3) to be ready before _ready() fires so that mark_artwork_sold() is safe to call in show resolution; Autoload ordering guarantees this."
+    referenced_by:
+      - docs/architecture/adr-0008-show-outcome-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - purpose: show_reaction_base_class
+    status: active
+    api: "ShowReaction, ShowReactionCondition, TrustBandBark — all extends RefCounted (JSON-loaded inside CharacterDefinition)"
+    not: "extends Resource — CharacterDefinition is JSON-loaded (extends RefCounted per ADR-0004); its contained reaction classes must follow the same convention. extends Resource would require Godot Editor authoring and break the writer-editable JSON character workflow."
+    adr: docs/architecture/adr-0008-show-outcome-system.md
+    reason: "ShowReaction is embedded in CharacterDefinition (ADR-0004 JSON-loaded RefCounted). Its base class is dictated by its container format. Consistent with loft_reaction_base_class decision (ADR-0007) for the same reason."
+    referenced_by:
+      - docs/architecture/adr-0008-show-outcome-system.md
+    added: 2026-05-25
+    revised: ""
+
 # Example:
 #
 # api_decisions:
@@ -696,6 +772,13 @@ forbidden_patterns:
     description: "No system may call ResourceLoader.load() on individual PlacementSlot .tres files directly. All placement slot access goes through WallArrangementManager Autoload (get_slot, get_slot_for_artwork, get_placement_state). No system writes PlacementSlot Layer B fields (current_artwork_id, hung_in_act) except WallArrangementManager."
     why: "ResourceLoader caches .tres objects — a direct load call returns the same in-memory object already managed by WallArrangementManager. Any code that holds a direct reference and mutates Layer B fields corrupts WallArrangementManager's placement state silently. All slot access must go through the manager."
     adr: docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    added: 2026-05-25
+
+  - pattern: direct_ownership_state_write
+    status: active
+    description: "No system may write artwork.ownership_state = ArtworkItem.OWNERSHIP_SOLD directly. All SOLD transitions must go through ArtworkCatalog.mark_artwork_sold(artwork_id: String). Other ownership_state values (UNDISCOVERED, UNCLAIMED, NEGOTIATING, ACQUIRED, DISPLAYED) are written by their designated owning systems per GDD Rule 5 via direct field write on the ArtworkItem reference."
+    why: "ArtworkCatalog is the single writer for SOLD transitions (ADR-0008 registry conflict resolution). Direct writes from Show Outcome or other systems bypass idempotency guards, push_error on unknown IDs, and the separation of concerns between acquisition and outcome systems."
+    adr: docs/architecture/adr-0008-show-outcome-system.md
     added: 2026-05-25
 
 # Example:

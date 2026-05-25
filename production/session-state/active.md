@@ -48,18 +48,17 @@
 - [x] ADR-0005: Artwork System Architecture — Proposed ✅ (2026-05-25)
 - [x] ADR-0006: Location/Navigation System Architecture — Proposed ✅ (2026-05-25)
 - [x] ADR-0007: Loft/Wall Arrangement System Architecture — Proposed ✅ (2026-05-25)
+- [x] ADR-0008: Show Outcome System Architecture — Proposed ✅ (2026-05-25)
 
 ### Remaining pre-implementation tasks
-- [ ] Write ADR-0008: Show Outcome System Architecture
-- [ ] Write ADR-0009: UI System Architecture
+- [ ] Write ADR-0009: UI System Architecture (HIGH risk — dual-focus Godot 4.7)
 - [ ] Create `production/milestones/technical-setup.md`
 - [ ] Begin character visual profiles
 
 ## Next Step
 
-Foundation + Core + ADR-0007 (Feature) written (0003–0007). Two Feature ADRs remain.
+Foundation + Core + ADR-0007 + ADR-0008 (Feature) written (0003–0008). One Feature ADR remains.
 
 Recommended sequence:
-1. `/architecture-decision` — "Show Outcome System Architecture" (ADR-0008)
-2. `/architecture-decision` — "UI System Architecture" (ADR-0009) — HIGH risk (dual-focus Godot 4.7)
-3. `/sprint-plan` Technical Setup Sprint 1 once all ADRs are written
+1. `/architecture-decision` — "UI System Architecture" (ADR-0009) — HIGH risk (dual-focus Godot 4.7)
+2. `/sprint-plan` Technical Setup Sprint 1 once all ADRs are written
