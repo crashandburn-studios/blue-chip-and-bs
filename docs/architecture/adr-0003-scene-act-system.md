@@ -1,10 +1,11 @@
 # ADR-0003: Scene/Act System Architecture
 
 ## Status
-Proposed
+Accepted
 
 ## Date
 2026-05-24
+Updated: 2026-05-25 — Amended to include five additive APIs required by ADR-0006 (Location/Navigation) and ADR-0009 (UI System): `on_scene_loaded()`, `on_scene_load_failed()`, `scene_transition_complete`, `scene_transition_failed`, `bark_triggered`. Resolves CONFLICT-2 from architecture-review-2026-05-25. No existing behavior changed.
 
 ## Engine Compatibility
 
@@ -74,7 +75,7 @@ assets/data/
     ...
 
 src/core/
-  scene_act_manager.gd    ← Autoload; owns world_state, current_act, bark_rotation
+  scene_act_manager.gd    ← Autoload; owns world_state, current_act, bark_rotation, _pending_location_id
   act_definition.gd       ← class_name ActDefinition extends Resource
   flag_assignment.gd      ← class_name FlagAssignment extends Resource
   scene_definition.gd     ← class_name SceneDefinition extends Resource
@@ -149,7 +150,9 @@ func get_next_bark(scene_id: String, npc_id: String) -> String  # returns "" if 
 func reset_bark_rotation(scene_id: String, npc_id: String) -> void
 
 # Scene transitions — all transitions go through here
-func request_transition(location_id: String) -> void  # emits scene_transition_requested
+func request_transition(location_id: String) -> void  # stores _pending_location_id; emits scene_transition_requested
+func on_scene_loaded() -> void                         # called by GameScene._ready(); emits scene_transition_complete(_pending_location_id); clears _pending_location_id
+func on_scene_load_failed() -> void                   # called by GameCoordinator on load error; emits scene_transition_failed(); clears _pending_location_id
 
 # Post-load cleanup (EC-SAVE-10 step 1)
 func cleanup_expired_show_flags() -> void
@@ -160,9 +163,12 @@ func deserialize(data: Dictionary) -> void
 
 # Signals — all signal parameter types must use class_name-registered classes
 # Receiving methods must use identical type signatures or a runtime warning is emitted
-signal scene_transition_requested(scene_path: String)  # consumed by GameCoordinator
+signal scene_transition_requested(scene_path: String)              # consumed by GameCoordinator
+signal scene_transition_complete(location_id: StringName)          # consumed by LocationManager (ADR-0006); emitted by on_scene_loaded()
+signal scene_transition_failed()                                    # consumed by LocationManager (EC-L3); emitted by on_scene_load_failed()
 signal act_advanced(old_act: int, new_act: int)
 signal flag_changed(key: String, value: Variant)
+signal bark_triggered(npc_id: StringName, text: String, duration: float)  # consumed by UIManager BarkCardContainer (ADR-0009)
 ```
 
 **Internal `_make_key()` — composite key construction:**
@@ -241,6 +247,8 @@ var safe_copy: ActDefinition = act_def.duplicate_deep()
 | `save-load.md` | `current_act` and `bark_rotation` cursors persist across sessions | `serialize()` / `deserialize()` registered with `SaveSystem` as `"scene_act"` key |
 | `save-load.md` | EC-SAVE-10: post-load cleanup step 1 | `cleanup_expired_show_flags()` called by `GameCoordinator._on_load_completed()` in fixed order |
 | `show-outcome.md` | Show interest flags use dot-notation keys with act metadata | `"show.interested.[npc_id]"` key pattern defined here; `ShowOutcomeManager` writes via `set_flag()` |
+| `location-navigation.md` | OQ-LOC-1 resolution — scene transition completion handshake | `on_scene_loaded()` emits `scene_transition_complete(_pending_location_id)`; `on_scene_load_failed()` emits `scene_transition_failed()`; `_pending_location_id` set by `request_transition()` |
+| `ui-system.md` | Bark card display triggered by NPC interaction | `bark_triggered(npc_id, text, duration)` signal consumed by `UIManager` BarkCardContainer; emitted by `SceneActManager` when a bark is dispatched |
 
 ## Performance Implications
 - **CPU**: Negligible — flag reads/writes are dictionary lookups; never per-frame. Bark rotation cursor is a single int increment per NPC bark.
@@ -264,9 +272,14 @@ No existing scene/act code. New implementation starts from scratch in `src/core/
 - `ActDefinition` copy via `duplicate_deep()` produces independent `FlagAssignment` instances — mutating one does not affect the other
 - `SceneActManager` has no `get_node()` calls into the active scene tree — all scene communication is via signals
 - Duplicate `register_serializer("scene_act", ...)` call triggers assert in debug builds (ADR-0002 contract)
+- `request_transition("loft")` sets `_pending_location_id` to `&"loft"`; subsequent `on_scene_loaded()` emits `scene_transition_complete(&"loft")` and clears `_pending_location_id`
+- `on_scene_load_failed()` emits `scene_transition_failed()` and clears `_pending_location_id` to `&""`
+- `bark_triggered` is emitted by `SceneActManager` with correct `npc_id`, non-empty `text`, and positive `duration`; UIManager BarkCardContainer receives and enqueues the card
 
 ## Related Decisions
 - ADR-0001 — `LockCondition` evaluator reads `world_state` via `SceneActManager` for `world_flag` condition type
 - ADR-0002 — `SaveSystem` serializer registration pattern consumed here for `"scene_act"` key
+- ADR-0006 — `LocationManager` depends on `on_scene_loaded()`, `on_scene_load_failed()`, `scene_transition_complete`, and `scene_transition_failed` (added in 2026-05-25 amendment; resolves CONFLICT-2)
+- ADR-0009 — `UIManager` depends on `bark_triggered` signal (added in 2026-05-25 amendment; resolves CONFLICT-2)
 - `design/gdd/scene-act.md` — full system specification
 - `design/gdd/dialogue-system.md` — Rule 7.3: condition evaluator reads `world_flag` type from `world_state`

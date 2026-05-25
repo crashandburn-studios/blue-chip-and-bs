@@ -63,3 +63,27 @@ Recommended sequence:
 1. `/sprint-plan` — Technical Setup Sprint 1 (now that all ADRs are written)
 2. `/architecture-review` — validate coverage in a **fresh session** (never run in same session as /architecture-decision)
 3. Create `production/milestones/technical-setup.md`
+
+## Session Extract — /architecture-review 2026-05-25
+- Verdict: **CONCERNS** — structurally complete but 4 blocking cross-ADR conflicts must be resolved before any Proposed ADR can be promoted to Accepted
+- Requirements: 67 total — 66 covered, 0 partial, 1 gap (TR-SO-007 Economy stub, intentionally deferred)
+- New TR-IDs registered: 67 (canonical baseline — all populated in `docs/architecture/tr-registry.yaml`)
+- GDD revision flags: None (all GDD assumptions consistent with verified Godot 4.7 behavior)
+- Top blocking conflicts:
+  1. CONFLICT-1: Serializer key naming divergence (ADR-0002 vs ADR-0005/0006/0007/0008)
+  2. CONFLICT-2: ADR-0003 missing additive APIs (on_scene_loaded, scene_transition_complete, scene_transition_failed, bark_triggered) required by ADR-0006 + ADR-0009
+  3. CONFLICT-3: ADR-0008 references `evaluate_arrangement_unlocks` but ADR-0007 defines `evaluate_loft_reactions` (different signatures)
+  4. CONFLICT-5: ADR-0009 uses `change_scene_to_file()` which destroys UIManager (verified by godot-specialist); needs SceneContainer pattern fix
+- Non-blocking: CONFLICT-4 (architecture.md API surface stale re: String/StringName); 2 godot-specialist findings on ADR-0009 input routing
+- Report: `docs/architecture/architecture-review-2026-05-25.md`
+
+## Recommended Next Steps (post-review)
+
+Resolve in order:
+1. ~~Amend ADR-0003 with the 5 additive APIs from CONFLICT-2; re-promote to Accepted~~ ✅ 2026-05-25
+2. Update ADR-0002 + architecture.md with the new serializer key set from CONFLICT-1
+3. Reconcile method name in ADR-0007 + ADR-0008 (CONFLICT-3)
+4. Fix ADR-0009 scene-load model (CONFLICT-5: SceneContainer pattern); update main.tscn design
+5. Re-run `/architecture-review consistency` to verify drift is closed
+6. Promote ADRs 0003..0009 to Accepted
+7. Run `/gate-check pre-production`

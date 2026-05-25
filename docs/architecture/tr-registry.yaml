@@ -25,32 +25,539 @@
 # STATUS VALUES: active | deprecated | superseded-by: TR-[system]-NNN
 
 version: 1
-last_updated: ""
+last_updated: "2026-05-25"
 
-requirements: []
+# Baseline populated from docs/architecture/architecture.md Phase 6 extraction
+# (67 requirements across 9 MVP systems). Re-confirmed by /architecture-review 2026-05-25.
 
-# --- EXAMPLE ENTRIES (remove when first real entries are added) ---
-#
-# - id: TR-combat-001
-#   system: combat
-#   gdd: design/gdd/combat-system.md
-#   requirement: "Player takes damage from enemies based on attack power minus defence"
-#   created: 2026-03-10
-#   revised: ""
-#   status: active
-#
-# - id: TR-combat-002
-#   system: combat
-#   gdd: design/gdd/combat-system.md
-#   requirement: "Combo window timing is 0.4 seconds between hits"
-#   created: 2026-03-10
-#   revised: "2026-04-01"
-#   status: active
-#
-# - id: TR-combat-003
-#   system: combat
-#   gdd: design/gdd/combat-system.md
-#   requirement: "Old damage formula using raw stats"
-#   created: 2026-03-10
-#   revised: ""
-#   status: superseded-by: TR-combat-001
+requirements:
+
+  # ── Dialogue System (7) — covered by ADR-0001 ────────────────────────────
+  - id: TR-DLG-001
+    system: dialogue
+    gdd: design/gdd/dialogue-system.md
+    requirement: "DialogueSession resource type — authored content, not hardcoded arrays"
+    covered_by: ADR-0001
+    created: 2026-05-25
+    status: active
+  - id: TR-DLG-002
+    system: dialogue
+    gdd: design/gdd/dialogue-system.md
+    requirement: "DialogueMemory persistent Dictionary (NPC state, flags, world_state, session results)"
+    covered_by: ADR-0001
+    created: 2026-05-25
+    status: active
+  - id: TR-DLG-003
+    system: dialogue
+    gdd: design/gdd/dialogue-system.md
+    requirement: "PEL choices not rendered; TL choices rendered greyed with lock_reason"
+    covered_by: ADR-0001
+    created: 2026-05-25
+    status: active
+  - id: TR-DLG-004
+    system: dialogue
+    gdd: design/gdd/dialogue-system.md
+    requirement: "8-state DialogueManager state machine (IDLE → EVALUATING → NARRATING → AWAITING_CHOICE → APPLYING_EFFECT → TRANSITIONING → RESOLVING_S3 → EXITING)"
+    covered_by: ADR-0001
+    created: 2026-05-25
+    status: active
+  - id: TR-DLG-005
+    system: dialogue
+    gdd: design/gdd/dialogue-system.md
+    requirement: "npc_consistency noise computed at session entry and cached for session"
+    covered_by: ADR-0001
+    created: 2026-05-25
+    status: active
+  - id: TR-DLG-006
+    system: dialogue
+    gdd: design/gdd/dialogue-system.md
+    requirement: "Lock condition types: flag_required, flag_forbidden, stat_threshold, composite"
+    covered_by: ADR-0001
+    created: 2026-05-25
+    status: active
+  - id: TR-DLG-007
+    system: dialogue
+    gdd: design/gdd/dialogue-system.md
+    requirement: "Signals on session end for downstream systems (Reputation, Show Outcome)"
+    covered_by: ADR-0001
+    created: 2026-05-25
+    status: active
+
+  # ── Save/Load System (10) — covered by ADR-0002 ──────────────────────────
+  - id: TR-SAVE-001
+    system: save
+    gdd: design/gdd/save-load.md
+    requirement: "Single auto-managed save file at user://save/game.json with defined checkpoints"
+    covered_by: ADR-0002
+    created: 2026-05-25
+    status: active
+  - id: TR-SAVE-002
+    system: save
+    gdd: design/gdd/save-load.md
+    requirement: "Atomic write — no corruption on crash or force-quit (.tmp → delete-then-rename)"
+    covered_by: ADR-0002
+    created: 2026-05-25
+    status: active
+  - id: TR-SAVE-003
+    system: save
+    gdd: design/gdd/save-load.md
+    requirement: "Extensible serializer registration: future systems register serializers without modifying SaveSystem"
+    covered_by: ADR-0002
+    created: 2026-05-25
+    status: active
+  - id: TR-SAVE-004
+    system: save
+    gdd: design/gdd/save-load.md
+    requirement: "Five auto-save triggers: session_completed, scene_transition_requested, act_show_completed, arrangement_changed, game_initialized(new_game)"
+    covered_by: ADR-0002
+    created: 2026-05-25
+    status: active
+  - id: TR-SAVE-005
+    system: save
+    gdd: design/gdd/save-load.md
+    requirement: "Scene transitions block on save: save_completed must fire before change_scene_to_file"
+    covered_by: ADR-0002
+    created: 2026-05-25
+    status: active
+  - id: TR-SAVE-006
+    system: save
+    gdd: design/gdd/save-load.md
+    requirement: "Save trigger suppression while ShowOutcomeManager is HOSTING/RESOLVING (defers to act_show_completed)"
+    covered_by: ADR-0002
+    created: 2026-05-25
+    status: active
+  - id: TR-SAVE-007
+    system: save
+    gdd: design/gdd/save-load.md
+    requirement: "Post-load cleanup before systems go IDLE (EC-SAVE-10): cleanup_expired_show_flags, validate_slot_ids, clamp_rotation_indices, clear_sold_artwork_flags"
+    covered_by: ADR-0002
+    created: 2026-05-25
+    status: active
+  - id: TR-SAVE-008
+    system: save
+    gdd: design/gdd/save-load.md
+    requirement: "Human-readable JSON format that survives Godot version bumps (not engine binary format)"
+    covered_by: ADR-0002
+    created: 2026-05-25
+    status: active
+  - id: TR-SAVE-009
+    system: save
+    gdd: design/gdd/save-load.md
+    requirement: "Version field with migration support (load_failed on mismatch with descriptive reason)"
+    covered_by: ADR-0002
+    created: 2026-05-25
+    status: active
+  - id: TR-SAVE-010
+    system: save
+    gdd: design/gdd/save-load.md
+    requirement: "Authored data is never serialized — character JSON, artwork JSON, session JSON, .tres resources re-read from disk on load"
+    covered_by: ADR-0002
+    created: 2026-05-25
+    status: active
+
+  # ── Artwork System (5) — covered by ADR-0005 ─────────────────────────────
+  - id: TR-ART-001
+    system: artwork
+    gdd: design/gdd/artwork-system.md
+    requirement: "ArtworkItem three-layer schema (Layer A Permanent Identity, Layer B Social Metadata, Layer C Runtime State)"
+    covered_by: ADR-0005
+    created: 2026-05-25
+    status: active
+  - id: TR-ART-002
+    system: artwork
+    gdd: design/gdd/artwork-system.md
+    requirement: "Single read API: ArtworkCatalog.get_artwork(id) is the canonical read path (Rule 5)"
+    covered_by: ADR-0005
+    created: 2026-05-25
+    status: active
+  - id: TR-ART-003
+    system: artwork
+    gdd: design/gdd/artwork-system.md
+    requirement: "Layer A + Layer B immutable after catalog load (Rules 1, 2)"
+    covered_by: ADR-0005
+    created: 2026-05-25
+    status: active
+  - id: TR-ART-004
+    system: artwork
+    gdd: design/gdd/artwork-system.md
+    requirement: "NEGOTIATING ownership state collapses to UNCLAIMED on load (Rule 13)"
+    covered_by: ADR-0005
+    created: 2026-05-25
+    status: active
+  - id: TR-ART-005
+    system: artwork
+    gdd: design/gdd/artwork-system.md
+    requirement: "Cursed artwork magnitude sum floor enforced pre-delivery (AC-ART-011) — clamps to 1 if triggered sum is 0"
+    covered_by: ADR-0005
+    created: 2026-05-25
+    status: active
+
+  # ── NPC/Character System (7) — covered by ADR-0004 (+ ADR-0002 for 005) ──
+  - id: TR-NPC-001
+    system: npc
+    gdd: design/gdd/npc-character.md
+    requirement: "CharacterDefinition as class_name extends RefCounted (Rule 2 / EC-15 reference stability at act-boundary reload)"
+    covered_by: ADR-0004
+    created: 2026-05-25
+    status: active
+  - id: TR-NPC-002
+    system: npc
+    gdd: design/gdd/npc-character.md
+    requirement: "Character catalog at res://assets/data/characters/[npc_id].json (Rule 1.3)"
+    covered_by: ADR-0004
+    created: 2026-05-25
+    status: active
+  - id: TR-NPC-003
+    system: npc
+    gdd: design/gdd/npc-character.md
+    requirement: "Act variant files with shallow merge (Rule 7.1) — [npc_id]_act[N].json, top-level key replacement only"
+    covered_by: ADR-0004
+    created: 2026-05-25
+    status: active
+  - id: TR-NPC-004
+    system: npc
+    gdd: design/gdd/npc-character.md
+    requirement: "character_definition_reloaded(npc_id: String) signal after catalog swap (Rule 7.6); 'npc_system' group discovery pattern with await defer"
+    covered_by: ADR-0004
+    created: 2026-05-25
+    status: active
+  - id: TR-NPC-005
+    system: npc
+    gdd: design/gdd/npc-character.md
+    requirement: "is_permanently_departed serialized under npc_state key; only runtime-divergent fields persisted (Rule 7.4 / EC-SAVE)"
+    covered_by: ADR-0002,ADR-0004
+    created: 2026-05-25
+    status: active
+  - id: TR-NPC-006
+    system: npc
+    gdd: design/gdd/npc-character.md
+    requirement: "NpcSystem initialization order vs SaveSystem — must avoid Autoload ordering dependency for register_serializer call"
+    covered_by: ADR-0004
+    created: 2026-05-25
+    status: active
+  - id: TR-NPC-007
+    system: npc
+    gdd: design/gdd/npc-character.md
+    requirement: "set_permanently_departed() callable only by deserializer (Rule 7.2); gameplay code must not call it"
+    covered_by: ADR-0004
+    created: 2026-05-25
+    status: active
+
+  # ── Scene/Act System (9) — covered by ADR-0003 (+ ADR-0002 for 007) ──────
+  - id: TR-ACT-001
+    system: act
+    gdd: design/gdd/scene-act.md
+    requirement: "current_act tracked (1–5), advances on show night via act_show_completed()"
+    covered_by: ADR-0003
+    created: 2026-05-25
+    status: active
+  - id: TR-ACT-002
+    system: act
+    gdd: design/gdd/scene-act.md
+    requirement: "world_state as flat key-value flag store (Dictionary[String, Variant], dot-notation composite keys)"
+    covered_by: ADR-0003
+    created: 2026-05-25
+    status: active
+  - id: TR-ACT-003
+    system: act
+    gdd: design/gdd/scene-act.md
+    requirement: "FlagAssignment sets flags on act entry (ActDefinition.flags_on_enter)"
+    covered_by: ADR-0003
+    created: 2026-05-25
+    status: active
+  - id: TR-ACT-004
+    system: act
+    gdd: design/gdd/scene-act.md
+    requirement: "bark_rotation cursors per (scene, NPC) pair; get_next_bark / reset_bark_rotation API"
+    covered_by: ADR-0003
+    created: 2026-05-25
+    status: active
+  - id: TR-ACT-005
+    system: act
+    gdd: design/gdd/scene-act.md
+    requirement: "Scene transitions authorized by SceneActManager.request_transition() — emits scene_transition_requested signal"
+    covered_by: ADR-0003
+    created: 2026-05-25
+    status: active
+  - id: TR-ACT-006
+    system: act
+    gdd: design/gdd/scene-act.md
+    requirement: "ActDefinition / FlagAssignment / SceneDefinition / SceneInteractable as authored Resource subclasses (.tres)"
+    covered_by: ADR-0003
+    created: 2026-05-25
+    status: active
+  - id: TR-ACT-007
+    system: act
+    gdd: design/gdd/scene-act.md
+    requirement: "current_act and bark_rotation cursors persist across sessions via scene_act serializer"
+    covered_by: ADR-0002,ADR-0003
+    created: 2026-05-25
+    status: active
+  - id: TR-ACT-008
+    system: act
+    gdd: design/gdd/scene-act.md
+    requirement: "EC-SAVE-10 post-load cleanup step 1: cleanup_expired_show_flags()"
+    covered_by: ADR-0003
+    created: 2026-05-25
+    status: active
+  - id: TR-ACT-009
+    system: act
+    gdd: design/gdd/scene-act.md
+    requirement: "Show interest flags use dot-notation keys with act metadata (show.interested.[npc_id].[artwork_id])"
+    covered_by: ADR-0003,ADR-0008
+    created: 2026-05-25
+    status: active
+
+  # ── Location/Navigation System (7) — covered by ADR-0006 (+ ADR-0002 for 006) ──
+  - id: TR-LOC-001
+    system: location
+    gdd: design/gdd/location-navigation.md
+    requirement: "LocationDefinition four-layer schema (LOC-S1): Identity, Availability Rules, UI Metadata, Cross-System Interface"
+    covered_by: ADR-0006
+    created: 2026-05-25
+    status: active
+  - id: TR-LOC-002
+    system: location
+    gdd: design/gdd/location-navigation.md
+    requirement: "LOC-1 availability formula: act bounds + required_flag + blocked_by_flag; loft always available"
+    covered_by: ADR-0006
+    created: 2026-05-25
+    status: active
+  - id: TR-LOC-003
+    system: location
+    gdd: design/gdd/location-navigation.md
+    requirement: "LOC-2 distance formula: Euclidean distance over map_position Vector2"
+    covered_by: ADR-0006
+    created: 2026-05-25
+    status: active
+  - id: TR-LOC-004
+    system: location
+    gdd: design/gdd/location-navigation.md
+    requirement: "IDLE_AT_LOCATION / TRANSITIONING state machine on LocationManager; TRANSITIONING blocks travel_to()"
+    covered_by: ADR-0006
+    created: 2026-05-25
+    status: active
+  - id: TR-LOC-005
+    system: location
+    gdd: design/gdd/location-navigation.md
+    requirement: "Rule 6 travel sequence: travel_to → LOC-1 → TRANSITIONING → SceneActManager.request_transition → save → change_scene → on_scene_loaded → location_arrived"
+    covered_by: ADR-0006
+    created: 2026-05-25
+    status: active
+  - id: TR-LOC-006
+    system: location
+    gdd: design/gdd/location-navigation.md
+    requirement: "current_location_id persists across sessions via navigation serializer (location_manager key per ADR-0006)"
+    covered_by: ADR-0002,ADR-0006
+    created: 2026-05-25
+    status: active
+  - id: TR-LOC-007
+    system: location
+    gdd: design/gdd/location-navigation.md
+    requirement: "Rule 9 — visited flag set on first arrival (location.visited.[id]); first_location_visit signal fired exactly once"
+    covered_by: ADR-0006
+    created: 2026-05-25
+    status: active
+
+  # ── Loft/Wall Arrangement System (5) — covered by ADR-0007 ───────────────
+  - id: TR-LW-001
+    system: loft-wall
+    gdd: design/gdd/loft-wall.md
+    requirement: "PlacementSlot schema (LW-S1): Layer A @export authored + Layer B runtime plain var"
+    covered_by: ADR-0007
+    created: 2026-05-25
+    status: active
+  - id: TR-LW-002
+    system: loft-wall
+    gdd: design/gdd/loft-wall.md
+    requirement: "LoftReaction / LoftReactionCondition schemas (LW-S2) as extends RefCounted (JSON-loaded in CharacterDefinition)"
+    covered_by: ADR-0007
+    created: 2026-05-25
+    status: active
+  - id: TR-LW-003
+    system: loft-wall
+    gdd: design/gdd/loft-wall.md
+    requirement: "ArrangementClue / ClueSlotCondition schemas (LW-S3) as extends RefCounted (JSON-loaded in ArtworkItem)"
+    covered_by: ADR-0007
+    created: 2026-05-25
+    status: active
+  - id: TR-LW-004
+    system: loft-wall
+    gdd: design/gdd/loft-wall.md
+    requirement: "WallSnapshot / SnapshotEntry schemas (LW-S4) as ephemeral RefCounted; build_snapshot() called on demand"
+    covered_by: ADR-0007
+    created: 2026-05-25
+    status: active
+  - id: TR-LW-005
+    system: loft-wall
+    gdd: design/gdd/loft-wall.md
+    requirement: "Place/remove/save flows (Rules 4, 5, 11; E12 save-restore slot assignments + fired_unlocks)"
+    covered_by: ADR-0007
+    created: 2026-05-25
+    status: active
+
+  # ── Show Outcome System (8) — ADR-0008 + TR-SO-007 GAP ───────────────────
+  - id: TR-SO-001
+    system: show-outcome
+    gdd: design/gdd/show-outcome.md
+    requirement: "ShowDefinition + WalkInEntry + ShowCrasherEntry schemas (SO-S1/S2) as Resource (.tres, Inspector-authored)"
+    covered_by: ADR-0008
+    created: 2026-05-25
+    status: active
+  - id: TR-SO-002
+    system: show-outcome
+    gdd: design/gdd/show-outcome.md
+    requirement: "ShowReaction / ShowReactionCondition / TrustBandBark schemas (SO-S3/S4/S6) as extends RefCounted (JSON-loaded in CharacterDefinition)"
+    covered_by: ADR-0008
+    created: 2026-05-25
+    status: active
+  - id: TR-SO-003
+    system: show-outcome
+    gdd: design/gdd/show-outcome.md
+    requirement: "ShowOutcomeManager state machine (INACTIVE / HOSTING / RESOLVING / COMPLETED); can_host_show preconditions"
+    covered_by: ADR-0008
+    created: 2026-05-25
+    status: active
+  - id: TR-SO-004
+    system: show-outcome
+    gdd: design/gdd/show-outcome.md
+    requirement: "Formulas SO-F1 (sale probability), SO-F2 (reputation delta), SO-F3 (curse penalty), SO-S5 (result tier classification)"
+    covered_by: ADR-0008
+    created: 2026-05-25
+    status: active
+  - id: TR-SO-005
+    system: show-outcome
+    gdd: design/gdd/show-outcome.md
+    requirement: "Ambient state evaluation (ELECTRIC / WARM / COLD) with electric_source derivation"
+    covered_by: ADR-0008
+    created: 2026-05-25
+    status: active
+  - id: TR-SO-006
+    system: show-outcome
+    gdd: design/gdd/show-outcome.md
+    requirement: "Rule 12 show history persistence (last_show_artwork_ids, last_show_had_controversy, show_hosted_this_act) via show_outcome serializer"
+    covered_by: ADR-0008
+    created: 2026-05-25
+    status: active
+  - id: TR-SO-007
+    system: show-outcome
+    gdd: design/gdd/show-outcome.md
+    requirement: "Economy delta application contract on show resolution (add_cash / deduct_cash / apply_show_multiplier)"
+    covered_by: ""
+    created: 2026-05-25
+    status: active
+    notes: "GAP — blocked by undesigned Economy GDD (Vertical Slice priority). ADR-0008 §Provisional Stub Interfaces defines no-op stubs to unblock Show Outcome stories."
+  - id: TR-SO-008
+    system: show-outcome
+    gdd: design/gdd/show-outcome.md
+    requirement: "Dual-write contract show.interested.[npc].[artwork] flag + _show_interest_metadata (separate show_interest_state serializer for EC-SAVE-10 expiry cleanup)"
+    covered_by: ADR-0008
+    created: 2026-05-25
+    status: active
+
+  # ── UI System (15) — covered by ADR-0009 ─────────────────────────────────
+  - id: TR-UI-001
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "Rule 3 — two layering systems: world z_index (hotspots) + CanvasLayer hierarchy 20/30/35/40/50"
+    covered_by: ADR-0009
+    created: 2026-05-25
+    status: active
+  - id: TR-UI-002
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "Rule 4 — every scene change uses blot overlay; no direct cuts"
+    covered_by: ADR-0009
+    created: 2026-05-25
+    status: active
+  - id: TR-UI-003
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "Rule 6 — input routing per UIState via mouse_filter on root Control inside each CanvasLayer"
+    covered_by: ADR-0009
+    created: 2026-05-25
+    status: active
+  - id: TR-UI-004
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "UIState machine: WORLD / DIALOGUE / OVERLAY / MODAL / TRANSITION / SHOW_NIGHT with documented transition triggers"
+    covered_by: ADR-0009
+    created: 2026-05-25
+    status: active
+  - id: TR-UI-005
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "F-UI-3 — blot timing: 12 frames expand + mid-hold at frame 14 + 8 frames recede; scene change gated on save_completed AND blot_mid_hold"
+    covered_by: ADR-0009
+    created: 2026-05-25
+    status: active
+  - id: TR-UI-006
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "EC-UI-02 — duplicate save guard during scene_transition_requested (two-condition gate in GameCoordinator)"
+    covered_by: ADR-0009
+    created: 2026-05-25
+    status: active
+  - id: TR-UI-007
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "No persistent HUD (Rule 1); all surfaces triggered and dismissed"
+    covered_by: ADR-0009
+    created: 2026-05-25
+    status: active
+  - id: TR-UI-008
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "EC-UI-07 — Settings open/close returns to WORLD state (no scene reload); get_tree().paused with PROCESS_MODE_ALWAYS on UI"
+    covered_by: ADR-0009
+    created: 2026-05-25
+    status: active
+  - id: TR-UI-009
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "EC-UI-09 — blot held on save_failed; SAVE_FAILED modal on Layer 40 over held blot; scene change does not complete"
+    covered_by: ADR-0009
+    created: 2026-05-25
+    status: active
+  - id: TR-UI-010
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "UI Requirements — keyboard/gamepad navigation for menus (dual-focus protocol; grab_focus on first menu item on MODAL entry)"
+    covered_by: ADR-0009
+    created: 2026-05-25
+    status: active
+  - id: TR-UI-011
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "DialogueScreen is sole presentation surface during DIALOGUE state; all other surfaces suppressed"
+    covered_by: ADR-0001,ADR-0009
+    created: 2026-05-25
+    status: active
+  - id: TR-UI-012
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "Cursor system on Layer 50; cursor state machine"
+    covered_by: ADR-0009
+    created: 2026-05-25
+    status: active
+  - id: TR-UI-013
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "UI Requirements — display scaling (1x / 2x / fullscreen) applied while Settings paused"
+    covered_by: ADR-0009
+    created: 2026-05-25
+    status: active
+  - id: TR-UI-014
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "SAVING / SAVE_FAILED / LOAD_FAILED modals on Layer 40 driven by SaveSystem signals (save_completed / save_failed / load_failed)"
+    covered_by: ADR-0002,ADR-0009
+    created: 2026-05-25
+    status: active
+  - id: TR-UI-015
+    system: ui
+    gdd: design/gdd/ui-system.md
+    requirement: "Hotspot suppression contract: UIManager.hotspot_suppression_changed(bool) signal; HotspotController in each scene listens on _ready()"
+    covered_by: ADR-0009
+    created: 2026-05-25
+    status: active
