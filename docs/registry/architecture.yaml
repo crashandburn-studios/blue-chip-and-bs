@@ -30,7 +30,7 @@
 #   Superseded entries:     Grep pattern="status: superseded"
 
 version: 1
-last_updated: "2026-05-25"  # updated by ADR-0008
+last_updated: "2026-05-25"  # updated by ADR-0009
 
 # ─── STATE OWNERSHIP ─────────────────────────────────────────────────────────
 # Who is the authoritative owner of each piece of shared game state.
@@ -180,6 +180,18 @@ state_ownership:
     added: 2026-05-25
     revised: ""
     notes: "Two serializer keys registered: 'show_outcome' (fired reactions, last-show history, hosted-this-act) and 'show_interest_state' (interest flag expiry metadata for EC-SAVE-10 post-load cleanup)."
+
+  - state: ui_state
+    status: active
+    owner_system: ui-system
+    adr: docs/architecture/adr-0009-ui-system-architecture.md
+    interface: "UIManager (persistent child scene of GameCoordinator in res://main.tscn). Query via get_state() -> UIState. UIState enum: WORLD / DIALOGUE / OVERLAY / MODAL / TRANSITION / SHOW_NIGHT. No system may change UIState directly — UIManager transitions in response to signals from DialogueManager, SceneActManager, ShowOutcomeManager, and player input events."
+    write_access: ui-system-only
+    referenced_by:
+      - docs/architecture/adr-0009-ui-system-architecture.md
+    added: 2026-05-25
+    revised: ""
+    notes: "UIManager is NOT an Autoload — it is a persistent scene child of GameCoordinator. GameCoordinator is the root node of res://main.tscn."
 
 # Example:
 #
@@ -456,9 +468,39 @@ interfaces:
       - dialogue-system
     adr: docs/architecture/adr-0008-show-outcome-system.md
     signal_signature: "show_night_started(show_type_id: StringName, ambient_state: StringName) / featured_beat_started(npc_id: StringName, dialogue_session_id: StringName) / show_resolved(outcome_quality: StringName, show_type_id: StringName)"
-    notes: "ADR-0009 (UI System) will define show_night_started and show_resolved consumer interfaces. DialogueSystem listens to featured_beat_started to fire the specified dialogue session. ambient_state values: 'electric' | 'warm' | 'cold'. outcome_quality values: 'critically_acclaimed' | 'well_received' | 'mediocre' | 'failed'."
+    notes: "UIManager enters SHOW_NIGHT state on show_night_started; exits to WORLD state on act_show_completed. DialogueSystem listens to featured_beat_started. ambient_state: 'electric' | 'warm' | 'cold'. outcome_quality: 'critically_acclaimed' | 'well_received' | 'mediocre' | 'failed'."
     referenced_by:
       - docs/architecture/adr-0008-show-outcome-system.md
+      - docs/architecture/adr-0009-ui-system-architecture.md
+    added: 2026-05-25
+    revised: "2026-05-25 — ADR-0009 formalizes UIManager as show_night_started consumer"
+
+  - contract: ui_manager_access
+    status: active
+    pattern: direct_call
+    producer: ui-system
+    consumers:
+      - game-coordinator
+    adr: docs/architecture/adr-0009-ui-system-architecture.md
+    signal_signature: "get_state() -> UIState / begin_blot_transition() -> void / end_blot_transition() -> void / abort_blot_transition() -> void / enter_modal(screen_node: Control) -> void"
+    notes: "UIManager is accessed as a persistent child scene of GameCoordinator. GameCoordinator uses @onready var _ui_manager: UIManager = %UIManager. No other system calls UIManager methods directly — all UIState transitions are driven by signals that UIManager subscribes to."
+    referenced_by:
+      - docs/architecture/adr-0009-ui-system-architecture.md
+    added: 2026-05-25
+    revised: ""
+
+  - contract: ui_manager_signals
+    status: active
+    pattern: signal
+    producer: ui-system
+    consumers:
+      - game-coordinator
+      - scene-coordination
+    adr: docs/architecture/adr-0009-ui-system-architecture.md
+    signal_signature: "state_changed(new_state: UIState) / hotspot_suppression_changed(suppressed: bool) / blot_mid_hold() / blot_recede_complete()"
+    notes: "blot_mid_hold is consumed by GameCoordinator as part of the two-condition gate for scene change. hotspot_suppression_changed is consumed by each game scene's HotspotController (connects on _ready(), disconnects on _exit_tree()). state_changed is available for any system that needs to react to UIState transitions."
+    referenced_by:
+      - docs/architecture/adr-0009-ui-system-architecture.md
     added: 2026-05-25
     revised: ""
 
@@ -686,6 +728,41 @@ api_decisions:
     added: 2026-05-25
     revised: ""
 
+  - purpose: ui_manager_instantiation
+    status: active
+    api: "UIManager as persistent child scene of GameCoordinator (res://main.tscn root). Accessed via @onready var _ui_manager: UIManager = %UIManager in GameCoordinator."
+    not: "Autoload — CanvasLayer nodes must be in the main scene tree; Autoloads cannot be parents of CanvasLayer nodes that correctly composite over game scenes. Standalone scene — UIManager must survive change_scene_to_file() and therefore must be a sibling-to-loaded-scenes, not the scene being loaded."
+    adr: docs/architecture/adr-0009-ui-system-architecture.md
+    reason: "Persistent child of GameCoordinator root is the canonical Godot pattern for UI that survives scene changes. GameCoordinator is the entry point (res://main.tscn); UIManager is initialized once at startup and never freed."
+    referenced_by:
+      - docs/architecture/adr-0009-ui-system-architecture.md
+    added: 2026-05-25
+    revised: ""
+
+  - purpose: game_coordinator_definition
+    status: active
+    api: "GameCoordinator extends Node, root of res://main.tscn. Orchestrates blot+save+scene-change sequencing. Accessed as the persistent parent of UIManager and all game scenes."
+    not: "Autoload — GameCoordinator's primary responsibility is owning UIManager and coordinating scene-level transitions; as the scene root this is handled more clearly than as a singleton."
+    adr: docs/architecture/adr-0009-ui-system-architecture.md
+    reason: "GameCoordinator was referenced implicitly in ADR-0003 and ADR-0006 as the consumer of scene_transition_requested and caller of on_scene_loaded(). ADR-0009 formalizes it. Two-condition gate (_blot_mid_hold_reached && _save_complete_for_transition) ensures ADR-0002 save-before-scene-change ordering is always respected."
+    referenced_by:
+      - docs/architecture/adr-0003-scene-act-system.md
+      - docs/architecture/adr-0006-location-navigation-system.md
+      - docs/architecture/adr-0009-ui-system-architecture.md
+    added: 2026-05-25
+    revised: ""
+
+  - purpose: game_scene_base_class
+    status: active
+    api: "class_name GameScene extends Node2D — all playable game scenes (loft, gallery, street) extend GameScene. GameScene._ready() calls SceneActManager.on_scene_loaded()."
+    not: "GameCoordinator awaiting process_frame after change_scene_to_file() — fragile timing; one deferred frame is not guaranteed to be sufficient after async _ready() chains."
+    adr: docs/architecture/adr-0009-ui-system-architecture.md
+    reason: "Scene's _ready() guarantees full initialization of the scene hierarchy before on_scene_loaded() fires. GameScene base class enforces this pattern on every game scene without relying on frame-timing heuristics."
+    referenced_by:
+      - docs/architecture/adr-0009-ui-system-architecture.md
+    added: 2026-05-25
+    revised: ""
+
 # Example:
 #
 # api_decisions:
@@ -779,6 +856,13 @@ forbidden_patterns:
     description: "No system may write artwork.ownership_state = ArtworkItem.OWNERSHIP_SOLD directly. All SOLD transitions must go through ArtworkCatalog.mark_artwork_sold(artwork_id: String). Other ownership_state values (UNDISCOVERED, UNCLAIMED, NEGOTIATING, ACQUIRED, DISPLAYED) are written by their designated owning systems per GDD Rule 5 via direct field write on the ArtworkItem reference."
     why: "ArtworkCatalog is the single writer for SOLD transitions (ADR-0008 registry conflict resolution). Direct writes from Show Outcome or other systems bypass idempotency guards, push_error on unknown IDs, and the separation of concerns between acquisition and outcome systems."
     adr: docs/architecture/adr-0008-show-outcome-system.md
+    added: 2026-05-25
+
+  - pattern: mouse_filter_on_canvas_layer
+    status: active
+    description: "Do NOT set mouse_filter on a CanvasLayer node. CanvasLayer extends Node, not Control, and does not have a mouse_filter property. For input suppression on a CanvasLayer, add a full-viewport root Control node inside the CanvasLayer and set mouse_filter on that Control. Godot 4.5+ recursive propagation will suppress all Control children."
+    why: "CanvasLayer.mouse_filter does not exist — code that attempts to set it will either fail to compile, throw a type error, or be silently ignored depending on GDScript static typing mode. This was a BLOCK-1 finding from ADR-0009 engine specialist validation."
+    adr: docs/architecture/adr-0009-ui-system-architecture.md
     added: 2026-05-25
 
 # Example:

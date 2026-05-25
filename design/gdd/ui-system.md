@@ -420,7 +420,7 @@ All UI surfaces follow Art Bible §7 rules. Specific requirements not captured e
 
 ### Layering and State
 
-- **AC-UI-01**: All CanvasLayer assignments match the z-order table: hotspot outlines = 10, semi-diegetic overlays = 20, non-diegetic screens = 30, blot = 35, save modals = 40, cursor = 50
+- **AC-UI-01**: Layering assignments verified: hotspot outlines use world-space z_index 5 (they are diegetic scene nodes, NOT in a CanvasLayer); semi-diegetic overlays = CanvasLayer 20; non-diegetic screens = CanvasLayer 30; blot = CanvasLayer 35; save modals = CanvasLayer 40; cursor = CanvasLayer 50
 - **AC-UI-02**: World characters render above world background props (node z_index 2 > z_index 1) and below foreground overlays (z_index 3); confirmed in loft scene and at least one non-loft scene
 - **AC-UI-03**: During DIALOGUE state, no semi-diegetic overlay (bark card, nameplate, inventory, inspection panel) is visible or receives input
 - **AC-UI-04**: During blot transition, all input is suppressed — no hotspot, overlay, or menu can be triggered
