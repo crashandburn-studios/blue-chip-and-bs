@@ -30,7 +30,7 @@
 #   Superseded entries:     Grep pattern="status: superseded"
 
 version: 1
-last_updated: "2026-05-25"
+last_updated: "2026-05-25"  # updated by ADR-0006
 
 # ─── STATE OWNERSHIP ─────────────────────────────────────────────────────────
 # Who is the authoritative owner of each piece of shared game state.
@@ -131,6 +131,29 @@ state_ownership:
     write_access: per-field-owning-system-only
     referenced_by:
       - docs/architecture/adr-0005-artwork-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - state: current_location_state
+    status: active
+    owner_system: location-navigation-system
+    adr: docs/architecture/adr-0006-location-navigation-system.md
+    interface: "LocationManager Autoload. Read via get_current_location() -> LocationDefinition (null during TRANSITIONING) and current_location_id: StringName (read-only property). Travel via travel_to(id: StringName) -> bool. No system sets current_location_id directly."
+    write_access: location-navigation-system-only
+    referenced_by:
+      - docs/architecture/adr-0006-location-navigation-system.md
+    added: 2026-05-25
+    revised: ""
+    notes: "LOFT_ID = &'players_loft' is always available. TRANSITIONING state is never serialized — save/load always restores to IDLE_AT_LOCATION."
+
+  - state: location_registry
+    status: active
+    owner_system: location-navigation-system
+    adr: docs/architecture/adr-0006-location-navigation-system.md
+    interface: "LocationManager Autoload. Query via get_location(id: StringName) -> LocationDefinition, get_available_locations(act: int) -> Array[LocationDefinition], is_location_available(id: StringName, act: int) -> bool, is_valid_location_id(id: StringName) -> bool, get_distance(id_a: StringName, id_b: StringName) -> float, is_serendipity_active(id: StringName) -> bool."
+    write_access: location-navigation-system-only
+    referenced_by:
+      - docs/architecture/adr-0006-location-navigation-system.md
     added: 2026-05-25
     revised: ""
 
@@ -270,6 +293,52 @@ interfaces:
     notes: "Emitted after each catalog entry is replaced at an act boundary. Dialogue System subscribes to reset interstitial_lines rotation indices (GDD Rule 7.5). Connection via deferred group lookup is REQUIRED — direct signal connection at _ready() time will fail because NpcSystem._ready() may not have run yet."
     referenced_by:
       - docs/architecture/adr-0004-npc-character-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - contract: location_navigation_access
+    status: active
+    pattern: direct_call
+    producer: location-navigation-system
+    consumers:
+      - ui-system
+      - npc-system
+      - show-outcome-system
+      - any system that reads location availability or current location
+    adr: docs/architecture/adr-0006-location-navigation-system.md
+    signal_signature: "get_location(id: StringName) -> LocationDefinition / get_available_locations(act: int) -> Array[LocationDefinition] / is_location_available(id: StringName, act: int) -> bool / travel_to(id: StringName) -> bool / get_current_location() -> LocationDefinition / get_distance(id_a: StringName, id_b: StringName) -> float / is_serendipity_active(id: StringName) -> bool"
+    notes: "LocationManager is Autoload #5. All location availability checks go through is_location_available() — no system re-implements LOC-1 logic. NpcSystem calls is_valid_location_id() at load time to validate location_ids in NPC definitions."
+    referenced_by:
+      - docs/architecture/adr-0006-location-navigation-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - contract: location_transition_signals
+    status: active
+    pattern: signal
+    producer: location-navigation-system
+    consumers:
+      - ui-system
+    adr: docs/architecture/adr-0006-location-navigation-system.md
+    signal_signature: "location_travel_started(destination_id: StringName) / location_arrived(location_id: StringName) / first_location_visit(location_id: StringName)"
+    notes: "UI System listens to location_arrived to update displayed location name. UI listens to first_location_visit for first-visit visual treatment. location_travel_started fires when travel is confirmed and scene load is beginning."
+    referenced_by:
+      - docs/architecture/adr-0006-location-navigation-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - contract: scene_transition_complete
+    status: active
+    pattern: signal
+    producer: scene-act-system
+    consumers:
+      - location-navigation-system
+    adr: docs/architecture/adr-0006-location-navigation-system.md
+    signal_signature: "scene_transition_complete(location_id: StringName) / scene_transition_failed()"
+    notes: "Additive additions to ADR-0003. SceneActManager stores _pending_location_id when request_transition() is called. GameCoordinator calls SceneActManager.on_scene_loaded() after await get_tree().process_frame post-scene-load; SceneActManager emits scene_transition_complete. LocationManager listens and finalizes current_location_id update."
+    referenced_by:
+      - docs/architecture/adr-0003-scene-act-system.md
+      - docs/architecture/adr-0006-location-navigation-system.md
     added: 2026-05-25
     revised: ""
 
@@ -429,6 +498,28 @@ api_decisions:
     added: 2026-05-25
     revised: ""
 
+  - purpose: location_definition_format
+    status: active
+    api: "LocationDefinition extends Resource (.tres files at res://assets/data/locations/[id].tres)"
+    not: "JSON files — Vector2, StringName, and enum types are not JSON-native; would require manual parsing. GDScript constants — locations are authored content, not code."
+    adr: docs/architecture/adr-0006-location-navigation-system.md
+    reason: "LocationDefinition contains Inspector-native types (Vector2 map_position, enum dropdowns for location_type and borough, StringName location_id) that are awkward in JSON. LocationDefinitions are static data authored once. This is the one .tres content exception to the project's JSON convention; all other authored content (dialogue, NPCs, artworks) remains JSON."
+    referenced_by:
+      - docs/architecture/adr-0006-location-navigation-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - purpose: location_manager_instantiation
+    status: active
+    api: "LocationManager as Autoload #5 (SaveSystem → SceneActManager → ArtworkCatalog → DialogueManager → LocationManager)"
+    not: "Scene node (unlike NpcSystem) — LocationManager is needed by UI System and other Autoloads before any scene loads"
+    adr: docs/architecture/adr-0006-location-navigation-system.md
+    reason: "LocationManager calls SaveSystem.register_serializer() in _ready() — safe at position 5 because SaveSystem is position 1. As a scene node it would not be available until the first scene loads, but it must be queryable during startup (travel-screen availability, HUD location display)."
+    referenced_by:
+      - docs/architecture/adr-0006-location-navigation-system.md
+    added: 2026-05-25
+    revised: ""
+
 # Example:
 #
 # api_decisions:
@@ -501,6 +592,13 @@ forbidden_patterns:
     description: "No system may read artwork definition files (assets/data/artworks/[id].json) directly via FileAccess or JSON.parse_string(). All artwork data access goes through ArtworkCatalog Autoload (get_artwork, get_artworks_at_location, get_owned_displayed, etc.)."
     why: "Direct JSON access bypasses catalog load-time normalization (minimum_price clamp, artist_id validation), Layer C initialization, NEGOTIATING→UNCLAIMED collapse on load, and the serializer registration. Systems reading raw JSON get Layer A/B data only, with no Layer C state."
     adr: docs/architecture/adr-0005-artwork-system.md
+    added: 2026-05-25
+
+  - pattern: direct_location_tres_access
+    status: active
+    description: "No system may call ResourceLoader.load() on individual LocationDefinition .tres files directly. All location data access goes through LocationManager Autoload (get_location, get_available_locations, is_location_available, etc.). No system re-implements LOC-1 availability logic."
+    why: "Direct .tres access bypasses the location registry, LOC-1 availability filtering, and the session-visit tracking used by suppress_nameplate_on_return. Systems loading raw .tres files would get authored data without runtime state context."
+    adr: docs/architecture/adr-0006-location-navigation-system.md
     added: 2026-05-25
 
 # Example:

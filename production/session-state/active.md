@@ -46,6 +46,7 @@
 - [x] ADR-0003: Scene/Act System Architecture — Proposed ✅ (2026-05-24)
 - [x] ADR-0004: NPC/Character System Architecture — Proposed ✅ (2026-05-25)
 - [x] ADR-0005: Artwork System Architecture — Proposed ✅ (2026-05-25)
+- [x] ADR-0006: Location/Navigation System Architecture — Proposed ✅ (2026-05-25)
 
 ### Remaining pre-implementation tasks
 - [ ] Write ADR-0006: Location/Navigation System Architecture
@@ -57,11 +58,10 @@
 
 ## Next Step
 
-All three Foundation-layer ADRs are written. Next: Core layer ADRs.
+Foundation + Core ADRs written (0003–0006). Next: Feature layer ADRs.
 
 Recommended sequence:
-1. `/architecture-decision` — "Location/Navigation System Architecture" (ADR-0006)
-2. `/architecture-decision` — "Loft/Wall Arrangement System Architecture" (ADR-0007)
-3. `/architecture-decision` — "Show Outcome System Architecture" (ADR-0008)
-4. `/architecture-decision` — "UI System Architecture" (ADR-0009) — HIGH risk (dual-focus Godot 4.7)
-5. `/sprint-plan` Technical Setup Sprint 1 once all ADRs are written
+1. `/architecture-decision` — "Loft/Wall Arrangement System Architecture" (ADR-0007)
+2. `/architecture-decision` — "Show Outcome System Architecture" (ADR-0008)
+3. `/architecture-decision` — "UI System Architecture" (ADR-0009) — HIGH risk (dual-focus Godot 4.7)
+4. `/sprint-plan` Technical Setup Sprint 1 once all ADRs are written
