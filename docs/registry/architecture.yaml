@@ -30,7 +30,7 @@
 #   Superseded entries:     Grep pattern="status: superseded"
 
 version: 1
-last_updated: "2026-05-24"
+last_updated: "2026-05-25"
 
 # ─── STATE OWNERSHIP ─────────────────────────────────────────────────────────
 # Who is the authoritative owner of each piece of shared game state.
@@ -108,6 +108,29 @@ state_ownership:
     write_access: npc-system-only
     referenced_by:
       - docs/architecture/adr-0004-npc-character-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - state: artwork_catalog
+    status: active
+    owner_system: artwork-catalog
+    adr: docs/architecture/adr-0005-artwork-system.md
+    interface: "ArtworkCatalog Autoload. Read via get_artwork(id: String) -> ArtworkItem, get_artworks_at_location(location_id: String) -> Array[ArtworkItem], get_owned_displayed() -> Array[ArtworkItem], get_all_ids() -> Array[String], is_valid_artwork_id(id: String) -> bool. Curse magnitude sum via get_curse_magnitude_sum(artwork_ids: Array[String]) -> int. No system accesses _catalog dictionary directly."
+    write_access: artwork-catalog-and-owning-systems
+    referenced_by:
+      - docs/architecture/adr-0005-artwork-system.md
+    added: 2026-05-25
+    revised: ""
+    notes: "Layer A and Layer B are immutable after catalog load. Layer C fields are written directly on the ArtworkItem reference by owning systems (field ownership documented in artwork-system.md GDD Rule 5)."
+
+  - state: artwork_layer_c_runtime_state
+    status: active
+    owner_system: "owning systems per GDD Rule 5 (discovery: scouting-system; ownership: acquisition-system/loft-wall-system; wall_slot_id: loft-wall-system; market_value: economy-system; curse fields: show-outcome-system)"
+    adr: docs/architecture/adr-0005-artwork-system.md
+    interface: "Direct field write on ArtworkItem reference returned by ArtworkCatalog.get_artwork(id). Each Layer C field has exactly one owning system per GDD Rule 5. No system writes a Layer C field owned by another system."
+    write_access: per-field-owning-system-only
+    referenced_by:
+      - docs/architecture/adr-0005-artwork-system.md
     added: 2026-05-25
     revised: ""
 
@@ -250,6 +273,26 @@ interfaces:
     added: 2026-05-25
     revised: ""
 
+  - contract: artwork_catalog_access
+    status: active
+    pattern: direct_call
+    producer: artwork-catalog
+    consumers:
+      - acquisition-system
+      - loft-wall-system
+      - show-outcome-system
+      - economy-system
+      - scouting-system
+      - ui-system
+      - any system that reads artwork state
+    adr: docs/architecture/adr-0005-artwork-system.md
+    signal_signature: "get_artwork(id: String) -> ArtworkItem / get_artworks_at_location(location_id: String) -> Array[ArtworkItem] / get_owned_displayed() -> Array[ArtworkItem] / get_all_ids() -> Array[String] / is_valid_artwork_id(id: String) -> bool / get_curse_magnitude_sum(artwork_ids: Array[String]) -> int"
+    notes: "ArtworkCatalog is a top-level Autoload (3rd in load order). Layer C state is written directly on the returned ArtworkItem reference by the designated owning system per GDD Rule 5. No system may access the internal _catalog dictionary directly."
+    referenced_by:
+      - docs/architecture/adr-0005-artwork-system.md
+    added: 2026-05-25
+    revised: ""
+
 # Example:
 #
 # interfaces:
@@ -364,6 +407,28 @@ api_decisions:
     added: 2026-05-25
     revised: ""
 
+  - purpose: artwork_item_base_class
+    status: active
+    api: "class_name ArtworkItem extends RefCounted"
+    not: "extends Resource (requires Godot Editor for authoring; nested curse_effects/npc_reactions require Resource subclass hierarchy), extends Object (no reference counting — stale references when catalog updates)"
+    adr: docs/architecture/adr-0005-artwork-system.md
+    reason: "Multiple systems hold ArtworkItem references. RefCounted ensures in-flight references remain valid if catalog state is modified during a session. JSON content format is consistent with ADR-0001 dialogue files and ADR-0004 character files — writer-editable without Godot Editor."
+    referenced_by:
+      - docs/architecture/adr-0005-artwork-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - purpose: artwork_catalog_instantiation
+    status: active
+    api: "ArtworkCatalog as Autoload (3rd in Project Settings Autoloads, after SaveSystem and SceneActManager)"
+    not: "Scene node in 'artwork_catalog' group (unlike NpcSystem) — artwork catalog is global read-only reference data needed by systems at all layers; Autoload is correct here"
+    adr: docs/architecture/adr-0005-artwork-system.md
+    reason: "Unlike NpcSystem (which calls register_serializer and has ordering risk), ArtworkCatalog is safe as Autoload at position 3 because SaveSystem is position 1 — register_serializer() in ArtworkCatalog._ready() always fires after SaveSystem is initialized."
+    referenced_by:
+      - docs/architecture/adr-0005-artwork-system.md
+    added: 2026-05-25
+    revised: ""
+
 # Example:
 #
 # api_decisions:
@@ -429,6 +494,13 @@ forbidden_patterns:
     description: "No system may read character definition files (assets/data/characters/[npc_id].json or act variants) directly via FileAccess or JSON.parse_string(). All character data access goes through NpcSystem public API (get_character, get_character_location, etc.)."
     why: "Direct JSON access bypasses the catalog load-time normalization, act-variant shallow merge, character_definition_reloaded signal, and departure state checks. Systems reading raw JSON would get stale or incomplete data after act boundaries."
     adr: docs/architecture/adr-0004-npc-character-system.md
+    added: 2026-05-25
+
+  - pattern: direct_artwork_json_access
+    status: active
+    description: "No system may read artwork definition files (assets/data/artworks/[id].json) directly via FileAccess or JSON.parse_string(). All artwork data access goes through ArtworkCatalog Autoload (get_artwork, get_artworks_at_location, get_owned_displayed, etc.)."
+    why: "Direct JSON access bypasses catalog load-time normalization (minimum_price clamp, artist_id validation), Layer C initialization, NEGOTIATING→UNCLAIMED collapse on load, and the serializer registration. Systems reading raw JSON get Layer A/B data only, with no Layer C state."
+    adr: docs/architecture/adr-0005-artwork-system.md
     added: 2026-05-25
 
 # Example:
