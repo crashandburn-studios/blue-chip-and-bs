@@ -30,7 +30,7 @@
 #   Superseded entries:     Grep pattern="status: superseded"
 
 version: 1
-last_updated: ""
+last_updated: "2026-05-24"
 
 # ─── STATE OWNERSHIP ─────────────────────────────────────────────────────────
 # Who is the authoritative owner of each piece of shared game state.
@@ -58,12 +58,35 @@ state_ownership:
   - state: world_state
     status: active
     owner_system: scene-act-system
-    adr: docs/architecture/adr-0001-dialogue-system-implementation.md
-    interface: "world_state flat Dictionary { flag_id: bool } — written by Scene/Act system on act transitions; read by dialogue system via DialogueMemory.get_world_state(). Dialogue system must not claim ownership or write to world_state directly."
+    adr: docs/architecture/adr-0003-scene-act-system.md
+    interface: "SceneActManager.set_flag(key: String, value: Variant) / has_flag(key: String) / get_flag_value(key: String) / clear_flag(key: String). Keys must be plain String in dot-notation (e.g. 'show.interested.marcus'). No system may read or write world_state by accessing the Dictionary directly — all access is through these four methods."
     write_access: scene-act-system-only
     referenced_by:
       - docs/architecture/adr-0001-dialogue-system-implementation.md
+      - docs/architecture/adr-0003-scene-act-system.md
     added: 2026-04-24
+    revised: "2026-05-24 — ADR-0001 placeholder replaced by ADR-0003 (actual owner); interface updated to reflect public API"
+
+  - state: current_act
+    status: active
+    owner_system: scene-act-system
+    adr: docs/architecture/adr-0003-scene-act-system.md
+    interface: "SceneActManager.get_current_act() -> int (1–5, read-only). Advanced by SceneActManager.act_show_completed() only. No other system may modify current_act."
+    write_access: scene-act-system-only
+    referenced_by:
+      - docs/architecture/adr-0003-scene-act-system.md
+    added: 2026-05-24
+    revised: ""
+
+  - state: bark_rotation_cursors
+    status: active
+    owner_system: scene-act-system
+    adr: docs/architecture/adr-0003-scene-act-system.md
+    interface: "SceneActManager.get_next_bark(scene_id: String, npc_id: String) -> String / reset_bark_rotation(scene_id: String, npc_id: String). One cursor int per (scene_id, npc_id) pair."
+    write_access: scene-act-system-only
+    referenced_by:
+      - docs/architecture/adr-0003-scene-act-system.md
+    added: 2026-05-24
     revised: ""
 
 # Example:
@@ -136,6 +159,40 @@ interfaces:
     referenced_by:
       - docs/architecture/adr-0002-save-load-system.md
     added: 2026-04-24
+    revised: ""
+
+  - contract: scene_transition_requested
+    status: active
+    pattern: signal
+    producer: scene-act-system
+    consumers:
+      - game-coordinator
+    adr: docs/architecture/adr-0003-scene-act-system.md
+    signal_signature: "scene_transition_requested(scene_path: String)"
+    notes: "All scene transitions must go through SceneActManager.request_transition(location_id). No system may call SceneTree.change_scene_to_file() directly. GameCoordinator connects to this signal and handles the save-then-transition sequence (ADR-0002)."
+    referenced_by:
+      - docs/architecture/adr-0002-save-load-system.md
+      - docs/architecture/adr-0003-scene-act-system.md
+    added: 2026-05-24
+    revised: ""
+
+  - contract: world_state_flag_access
+    status: active
+    pattern: direct_call
+    producer: scene-act-system
+    consumers:
+      - dialogue-system
+      - show-outcome-system
+      - location-navigation-system
+      - loft-wall-system
+      - any system that reads or writes narrative flags
+    adr: docs/architecture/adr-0003-scene-act-system.md
+    signal_signature: "set_flag(key: String, value: Variant = true) / has_flag(key: String) -> bool / get_flag_value(key: String) -> Variant / clear_flag(key: String)"
+    notes: "All world_state reads and writes go through these four methods on SceneActManager. No system may access the internal _world_state dictionary directly."
+    referenced_by:
+      - docs/architecture/adr-0001-dialogue-system-implementation.md
+      - docs/architecture/adr-0003-scene-act-system.md
+    added: 2026-05-24
     revised: ""
 
 # Example:
@@ -219,6 +276,17 @@ api_decisions:
     added: 2026-04-24
     revised: ""
 
+  - purpose: world_state_key_type
+    status: active
+    api: "Dictionary[String, Variant] with plain String keys in dot-notation"
+    not: "Dictionary[StringName, Variant] — StringName concatenation produces String in GDScript 4, causing silent lookup failures"
+    adr: docs/architecture/adr-0003-scene-act-system.md
+    reason: "StringName + '.' + StringName = String in GDScript 4. Any key built by concatenation silently produces a String, causing lookup failures against StringName keys. String keys are correctness-safe and human-readable in the save file."
+    referenced_by:
+      - docs/architecture/adr-0003-scene-act-system.md
+    added: 2026-05-24
+    revised: ""
+
 # Example:
 #
 # api_decisions:
@@ -257,6 +325,27 @@ forbidden_patterns:
     why: "Direct writes bypass atomic write protection, duplicate-key checks, and version tracking. A mid-write crash on a direct write produces an unrecoverable corrupted save."
     adr: docs/architecture/adr-0002-save-load-system.md
     added: 2026-04-24
+
+  - pattern: direct_world_state_dictionary_access
+    status: active
+    description: "No system outside SceneActManager may access the internal world_state dictionary directly. All reads and writes must go through SceneActManager.set_flag() / has_flag() / get_flag_value() / clear_flag()."
+    why: "Direct dictionary access bypasses the flag_changed signal, breaks save/load serialization, and removes the ability to enforce the String key type constraint."
+    adr: docs/architecture/adr-0003-scene-act-system.md
+    added: 2026-05-24
+
+  - pattern: shallow_duplicate_nested_resource
+    status: active
+    description: "duplicate() must not be used on any Resource that contains Array[Resource] fields (e.g. ActDefinition.flags_on_enter: Array[FlagAssignment]). Use duplicate_deep() instead. Applies to any Resource subclass with nested Resource arrays."
+    why: "duplicate() produces a shallow copy — Array[Resource] elements are shared between original and copy. Mutating a FlagAssignment on one copy silently corrupts the other. duplicate_deep() (Godot 4.5+) recursively copies all nested Resources."
+    adr: docs/architecture/adr-0003-scene-act-system.md
+    added: 2026-05-24
+
+  - pattern: direct_scene_change_call
+    status: active
+    description: "No system may call SceneTree.change_scene_to_file() directly. All scene transitions must go through SceneActManager.request_transition(location_id). GameCoordinator is the only node that calls change_scene_to_file(), and only after save_completed fires."
+    why: "Direct scene changes bypass the save-then-transition ordering (GDD Rule 4, ADR-0002). A direct call would change the scene before saving, risking save state loss on force-quit mid-transition."
+    adr: docs/architecture/adr-0003-scene-act-system.md
+    added: 2026-05-24
 
 # Example:
 #

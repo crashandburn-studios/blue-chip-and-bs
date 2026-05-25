@@ -42,11 +42,10 @@
 - [x] ADR-0001 (Dialogue) — Accepted ✅
 - [x] ADR-0002 (Save/Load) — Accepted ✅
 - [x] Master Architecture Document — `docs/architecture/architecture.md` ✅
+- [x] ADR-0001 + ADR-0002 engine stamp 4.6 → 4.7 ✅
+- [x] ADR-0003: Scene/Act System Architecture — Proposed ✅ (2026-05-24)
 
 ### Remaining pre-implementation tasks
-- [ ] Update ADR-0001 engine stamp 4.6 → 4.7
-- [ ] Update ADR-0002 engine stamp 4.6 → 4.7
-- [ ] Write ADR-0003: Scene/Act System Architecture
 - [ ] Write ADR-0004: NPC/Character System Architecture
 - [ ] Write ADR-0005: Artwork System Architecture
 - [ ] Write ADR-0006: Location/Navigation System Architecture
@@ -58,12 +57,10 @@
 
 ## Next Step
 
-Run `/architecture-decision` for the Foundation layer ADRs — start with ADR-0003 (Scene/Act System) as it owns world_state which everything else reads.
+Run `/architecture-decision` for the next Foundation layer ADR — ADR-0004 (NPC/Character System).
 
 Recommended sequence:
-1. Update ADR-0001 + ADR-0002 version stamps (5 minutes — maintenance edit)
-2. `/architecture-decision` — "Scene/Act System Architecture" (ADR-0003)
-3. `/architecture-decision` — "NPC/Character System Architecture" (ADR-0004)
-4. `/architecture-decision` — "Artwork System Architecture" (ADR-0005)
-5. Then Core layer: ADR-0006 (Location/Navigation)
-6. `/sprint-plan` Technical Setup Sprint 1 once Foundation ADRs are Accepted
+1. `/architecture-decision` — "NPC/Character System Architecture" (ADR-0004)
+2. `/architecture-decision` — "Artwork System Architecture" (ADR-0005)
+3. Then Core layer: ADR-0006 (Location/Navigation)
+4. `/sprint-plan` Technical Setup Sprint 1 once Foundation ADRs are Accepted

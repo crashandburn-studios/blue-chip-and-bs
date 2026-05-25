@@ -10,12 +10,12 @@ Accepted
 
 | Field | Value |
 |-------|-------|
-| **Engine** | Godot 4.6 |
+| **Engine** | Godot 4.7 |
 | **Domain** | Scripting |
-| **Knowledge Risk** | HIGH — Godot 4.4–4.6 are post-LLM-cutoff |
+| **Knowledge Risk** | HIGH — Godot 4.4–4.7 are post-LLM-cutoff |
 | **References Consulted** | `docs/engine-reference/godot/VERSION.md`, `docs/engine-reference/godot/breaking-changes.md`, `docs/engine-reference/godot/deprecated-apis.md` |
 | **Post-Cutoff APIs Used** | `Resource.duplicate_deep()` (added 4.5) — required if `DialogueMemory` stores nested Resource subclasses; `JSON.parse_string()` (stable in 4.x) |
-| **Verification Required** | (1) Confirm project is running Godot 4.6.2 — `String.split()` on empty string crashes in 4.6.0/4.6.1 and could affect JSON content parsing; (2) Confirm `duplicate_deep()` behaviour on `DialogueMemory` if nested Resources are used; (3) Profile JSON cold-load time at content-complete milestone (20+ session files) |
+| **Verification Required** | (1) Confirm project is running Godot 4.7 — `String.split()` on empty string was fixed in 4.6.2; 4.7 carries this fix forward; (2) Confirm `duplicate_deep()` behaviour on `DialogueMemory` if nested Resources are used; (3) Profile JSON cold-load time at content-complete milestone (20+ session files) |
 
 ## ADR Dependencies
 

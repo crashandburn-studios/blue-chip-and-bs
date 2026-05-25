@@ -4,15 +4,15 @@
 Accepted
 
 ## Date
-2026-05-24 (updated from Proposed; GDD approved same date — reflects game_initialized signal, all 5 save triggers, GameCoordinator post-load cleanup, full serializer key set)
+2026-05-24 (updated from Proposed; GDD approved same date — reflects game_initialized signal, all 5 save triggers, GameCoordinator post-load cleanup, full serializer key set; engine stamp updated 4.6 → 4.7 same date — 4.7 is backward-compatible, no API changes)
 
 ## Engine Compatibility
 
 | Field | Value |
 |-------|-------|
-| **Engine** | Godot 4.6 |
+| **Engine** | Godot 4.7 |
 | **Domain** | Core |
-| **Knowledge Risk** | HIGH — Godot 4.4–4.6 are post-LLM-cutoff |
+| **Knowledge Risk** | HIGH — Godot 4.4–4.7 are post-LLM-cutoff |
 | **References Consulted** | `docs/engine-reference/godot/VERSION.md`, `docs/engine-reference/godot/breaking-changes.md`, `docs/engine-reference/godot/current-best-practices.md` |
 | **Post-Cutoff APIs Used** | `FileAccess.store_string()` returns `bool` since 4.4 (was `void`) — return value must be checked; this pattern requires Godot 4.4 or later |
 | **Verification Required** | (1) Use `DirAccess.make_dir_recursive("user://save")` — **not** `make_dir_recursive_absolute()`, which requires an OS absolute path, not a virtual path; verify directory creation on PC and Mac; (2) Test `FileAccess.get_open_error()` returns a meaningful error on permission failure; (3) Test atomic write (delete + rename) on **Windows** — `DirAccess.rename()` over an existing file fails with ERROR_ALREADY_EXISTS on Windows; use delete-then-rename pattern (see implementation sketch); (4) Test full save/load round-trip with complete `DialogueMemory` after 3 NPC sessions |
