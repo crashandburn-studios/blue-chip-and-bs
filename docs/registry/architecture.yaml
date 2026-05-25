@@ -30,7 +30,7 @@
 #   Superseded entries:     Grep pattern="status: superseded"
 
 version: 1
-last_updated: "2026-05-25"  # updated by ADR-0006
+last_updated: "2026-05-25"  # updated by ADR-0007
 
 # ─── STATE OWNERSHIP ─────────────────────────────────────────────────────────
 # Who is the authoritative owner of each piece of shared game state.
@@ -156,6 +156,18 @@ state_ownership:
       - docs/architecture/adr-0006-location-navigation-system.md
     added: 2026-05-25
     revised: ""
+
+  - state: loft_arrangement_state
+    status: active
+    owner_system: wall-arrangement-system
+    adr: docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    interface: "WallArrangementManager Autoload #7. Read via get_placement_state() -> Dictionary[StringName, StringName], get_slot(slot_id) -> PlacementSlot, get_slot_for_artwork(artwork_id) -> PlacementSlot. Write via place_artwork(artwork_id, slot_id) / remove_artwork(artwork_id). Layer B state (current_artwork_id, hung_in_act) on each PlacementSlot is owned exclusively by WallArrangementManager."
+    write_access: wall-arrangement-system-only
+    referenced_by:
+      - docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    added: 2026-05-25
+    revised: ""
+    notes: "PlacementSlot Layer A (@export fields) is authored in Inspector and immutable after load. Layer B (plain var) is written only by WallArrangementManager at runtime."
 
 # Example:
 #
@@ -342,6 +354,51 @@ interfaces:
     added: 2026-05-25
     revised: ""
 
+  - contract: wall_arrangement_access
+    status: active
+    pattern: direct_call
+    producer: wall-arrangement-system
+    consumers:
+      - ui-system
+      - show-outcome-system
+      - npc-system
+    adr: docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    signal_signature: "build_snapshot() -> WallSnapshot / get_placement_state() -> Dictionary[StringName, StringName] / get_slot(slot_id: StringName) -> PlacementSlot / get_slot_for_artwork(artwork_id: StringName) -> PlacementSlot / can_place(artwork_id: StringName, slot_id: StringName) -> bool / place_artwork(artwork_id: StringName, slot_id: StringName) -> bool / remove_artwork(artwork_id: StringName) -> bool / evaluate_loft_reactions(npc_id: StringName) -> void"
+    notes: "WallArrangementManager is Autoload #7. Show Outcome calls build_snapshot() at show-start. UI System calls place_artwork/remove_artwork/can_place for player interaction. NPC/Character System or GameCoordinator calls evaluate_loft_reactions on NPC arrival."
+    referenced_by:
+      - docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - contract: artwork_placement_signals
+    status: active
+    pattern: signal
+    producer: wall-arrangement-system
+    consumers:
+      - ui-system
+      - show-outcome-system
+    adr: docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    signal_signature: "artwork_placed(artwork_id: StringName, slot_id: StringName, placement_type: StringName) / artwork_removed(artwork_id: StringName)"
+    notes: "UI System listens to artwork_placed/removed to update loft view display. Show Outcome may listen to artwork_placed to validate show-state prerequisites."
+    referenced_by:
+      - docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - contract: wall_snapshot_schema
+    status: active
+    pattern: direct_call
+    producer: wall-arrangement-system
+    consumers:
+      - show-outcome-system
+    adr: docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    signal_signature: "WallSnapshot.entries: Array[SnapshotEntry] / WallSnapshot.act_at_show: int / WallSnapshot.movement_temperature: Dictionary[StringName, int] / SnapshotEntry.artwork_id: StringName / SnapshotEntry.artwork: ArtworkItem / SnapshotEntry.hung_in_act: int / SnapshotEntry.placement_type: StringName / SnapshotEntry.prominence_tier: StringName / SnapshotEntry.adjacent_artwork_ids: Array[StringName]"
+    notes: "ADR-0008 (Show Outcome) MUST use the WallSnapshot schema defined here. Do not redesign WallSnapshot or SnapshotEntry fields in ADR-0008 — if fields are missing, propose an additive update to ADR-0007. WallSnapshot extends RefCounted — ephemeral, never persisted."
+    referenced_by:
+      - docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    added: 2026-05-25
+    revised: ""
+
   - contract: artwork_catalog_access
     status: active
     pattern: direct_call
@@ -520,6 +577,39 @@ api_decisions:
     added: 2026-05-25
     revised: ""
 
+  - purpose: placement_slot_format
+    status: active
+    api: "PlacementSlot extends Resource (.tres files at res://assets/data/loft/[slot_id].tres)"
+    not: "JSON files — Array[StringName] adjacency lists and enum types are cumbersome in JSON; Inspector is more helpful for authoring the adjacency graph"
+    adr: docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    reason: "PlacementSlot contains Inspector-native types (enum dropdowns, Array[StringName] adjacency, Vector2 implicit via prominence). Authored once per loft layout — very low edit frequency. Second .tres content exception after LocationDefinition (ADR-0006). All other authored content (dialogue, NPCs, artworks) remains JSON."
+    referenced_by:
+      - docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - purpose: wall_arrangement_manager_instantiation
+    status: active
+    api: "WallArrangementManager as Autoload #7 (SaveSystem#1 → SceneActManager#2 → ArtworkCatalog#3 → DialogueManager#4 → LocationManager#5 → ShowOutcomeManager#6 → WallArrangementManager#7)"
+    not: "Scene node (unlike NpcSystem) — WallArrangementManager is called by Show Outcome and UI System; Autoload access is safer than group lookup across scene boundaries"
+    adr: docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    reason: "WallArrangementManager calls SaveSystem.register_serializer() in _ready() — safe at position 7. Autoload is correct here because callers (Show Outcome, UI) benefit from direct singleton access and WallArrangementManager's ordering concern (after ArtworkCatalog #3) does not apply to scene nodes."
+    referenced_by:
+      - docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - purpose: loft_reaction_base_class
+    status: active
+    api: "LoftReaction, LoftReactionCondition, ArrangementClue, ClueSlotCondition — all extends RefCounted (JSON-loaded)"
+    not: "extends Resource — would require Godot Inspector authoring; these classes live inside CharacterDefinition and ArtworkItem which are JSON-loaded (ADR-0004, ADR-0005). Their container format dictates their base class."
+    adr: docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    reason: "ADR-0004 established CharacterDefinition as JSON-loaded (extends RefCounted). LoftReaction is embedded in CharacterDefinition — it must follow the same convention. ArrangementClue is embedded in ArtworkItem (ADR-0005, also JSON-loaded RefCounted). Changing to Resource would require breaking ADR-0004 and ADR-0005's JSON convention."
+    referenced_by:
+      - docs/architecture/adr-0007-loft-wall-arrangement-system.md
+    added: 2026-05-25
+    revised: ""
+
 # Example:
 #
 # api_decisions:
@@ -599,6 +689,13 @@ forbidden_patterns:
     description: "No system may call ResourceLoader.load() on individual LocationDefinition .tres files directly. All location data access goes through LocationManager Autoload (get_location, get_available_locations, is_location_available, etc.). No system re-implements LOC-1 availability logic."
     why: "Direct .tres access bypasses the location registry, LOC-1 availability filtering, and the session-visit tracking used by suppress_nameplate_on_return. Systems loading raw .tres files would get authored data without runtime state context."
     adr: docs/architecture/adr-0006-location-navigation-system.md
+    added: 2026-05-25
+
+  - pattern: direct_placement_slot_tres_access
+    status: active
+    description: "No system may call ResourceLoader.load() on individual PlacementSlot .tres files directly. All placement slot access goes through WallArrangementManager Autoload (get_slot, get_slot_for_artwork, get_placement_state). No system writes PlacementSlot Layer B fields (current_artwork_id, hung_in_act) except WallArrangementManager."
+    why: "ResourceLoader caches .tres objects — a direct load call returns the same in-memory object already managed by WallArrangementManager. Any code that holds a direct reference and mutates Layer B fields corrupts WallArrangementManager's placement state silently. All slot access must go through the manager."
+    adr: docs/architecture/adr-0007-loft-wall-arrangement-system.md
     added: 2026-05-25
 
 # Example:

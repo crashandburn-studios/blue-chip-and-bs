@@ -47,10 +47,9 @@
 - [x] ADR-0004: NPC/Character System Architecture — Proposed ✅ (2026-05-25)
 - [x] ADR-0005: Artwork System Architecture — Proposed ✅ (2026-05-25)
 - [x] ADR-0006: Location/Navigation System Architecture — Proposed ✅ (2026-05-25)
+- [x] ADR-0007: Loft/Wall Arrangement System Architecture — Proposed ✅ (2026-05-25)
 
 ### Remaining pre-implementation tasks
-- [ ] Write ADR-0006: Location/Navigation System Architecture
-- [ ] Write ADR-0007: Loft/Wall Arrangement System Architecture
 - [ ] Write ADR-0008: Show Outcome System Architecture
 - [ ] Write ADR-0009: UI System Architecture
 - [ ] Create `production/milestones/technical-setup.md`
@@ -58,10 +57,9 @@
 
 ## Next Step
 
-Foundation + Core ADRs written (0003–0006). Next: Feature layer ADRs.
+Foundation + Core + ADR-0007 (Feature) written (0003–0007). Two Feature ADRs remain.
 
 Recommended sequence:
-1. `/architecture-decision` — "Loft/Wall Arrangement System Architecture" (ADR-0007)
-2. `/architecture-decision` — "Show Outcome System Architecture" (ADR-0008)
-3. `/architecture-decision` — "UI System Architecture" (ADR-0009) — HIGH risk (dual-focus Godot 4.7)
-4. `/sprint-plan` Technical Setup Sprint 1 once all ADRs are written
+1. `/architecture-decision` — "Show Outcome System Architecture" (ADR-0008)
+2. `/architecture-decision` — "UI System Architecture" (ADR-0009) — HIGH risk (dual-focus Godot 4.7)
+3. `/sprint-plan` Technical Setup Sprint 1 once all ADRs are written
