@@ -5,44 +5,44 @@
 
 ## Engine & Language
 
-- **Engine**: Godot 4.7 (target — feature-complete beta, ~June 2026 final; see docs/engine-reference/godot/VERSION.md)
-- **Language**: GDScript
-- **Rendering**: Godot 2D renderer (CanvasItem / CanvasLayer)
-- **Physics**: Godot 2D physics (static bodies + Area2D triggers only — no simulation needed)
+- **Engine**: [TO BE CONFIGURED — run /setup-engine]
+- **Language**: [TO BE CONFIGURED]
+- **Rendering**: [TO BE CONFIGURED]
+- **Physics**: [TO BE CONFIGURED]
 
 ## Input & Platform
 
 <!-- Written by /setup-engine. Read by /ux-design, /ux-review, /test-setup, /team-ui, and /dev-story -->
 <!-- to scope interaction specs, test helpers, and implementation to the correct input methods. -->
 
-- **Target Platforms**: PC (Steam), possibly Mac
-- **Input Methods**: Keyboard/Mouse
-- **Primary Input**: Mouse (point-and-click)
-- **Gamepad Support**: Partial (menu and dialogue navigation only)
-- **Touch Support**: None
-- **Platform Notes**: All UI must be navigable without hover-only interactions. Dialogue choices must be clearly clickable targets with sufficient hit area.
+- **Target Platforms**: [TO BE CONFIGURED — e.g., PC, Console, Mobile, Web]
+- **Input Methods**: [TO BE CONFIGURED — e.g., Keyboard/Mouse, Gamepad, Touch, Mixed]
+- **Primary Input**: [TO BE CONFIGURED — the dominant input for this game]
+- **Gamepad Support**: [TO BE CONFIGURED — Full / Partial / None]
+- **Touch Support**: [TO BE CONFIGURED — Full / Partial / None]
+- **Platform Notes**: [TO BE CONFIGURED — any platform-specific UX constraints]
 
 ## Naming Conventions
 
-- **Classes**: PascalCase (e.g., `DialogueManager`, `ArtworkItem`)
-- **Variables/Functions**: snake_case (e.g., `move_speed`, `get_current_artist`)
-- **Signals**: snake_case past tense (e.g., `dialogue_completed`, `artwork_acquired`)
-- **Files**: snake_case matching class (e.g., `dialogue_manager.gd`)
-- **Scenes/Prefabs**: PascalCase matching root node (e.g., `DialogueManager.tscn`, `LoftRoom.tscn`)
-- **Constants**: UPPER_SNAKE_CASE (e.g., `MAX_REPUTATION`, `BASE_CASH_START`)
+- **Classes**: [TO BE CONFIGURED]
+- **Variables**: [TO BE CONFIGURED]
+- **Signals/Events**: [TO BE CONFIGURED]
+- **Files**: [TO BE CONFIGURED]
+- **Scenes/Prefabs**: [TO BE CONFIGURED]
+- **Constants**: [TO BE CONFIGURED]
 
 ## Performance Budgets
 
-- **Target Framerate**: 60 fps
-- **Frame Budget**: 16.6 ms
-- **Draw Calls**: ≤ 1000 per frame (2D — well within budget for this art style)
-- **Memory Ceiling**: 512 MB
+- **Target Framerate**: [TO BE CONFIGURED]
+- **Frame Budget**: [TO BE CONFIGURED]
+- **Draw Calls**: [TO BE CONFIGURED]
+- **Memory Ceiling**: [TO BE CONFIGURED]
 
 ## Testing
 
-- **Framework**: GUT (Godot Unit Testing) — addon
-- **Minimum Coverage**: Core systems (reputation scoring, dialogue branching, show outcome resolution)
-- **Required Tests**: Reputation system logic, dialogue state machine, show outcome formulas
+- **Framework**: [TO BE CONFIGURED]
+- **Minimum Coverage**: [TO BE CONFIGURED]
+- **Required Tests**: Balance formulas, gameplay systems, networking (if applicable)
 
 ## Forbidden Patterns
 
@@ -51,8 +51,8 @@
 
 ## Allowed Libraries / Addons
 
-<!-- Only add a library here when it is actively being integrated, not speculatively -->
-- **GUT** (Godot Unit Testing) — test framework addon
+<!-- Add approved third-party dependencies here -->
+- [None configured yet — add as dependencies are approved]
 
 ## Architecture Decisions Log
 
@@ -65,22 +65,23 @@
 <!-- Read by /code-review, /architecture-decision, /architecture-review, and team skills -->
 <!-- to know which specialist to spawn for engine-specific validation. -->
 
-- **Primary**: godot-specialist
-- **Language/Code Specialist**: godot-gdscript-specialist (all .gd files)
-- **Shader Specialist**: godot-shader-specialist (.gdshader files, VisualShader resources)
-- **UI Specialist**: godot-specialist (primary covers all UI — no dedicated UI specialist)
-- **Additional Specialists**: godot-gdextension-specialist (GDExtension / native C++ bindings only)
-- **Routing Notes**: Invoke primary for architecture decisions, ADR validation, and cross-cutting code review. Invoke GDScript specialist for code quality, signal architecture, static typing enforcement, and GDScript idioms. Invoke shader specialist for material design and shader code. Invoke GDExtension specialist only when native extensions are involved.
+- **Primary**: [TO BE CONFIGURED — run /setup-engine]
+- **Language/Code Specialist**: [TO BE CONFIGURED]
+- **Shader Specialist**: [TO BE CONFIGURED]
+- **UI Specialist**: [TO BE CONFIGURED]
+- **Additional Specialists**: [TO BE CONFIGURED]
+- **Routing Notes**: [TO BE CONFIGURED]
 
 ### File Extension Routing
 
 <!-- Skills use this table to select the right specialist per file type. -->
+<!-- If a row says [TO BE CONFIGURED], fall back to Primary for that file type. -->
 
 | File Extension / Type | Specialist to Spawn |
 |-----------------------|---------------------|
-| Game code (.gd files) | godot-gdscript-specialist |
-| Shader / material files (.gdshader, VisualShader) | godot-shader-specialist |
-| UI / screen files (Control nodes, CanvasLayer) | godot-specialist |
-| Scene / prefab / level files (.tscn, .tres) | godot-specialist |
-| Native extension / plugin files (.gdextension, C++) | godot-gdextension-specialist |
-| General architecture review | godot-specialist |
+| Game code (primary language) | [TO BE CONFIGURED] |
+| Shader / material files | [TO BE CONFIGURED] |
+| UI / screen files | [TO BE CONFIGURED] |
+| Scene / prefab / level files | [TO BE CONFIGURED] |
+| Native extension / plugin files | [TO BE CONFIGURED] |
+| General architecture review | Primary |
