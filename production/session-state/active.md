@@ -44,9 +44,10 @@
 - [x] Master Architecture Document — `docs/architecture/architecture.md` ✅
 - [x] ADR-0001 + ADR-0002 engine stamp 4.6 → 4.7 ✅
 - [x] ADR-0003: Scene/Act System Architecture — Proposed ✅ (2026-05-24)
+- [x] ADR-0004: NPC/Character System Architecture — Proposed ✅ (2026-05-25)
 
 ### Remaining pre-implementation tasks
-- [ ] Write ADR-0004: NPC/Character System Architecture
+- [ ] Write ADR-0005: Artwork System Architecture
 - [ ] Write ADR-0005: Artwork System Architecture
 - [ ] Write ADR-0006: Location/Navigation System Architecture
 - [ ] Write ADR-0007: Loft/Wall Arrangement System Architecture

@@ -89,6 +89,28 @@ state_ownership:
     added: 2026-05-24
     revised: ""
 
+  - state: character_catalog
+    status: active
+    owner_system: npc-system
+    adr: docs/architecture/adr-0004-npc-character-system.md
+    interface: "NpcSystem (root scene node in 'npc_system' group). Read via get_character(npc_id), get_character_location(npc_id, act), get_characters_at_location(location_id, act), is_valid_npc_id(npc_id), is_character_departed(npc_id), get_characters_by_role(role). No system reads character JSON files directly."
+    write_access: npc-system-only
+    referenced_by:
+      - docs/architecture/adr-0004-npc-character-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - state: npc_departure_state
+    status: active
+    owner_system: npc-system
+    adr: docs/architecture/adr-0004-npc-character-system.md
+    interface: "NpcSystem.is_character_departed(npc_id: String) -> bool (read-only query). Runtime write via NpcSystem.set_permanently_departed(npc_id) — called by save/load deserializer ONLY. No gameplay code calls set_permanently_departed()."
+    write_access: npc-system-only
+    referenced_by:
+      - docs/architecture/adr-0004-npc-character-system.md
+    added: 2026-05-25
+    revised: ""
+
 # Example:
 #
 # state_ownership:
@@ -195,6 +217,39 @@ interfaces:
     added: 2026-05-24
     revised: ""
 
+  - contract: character_catalog_access
+    status: active
+    pattern: direct_call
+    producer: npc-system
+    consumers:
+      - dialogue-system
+      - location-navigation-system
+      - artwork-system
+      - acquisition-system
+      - show-outcome-system
+      - loft-wall-system
+    adr: docs/architecture/adr-0004-npc-character-system.md
+    signal_signature: "get_character(npc_id: String) -> CharacterDefinition / get_character_location(npc_id: String, act: int) -> String / get_characters_at_location(location_id: String, act: int) -> Array[String] / is_valid_npc_id(npc_id: String) -> bool / is_character_departed(npc_id: String) -> bool / get_characters_by_role(role: String) -> Array[CharacterDefinition]"
+    notes: "All character data access goes through NpcSystem public API. NpcSystem is a root scene node in the 'npc_system' group. Subscribers connect to character_definition_reloaded via deferred group lookup (await get_tree().process_frame before connecting)."
+    referenced_by:
+      - docs/architecture/adr-0004-npc-character-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - contract: character_definition_reloaded
+    status: active
+    pattern: signal
+    producer: npc-system
+    consumers:
+      - dialogue-system
+    adr: docs/architecture/adr-0004-npc-character-system.md
+    signal_signature: "character_definition_reloaded(npc_id: String)"
+    notes: "Emitted after each catalog entry is replaced at an act boundary. Dialogue System subscribes to reset interstitial_lines rotation indices (GDD Rule 7.5). Connection via deferred group lookup is REQUIRED — direct signal connection at _ready() time will fail because NpcSystem._ready() may not have run yet."
+    referenced_by:
+      - docs/architecture/adr-0004-npc-character-system.md
+    added: 2026-05-25
+    revised: ""
+
 # Example:
 #
 # interfaces:
@@ -287,6 +342,28 @@ api_decisions:
     added: 2026-05-24
     revised: ""
 
+  - purpose: character_definition_base_class
+    status: active
+    api: "class_name CharacterDefinition extends RefCounted"
+    not: "extends Object (no reference counting — unsafe for EC-15), extends Resource (conventional for .tres files, not JSON-populated data)"
+    adr: docs/architecture/adr-0004-npc-character-system.md
+    reason: "RefCounted gives reference stability at act-boundary catalog swaps (GDD EC-15). When the catalog entry is replaced, in-flight callers retain a valid reference to the old definition. extends Object would allow the object to be freed while callers still hold it."
+    referenced_by:
+      - docs/architecture/adr-0004-npc-character-system.md
+    added: 2026-05-25
+    revised: ""
+
+  - purpose: npc_system_instantiation
+    status: active
+    api: "NpcSystem as root scene node in 'npc_system' group"
+    not: "Autoload singleton — would require SaveSystem to be listed before NpcSystem in Project Settings Autoloads"
+    adr: docs/architecture/adr-0004-npc-character-system.md
+    reason: "NpcSystem calls SaveSystem.register_serializer() in _ready(). Scene node _ready() fires after all Autoloads are initialized, eliminating the ordering dependency. Autoload ordering is a project-settings dependency that breaks silently on reorder."
+    referenced_by:
+      - docs/architecture/adr-0004-npc-character-system.md
+    added: 2026-05-25
+    revised: ""
+
 # Example:
 #
 # api_decisions:
@@ -346,6 +423,13 @@ forbidden_patterns:
     why: "Direct scene changes bypass the save-then-transition ordering (GDD Rule 4, ADR-0002). A direct call would change the scene before saving, risking save state loss on force-quit mid-transition."
     adr: docs/architecture/adr-0003-scene-act-system.md
     added: 2026-05-24
+
+  - pattern: direct_character_json_access
+    status: active
+    description: "No system may read character definition files (assets/data/characters/[npc_id].json or act variants) directly via FileAccess or JSON.parse_string(). All character data access goes through NpcSystem public API (get_character, get_character_location, etc.)."
+    why: "Direct JSON access bypasses the catalog load-time normalization, act-variant shallow merge, character_definition_reloaded signal, and departure state checks. Systems reading raw JSON would get stale or incomplete data after act boundaries."
+    adr: docs/architecture/adr-0004-npc-character-system.md
+    added: 2026-05-25
 
 # Example:
 #
