@@ -1,7 +1,7 @@
 # ADR-0004: NPC/Character System Architecture
 
 ## Status
-Proposed
+Accepted
 
 ## Date
 2026-05-25

@@ -1,7 +1,7 @@
 # ADR-0005: Artwork System Architecture
 
 ## Status
-Proposed
+Accepted
 
 ## Date
 2026-05-25

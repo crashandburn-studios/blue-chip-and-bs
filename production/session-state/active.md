@@ -81,9 +81,9 @@ Recommended sequence:
 
 Resolve in order:
 1. ~~Amend ADR-0003 with the 5 additive APIs from CONFLICT-2; re-promote to Accepted~~ ✅ 2026-05-25
-2. Update ADR-0002 + architecture.md with the new serializer key set from CONFLICT-1
-3. Reconcile method name in ADR-0007 + ADR-0008 (CONFLICT-3)
-4. Fix ADR-0009 scene-load model (CONFLICT-5: SceneContainer pattern); update main.tscn design
+2. ~~Update ADR-0002 + architecture.md with the new serializer key set from CONFLICT-1~~ ✅ 2026-05-26
+3. ~~Reconcile method name in ADR-0007 + ADR-0008 (CONFLICT-3)~~ ✅ 2026-05-26
+4. ~~Fix ADR-0009 scene-load model (CONFLICT-5: SceneContainer pattern); update main.tscn design~~ ✅ 2026-05-26
 5. Re-run `/architecture-review consistency` to verify drift is closed
-6. Promote ADRs 0003..0009 to Accepted
+6. ~~Promote ADRs 0003..0009 to Accepted~~ ✅ 2026-05-26
 7. Run `/gate-check pre-production`

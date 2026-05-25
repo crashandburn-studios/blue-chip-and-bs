@@ -5,6 +5,7 @@ Accepted
 
 ## Date
 2026-05-24 (updated from Proposed; GDD approved same date — reflects game_initialized signal, all 5 save triggers, GameCoordinator post-load cleanup, full serializer key set; engine stamp updated 4.6 → 4.7 same date — 4.7 is backward-compatible, no API changes)
+Updated: 2026-05-25 — Serializer key set corrected to 8 keys matching the per-ADR ownership model. Old 6-key set (`navigation`, `artwork_state`, single `show_interest_state`) replaced with: `location_manager` (ADR-0006), `artwork_catalog` (ADR-0005), `wall_arrangement` (ADR-0007), `show_outcome` + `show_interest_state` (ADR-0008). Resolves CONFLICT-1 from architecture-review-2026-05-25.
 
 ## Engine Compatibility
 
@@ -32,7 +33,7 @@ Accepted
 `DialogueMemory` (ADR-0001) must persist NPC trust, flags, session results, and `world_state` across play sessions. No save mechanism exists yet. Future systems (Reputation, Player Economy) will also need persistence — the save system must be extensible without requiring changes to itself when new systems are added.
 
 ### Constraints
-- Godot 4.6 / GDScript only
+- Godot 4.7 / GDScript only
 - Single save slot — story game with one continuous playthrough
 - Auto-save only — no manual save UI required at this stage
 - `DialogueMemory.serialize()` / `deserialize()` interface is fixed (ADR-0001); must be consumed as-is
@@ -255,9 +256,10 @@ func _show_is_active() -> bool:
 | `save-load.md` | Post-load cleanup before systems go IDLE (EC-SAVE-10) | `GameCoordinator` connects to `load_completed`; calls four named cleanup methods in fixed order |
 | `npc-character.md` | `is_permanently_departed` and runtime-divergent NPC fields persist across sessions | `npc_state` serializer key; authored `CharacterDefinition` fields are not saved — re-read on load |
 | `scene-act.md` | `current_act` and `bark_rotation` cursors persist across sessions | `scene_act` serializer key; `SceneActManager` emits `scene_transition_requested` (a save trigger) |
-| `location-navigation.md` | `current_location_id` persists across sessions | `navigation` serializer key |
-| `loft-wall.md` | Artwork `wall_slot_id` and ownership state persist; loft arrangement changes trigger save | `artwork_state` serializer key; `arrangement_changed` signal connected as a save trigger |
-| `show-outcome.md` | `show.interested.*` flags with creation-act metadata persist and expire correctly on load | `show_interest_state` serializer key; `act_show_completed` signal is the primary show-night save trigger; EC-SAVE-10 step 1 handles expiry cleanup |
+| `location-navigation.md` | `current_location_id` persists across sessions | `location_manager` serializer key (ADR-0006); renamed from `navigation` in CONFLICT-1 resolution |
+| `artwork-system.md` | Artwork ownership and discovery state persist across sessions | `artwork_catalog` serializer key (ADR-0005, ArtworkCatalog Autoload) |
+| `loft-wall.md` | Wall slot layout (`wall_slot_id` assignments) persists; loft arrangement changes trigger save | `wall_arrangement` serializer key (ADR-0007, WallArrangementManager); renamed from `artwork_state` in CONFLICT-1 resolution; `arrangement_changed` signal connected as a save trigger |
+| `show-outcome.md` | `show.interested.*` flags with creation-act metadata persist and expire correctly on load | `show_interest_state` + `show_outcome` serializer keys (both registered by ShowOutcomeManager, ADR-0008); `act_show_completed` signal is the primary show-night save trigger; EC-SAVE-10 step 1 handles expiry cleanup |
 
 ## Performance Implications
 - **CPU**: Negligible — save is triggered at session exit (turn-based, not per-frame). JSON serialisation of a full NPC roster estimated < 5 ms.
@@ -276,7 +278,7 @@ if data["version"] < SAVE_VERSION:
 
 ## Validation Criteria
 - `SaveSystem.save_game()` returns `true` and `game.json` exists after a normal save
-- `SaveSystem.load_game()` round-trips all six serializer payloads (`dialogue_memory`, `scene_act`, `navigation`, `artwork_state`, `npc_state`, `show_interest_state`) correctly
+- `SaveSystem.load_game()` round-trips all eight serializer payloads (`dialogue_memory`, `scene_act`, `npc_state`, `artwork_catalog`, `location_manager`, `wall_arrangement`, `show_outcome`, `show_interest_state`) correctly
 - `change_scene_to_file()` is NOT called until `save_completed` has emitted after `scene_transition_requested`
 - `save_game()` is NOT called when `session_completed` or `arrangement_changed` fires while `ShowOutcomeManager` is in `HOSTING` or `RESOLVING` state
 - `save_game()` is called exactly once on `game_initialized(is_new_game: true)` and NOT called on `game_initialized(is_new_game: false)`

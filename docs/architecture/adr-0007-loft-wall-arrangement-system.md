@@ -1,10 +1,11 @@
 # ADR-0007: Loft / Wall Arrangement System Architecture
 
 ## Status
-Proposed
+Accepted
 
 ## Date
 2026-05-25
+Updated: 2026-05-26 — §Requirements: corrected stale `evaluate_arrangement_unlocks()` to `evaluate_loft_reactions(npc_id)` (matches §Key Interfaces). Resolves CONFLICT-3 from architecture-review-2026-05-25.
 
 ## Engine Compatibility
 
@@ -45,7 +46,7 @@ No ADR defines `PlacementSlot` schema, `WallArrangementManager` behavior, the da
 - Define `WallSnapshot` and `SnapshotEntry` as RefCounted classes
 - `WallArrangementManager` as Autoload #7: scan `res://assets/data/loft/` at startup; own `_slots: Dictionary[StringName, PlacementSlot]`
 - Implement `place_artwork()`, `remove_artwork()`, `can_place()`, `build_snapshot()`
-- Implement `evaluate_arrangement_unlocks()` for NPC visit handler
+- Implement `evaluate_loft_reactions(npc_id)` for NPC visit handler (handles both arrival reactions and arrangement-clue unlock evaluation in one pass)
 - Register `"wall_arrangement"` serializer with SaveSystem
 - Update `ArtworkItem.arrangement_clue` to typed `ArrangementClue` (ADR-0005 update)
 

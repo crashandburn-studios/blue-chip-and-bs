@@ -1,10 +1,11 @@
 # ADR-0009: UI System Architecture
 
 ## Status
-Proposed
+Accepted
 
 ## Date
 2026-05-25
+Updated: 2026-05-26 — CONFLICT-5 fix: eliminated `change_scene_to_file()` (destroys main.tscn including UIManager); replaced with SceneContainer pattern (`load() + instantiate() + add_child()` on a dedicated child Node of GameCoordinator). Architecture Diagram, GameCoordinator code, Constraints, Decision, Migration Plan, and Validation Criteria updated throughout. Also applied godot-specialist Findings S1 (MOUSE_FILTER_IGNORE language) and S2 (`_unhandled_input` / `gui_input` constraint). Resolves CONFLICT-5 from architecture-review-2026-05-25.
 
 ## Engine Compatibility
 
@@ -15,7 +16,7 @@ Proposed
 | **Knowledge Risk** | MEDIUM — Godot 4.4–4.7 post-LLM-cutoff |
 | **References Consulted** | `docs/engine-reference/godot/VERSION.md`, `docs/engine-reference/godot/modules/ui.md`, `docs/engine-reference/godot/modules/input.md`, `docs/engine-reference/godot/breaking-changes.md`, `docs/engine-reference/godot/deprecated-apis.md` |
 | **Post-Cutoff APIs Used** | Dual-focus system (4.6) — `grab_focus()` affects keyboard/gamepad focus only, not mouse hover (intentional for this game's partial gamepad support); Recursive `MOUSE_FILTER_IGNORE` propagation on `Control` nodes (4.5+, applied via root Control inside each CanvasLayer — `CanvasLayer` extends `Node` and does NOT have `mouse_filter`); `StyleBoxTexture` LCD batching flag (4.6.2 fix — no API change, safe to use); `RichTextLabel` drag selection (4.6.2 fix) |
-| **Verification Required** | (1) Confirm `mouse_filter = MOUSE_FILTER_IGNORE` set on the root `Control` (SemiDiegeticRoot / NonDiegeticRoot) inside a CanvasLayer recursively suppresses all child Controls in Godot 4.7 beta. Note: `mouse_filter` is a `Control` property only — do NOT set it on the `CanvasLayer` node itself (which extends `Node`). Test: click on InventoryPanel during TRANSITION state; confirm click is suppressed. (2) Confirm `grab_focus()` on first menu item correctly activates d-pad/keyboard navigation without affecting mouse hover state in Godot 4.7 MODAL screens. (3) Confirm UIManager (as child scene of GameCoordinator) survives `change_scene_to_file()` — verify no unexpected unload when game scenes load as siblings. |
+| **Verification Required** | (1) Confirm `mouse_filter = MOUSE_FILTER_IGNORE` set on the root `Control` (SemiDiegeticRoot / NonDiegeticRoot) inside a CanvasLayer suppresses GUI input dispatch to all child Controls in Godot 4.7 beta. Note: `mouse_filter` is a `Control` property only — do NOT set it on the `CanvasLayer` node itself (which extends `Node`). Test: click on InventoryPanel during TRANSITION state; confirm click is suppressed. (2) Confirm `grab_focus()` on first menu item correctly activates d-pad/keyboard navigation without affecting mouse hover state in Godot 4.7 MODAL screens. (3) Confirm SceneContainer pattern in Godot 4.7 beta: `load(path).instantiate()` then `add_child()` on SceneContainer correctly adds the game scene; `queue_free()` on the previous child does not affect GameCoordinator or UIManager. Verify with a loft → gallery → loft round-trip; confirm all UIManager CanvasLayer surfaces are untouched throughout. |
 
 ## ADR Dependencies
 
@@ -33,7 +34,7 @@ No ADR defines UIManager's architecture: its instantiation pattern (Autoload vs 
 
 ### Constraints
 - Godot 4.7 / GDScript
-- UIManager must persist across `change_scene_to_file()` calls — Autoloads cannot host CanvasLayer nodes that need to be in the scene tree; an Autoload cannot be a parent of CanvasLayer scene-tree nodes
+- UIManager must persist across all game scene swaps — it is a persistent child scene of GameCoordinator in `res://main.tscn`; game scenes load into SceneContainer (a sibling `Node` of UIManager under GameCoordinator) via `load() + instantiate() + add_child()`; `change_scene_to_file()` must NOT be used as it replaces `SceneTree.current_scene` (which is `main.tscn`), destroying GameCoordinator and UIManager; Autoloads cannot be parents of CanvasLayer nodes in the standard scene tree
 - Godot 4.6 dual-focus: `grab_focus()` affects keyboard/gamepad focus only; mouse hover focus is an independent system. Must not assume `grab_focus()` sets the mouse-highlighted element.
 - Mouse-primary controls; gamepad partial (menus and dialogue navigation only — Technical Preferences)
 - No persistent HUD (GDD Rule 1); all surfaces triggered and dismissed
@@ -47,14 +48,14 @@ No ADR defines UIManager's architecture: its instantiation pattern (Autoload vs 
 - Specify CanvasLayer hierarchy: 20 (semi-diegetic), 30 (non-diegetic), 35 (blot), 40 (save modals, ADR-0002), 50 (cursor)
 - Define input routing per UIState
 - Define dual-focus protocol for gamepad menu navigation (MODAL state entry)
-- Define blot transition two-condition gate: both `blot_mid_hold` AND `save_completed` required before `change_scene_to_file()`
+- Define blot transition two-condition gate: both `blot_mid_hold` AND `save_completed` required before scene swap via SceneContainer
 - Define `hotspot_suppression_changed(bool)` signal for HotspotController consumers
 
 ## Decision
 
-**GameCoordinator as persistent root node of `res://main.tscn`. UIManager as persistent child scene of GameCoordinator. CanvasLayer hierarchy (20/30/35/40/50) owned by UIManager, persists across `change_scene_to_file()` calls. UIState machine on UIManager. Input suppression via `mouse_filter = MOUSE_FILTER_IGNORE` recursive propagation (Godot 4.5+). Gamepad focus via `grab_focus()` on first focusable element on MODAL state entry (Godot 4.6 dual-focus — keyboard/gamepad focus only, intentional).**
+**GameCoordinator as persistent root node of `res://main.tscn`. UIManager as persistent child scene of GameCoordinator. CanvasLayer hierarchy (20/30/35/40/50) owned by UIManager, persists across all game scene swaps. Game scenes load into SceneContainer (an empty `Node` child of GameCoordinator, sibling to UIManager) via `load() + instantiate() + add_child()` — `change_scene_to_file()` is NOT used: it replaces `SceneTree.current_scene` (main.tscn), which would destroy GameCoordinator and UIManager. UIState machine on UIManager. Input suppression via `mouse_filter = MOUSE_FILTER_IGNORE` (Godot 4.5+ suppresses GUI input dispatch to the subtree). Gamepad focus via `grab_focus()` on first focusable element on MODAL state entry (Godot 4.6 dual-focus — keyboard/gamepad focus only, intentional).**
 
-All game scenes (loft, gallery, street, etc.) load as siblings of UIManager under GameCoordinator. UIManager and all CanvasLayer surfaces are never unloaded between scenes.
+All game scenes (loft, gallery, street, etc.) load as children of SceneContainer (a `Node` sibling of UIManager under GameCoordinator) via `load() + instantiate() + add_child()`. UIManager and all CanvasLayer surfaces are never unloaded between scenes.
 
 ### Architecture Diagram
 
@@ -82,8 +83,9 @@ res://main.tscn
         │     │     └── LoadFailedModal
         │     └── CanvasLayer 50 — CursorLayer
         │           └── CursorSprite
-        └── [active game scene — loads here via change_scene_to_file()]
-              └── HotspotController (connects to UIManager.hotspot_suppression_changed)
+        └── SceneContainer (empty Node; game scenes added here at runtime)
+              └── [active game scene — loaded via load() + instantiate() + add_child()]
+                    └── HotspotController (connects to UIManager.hotspot_suppression_changed)
 ```
 
 ### Key Interfaces — GameCoordinator
@@ -93,9 +95,10 @@ res://main.tscn
 class_name GameCoordinator
 extends Node
 
-@onready var _ui_manager: UIManager = %UIManager   # typed cached reference (WARN-3 fix)
+@onready var _ui_manager: UIManager = %UIManager         # typed cached reference (WARN-3 fix)
+@onready var _scene_container: Node = %SceneContainer    # empty Node child; game scenes load here
 
-var _pending_scene_path: String = ""   # must remain String (not StringName) — change_scene_to_file takes String
+var _pending_scene_path: String = ""   # res:// path (String not StringName — load() takes String)
 var _blot_mid_hold_reached: bool = false
 var _save_complete_for_transition: bool = false
 
@@ -127,10 +130,13 @@ func _try_complete_transition() -> void:
         return
     _blot_mid_hold_reached = false
     _save_complete_for_transition = false
-    get_tree().change_scene_to_file(_pending_scene_path)
+    if _scene_container.get_child_count() > 0:
+        _scene_container.get_child(0).queue_free()
+    var next_scene: PackedScene = load(_pending_scene_path)
+    _scene_container.add_child(next_scene.instantiate())
     # SceneActManager.on_scene_loaded() is called from GameScene._ready() in the new scene
-    # (see Migration Plan — GameScene base class). This guarantees full initialization
-    # before on_scene_loaded() fires — no await needed, no fragile frame-timing assumption.
+    # (see Migration Plan — GameScene base class). UIManager and GameCoordinator remain
+    # in the scene tree — SceneContainer's child swaps, not current_scene.
 
 func _on_save_failed() -> void:
     _blot_mid_hold_reached = false
@@ -200,10 +206,13 @@ func _set_first_gamepad_focus(node: Node) -> void:
             return
         _set_first_gamepad_focus(child)
 
-# ── Input suppression (Godot 4.5+ recursive MOUSE_FILTER_IGNORE) ────────────
+# ── Input suppression (Godot 4.5+ MOUSE_FILTER_IGNORE subtree suppression) ──
 # mouse_filter is a Control property — set on the root Control of each CanvasLayer,
 # NOT on the CanvasLayer node itself (which extends Node and has no mouse_filter).
-# Godot 4.5+ recursive propagation: MOUSE_FILTER_IGNORE on a Control disables all children.
+# Godot 4.5+ suppresses GUI input dispatch to the subtree when the root Control has
+# MOUSE_FILTER_IGNORE — this is event-routing suppression at dispatch time, not a
+# property write-down to children. Note: _input()/_unhandled_input() on child nodes
+# are NOT suppressed — see §Risks (Finding S2) for the dismiss-on-click constraint.
 func _apply_input_routing(state: UIState) -> void:
     match state:
         UIState.TRANSITION:
@@ -296,7 +305,8 @@ func _apply_input_routing(state: UIState) -> void:
 - Hotspot outline suppression via signal requires each game scene's `HotspotController` to connect to `UIManager.hotspot_suppression_changed` on `_ready()`. Forgetting this connection in a new scene is a silent bug (hotspots remain active during DIALOGUE/TRANSITION/MODAL). Add a debug assertion in `UIManager._set_state()`: warn if entering DIALOGUE/TRANSITION/MODAL and `hotspot_suppression_changed` has no connections.
 
 ### Risks
-- **Recursive `MOUSE_FILTER_IGNORE` via root Control**: `mouse_filter` is a `Control` property — it does NOT exist on `CanvasLayer` (which extends `Node`). This ADR uses a root `Control` (SemiDiegeticRoot / NonDiegeticRoot) inside each CanvasLayer; `mouse_filter` is set on this root Control, relying on Godot 4.5+ recursive propagation to disable all children. If this propagation does not work as expected in Godot 4.7 beta, input routing must fall back to manually iterating all Control children and setting `mouse_filter` individually. Verify (Verification Required item 1) before writing input routing stories. Do NOT attempt to set `mouse_filter` on a `CanvasLayer` node — it will either fail to compile or be silently ignored.
+- **`MOUSE_FILTER_IGNORE` subtree suppression via root Control**: `mouse_filter` is a `Control` property — it does NOT exist on `CanvasLayer` (which extends `Node`). This ADR uses a root `Control` (SemiDiegeticRoot / NonDiegeticRoot) inside each CanvasLayer; `mouse_filter` is set on this root Control. Godot 4.5+ suppresses GUI mouse event dispatch to the Control's subtree (event-routing suppression, not a property write-down to children). If this suppression does not work as expected in Godot 4.7 beta, input routing must fall back to manually iterating all Control children and setting `mouse_filter` individually. Verify (Verification Required item 1) before writing input routing stories. Do NOT attempt to set `mouse_filter` on a `CanvasLayer` node — it will either fail to compile or be silently ignored.
+- **`_unhandled_input()` is NOT suppressed by `MOUSE_FILTER_IGNORE`** (Finding S2): `MOUSE_FILTER_IGNORE` suppresses GUI mouse event delivery through the Control propagation chain but does NOT suppress `_input()` or `_unhandled_input()` on child nodes. Any UI panel that uses `_unhandled_input()` for dismiss-on-click-outside logic will still fire during TRANSITION/MODAL/DIALOGUE states. **Constraint**: all dismiss-on-click-outside logic in UI panels must use the `gui_input` signal (which respects `mouse_filter`) rather than `_unhandled_input()` (which does not). Enforce in code review checklist and implementation stories for every dismissible panel.
 - **Dual-focus in MODAL screens**: If a game tester uses mouse AND gamepad simultaneously during a modal screen, the mouse-hovered item and the keyboard-focused item will differ visually. This is expected Godot 4.6 behavior (documented in engine reference). The game's partial-gamepad design means this is an edge case, not a primary interaction path. Document in QA test plan.
 - **blot_mid_hold / save_completed race condition**: In the normal path, `save_completed` fires before frame 14 (save is fast; blot is 0.58s). If a slow save (large world_state) pushes save_completed past frame 14, the `_blot_mid_hold_reached` flag will be true but `_save_complete_for_transition` will still be false — blot holds at frame 14 (mid-expand / no further animation) until save completes. This looks like a stutter. Performance budget for save must remain well under 0.5s (ADR-0002 target). Flag if exceeded.
 - **`abort_blot_transition()` from `save_failed`**: If `save_failed` fires after `blot_mid_hold` but before `_try_complete_transition` completes: the flags are reset, blot holds, SAVE_FAILED modal shows on Layer 40. Blot recedes on modal dismiss. Scene change does not happen. The originating scene is still active underneath the blot. Verify this path in EC-UI-09 test.
@@ -329,7 +339,9 @@ func _apply_input_routing(state: UIState) -> void:
 ## Migration Plan
 No existing UIManager code. New implementation in `src/ui/` and `src/core/game_coordinator.gd`. `res://main.tscn` is a new root scene. GameCoordinator explicitly formalizes what was previously an implicit "entry scene" assumption across ADR-0003 and ADR-0006.
 
-**GameScene base class** (required by BLOCK-2 fix):
+**`res://main.tscn` required structure**: GameCoordinator must have an empty `Node` child named `SceneContainer` with unique name `%SceneContainer`. GameCoordinator references it via `@onready var _scene_container: Node = %SceneContainer`. All game scenes (loft, gallery, street, etc.) load and unload as children of this node. **`change_scene_to_file()` must never be called from GameCoordinator** — it replaces `SceneTree.current_scene` (which is `main.tscn`), destroying GameCoordinator and UIManager silently.
+
+**GameScene base class** (required — `on_scene_loaded()` handshake):
 
 ```gdscript
 # src/core/game_scene.gd
@@ -338,9 +350,8 @@ extends Node2D
 
 func _ready() -> void:
     # Notify SceneActManager that this scene is fully initialized.
-    # Called instead of GameCoordinator doing `await get_tree().process_frame`
-    # after change_scene_to_file() — guarantees on_scene_loaded() fires only
-    # when the scene's _ready() hierarchy is complete.
+    # Called instead of GameCoordinator awaiting a frame after SceneContainer.add_child()
+    # — guarantees on_scene_loaded() fires only when the scene's _ready() tree is complete.
     SceneActManager.on_scene_loaded()
 ```
 
@@ -349,11 +360,11 @@ All game scenes (loft, gallery, street, etc.) must extend `GameScene` rather tha
 **SemiDiegeticRoot and NonDiegeticRoot Controls**: Each must be a full-viewport `Control` node (size = (1024, 768), anchors = full rect) set as the first and only direct child of its CanvasLayer. All CanvasLayer 20/30 surfaces are children of this root Control. `process_mode = PROCESS_MODE_ALWAYS` must be set on both roots.
 
 ## Validation Criteria
-- UIManager and all CanvasLayer surfaces survive `change_scene_to_file()` — verified by traveling between loft and a gallery scene; bark cards queue on Layer 20 in both scenes without reinitializing
+- UIManager and all CanvasLayer surfaces persist across game scene swaps — verified by traveling between loft and a gallery scene; bark cards queue on Layer 20 in both scenes without reinitializing (SceneContainer child swaps; GameCoordinator and UIManager are never freed)
 - `mouse_filter = MOUSE_FILTER_IGNORE` on CanvasLayer 20 prevents all click events on bark cards and nameplate during TRANSITION state — verified with a click-log test in a TRANSITION frame
 - `grab_focus()` in `enter_modal(TravelScreen)` activates keyboard navigation (Tab / arrow keys move focus between location cards) without any visible conflict when mouse also hovers over a card simultaneously (Godot 4.6 dual-focus verification)
 - Blot fires on every scene transition — no direct cuts in 5 consecutive travel sequences (AC-UI-11)
-- `change_scene_to_file()` fires after both blot frame 14 AND `save_completed` — verified via a synthetic slow-save test where `SaveSystem.save_game()` is delayed 1s; confirms blot holds at mid-expand and fires scene change only after both conditions
+- SceneContainer scene swap fires after both blot frame 14 AND `save_completed` — verified via a synthetic slow-save test where `SaveSystem.save_game()` is delayed 1s; confirms blot holds at mid-expand and `_try_complete_transition()` runs only after both conditions are true
 - `abort_blot_transition()` holds blot and shows SAVE_FAILED modal when `save_failed` emits at blot frame 10 (before mid-hold) and frame 16 (after mid-hold) — verified in both timing branches
 - `get_tree().paused = true` while Settings is open; all game scene processes paused; UIManager continues updating (PROCESS_MODE_ALWAYS confirmed)
 - Opening Settings during WORLD state returns to WORLD state with the same scene — no reload (AC-UI-39)

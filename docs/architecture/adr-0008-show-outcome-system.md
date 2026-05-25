@@ -1,10 +1,11 @@
 # ADR-0008: Show Outcome System Architecture
 
 ## Status
-Proposed
+Accepted
 
 ## Date
 2026-05-25
+Updated: 2026-05-26 — §Depends On and §Related Decisions: corrected ADR-0007 dependency to `build_snapshot() -> WallSnapshot` only; removed stale `evaluate_arrangement_unlocks(snap)` reference (ShowOutcomeManager never calls this — NPC arrival handler calls `evaluate_loft_reactions(npc_id)` directly). Resolves CONFLICT-3 from architecture-review-2026-05-25.
 
 ## Engine Compatibility
 
@@ -21,7 +22,7 @@ Proposed
 
 | Field | Value |
 |-------|-------|
-| **Depends On** | ADR-0001 — DialogueManager for crasher/negotiation/ghost-show dialogue encounters; ADR-0002 — `SaveSystem.register_serializer("show_outcome", ...)` and `register_serializer("show_interest_state", ...)`; ADR-0003 — `SceneActManager.get_current_act()`, `has_flag()`, `set_flag()`, `act_show_completed()`, `act_boundary_entered` signal; ADR-0004 — CharacterDefinition: `show_reactions: Array[ShowReaction]`, `trust_band_barks: Array[TrustBandBark]`, `decline_trust_threshold`, `conflicting_npcs`, `available_for_show_types`; ADR-0005 — ArtworkCatalog: `get_artwork()`, `get_owned_displayed()`, `mark_artwork_sold()` (additive); ADR-0006 — LocationManager: `current_location_id` for "Host a show" precondition; ADR-0007 — WallArrangementManager: `build_snapshot() -> WallSnapshot`, `evaluate_arrangement_unlocks(snap)`. |
+| **Depends On** | ADR-0001 — DialogueManager for crasher/negotiation/ghost-show dialogue encounters; ADR-0002 — `SaveSystem.register_serializer("show_outcome", ...)` and `register_serializer("show_interest_state", ...)`; ADR-0003 — `SceneActManager.get_current_act()`, `has_flag()`, `set_flag()`, `act_show_completed()`, `act_boundary_entered` signal; ADR-0004 — CharacterDefinition: `show_reactions: Array[ShowReaction]`, `trust_band_barks: Array[TrustBandBark]`, `decline_trust_threshold`, `conflicting_npcs`, `available_for_show_types`; ADR-0005 — ArtworkCatalog: `get_artwork()`, `get_owned_displayed()`, `mark_artwork_sold()` (additive); ADR-0006 — LocationManager: `current_location_id` for "Host a show" precondition; ADR-0007 — WallArrangementManager: `build_snapshot() -> WallSnapshot` (snapshot consumed by ShowOutcomeManager for all formula computation); `evaluate_loft_reactions(npc_id: StringName)` is called by the NPC arrival handler, not by ShowOutcomeManager. |
 | **Enables** | ADR-0009 (UI System) can now define show_night_started / featured_beat_started / show_resolved consumer interfaces |
 | **Blocks** | Show Outcome implementation stories; ghost show content authoring; show night dialogue encounter stories |
 | **Ordering Note** | ShowOutcomeManager is Autoload #6 (SaveSystem#1 → SceneActManager#2 → ArtworkCatalog#3 → DialogueManager#4 → LocationManager#5 → ShowOutcomeManager#6 → WallArrangementManager#7). ArtworkCatalog (#3) must be ready before ShowOutcomeManager (_ready()), so mark_artwork_sold() is safe to call in _ready() context. Both serializer keys registered in _ready() — safe because SaveSystem is #1. |
@@ -539,6 +540,6 @@ No existing Show Outcome code. New implementation in `src/core/`.
 - ADR-0004 — NpcSystem: `CharacterDefinition.show_reactions`, `trust_band_barks`, `decline_trust_threshold` (X-SO-1)
 - ADR-0005 — ArtworkCatalog: `mark_artwork_sold()` additive method; **update required**: add method to interface contract in registry and ADR-0005 text
 - ADR-0006 — LocationManager: `current_location_id` used in `can_host_show()` precondition
-- ADR-0007 — WallArrangementManager: `build_snapshot() -> WallSnapshot`, `evaluate_arrangement_unlocks()`, `WallSnapshot` / `SnapshotEntry` schema
+- ADR-0007 — WallArrangementManager: `build_snapshot() -> WallSnapshot`; `WallSnapshot` / `SnapshotEntry` schema defined there; correct NPC-arrival method is `evaluate_loft_reactions(npc_id)` (not `evaluate_arrangement_unlocks`) — called by NPC arrival handler, not by this system
 - ADR-0009 — UI System will consume `show_night_started`, `featured_beat_started`, `show_resolved` signals
 - `design/gdd/show-outcome.md` — full system specification; **GDD sync required**: Rule 9/10/AC-27a: "Writes ownership_state: SOLD" → "Calls ArtworkCatalog.mark_artwork_sold(artwork_id)"

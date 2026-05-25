@@ -1,7 +1,7 @@
 # ADR-0006: Location / Navigation System Architecture
 
 ## Status
-Proposed
+Accepted
 
 ## Date
 2026-05-25

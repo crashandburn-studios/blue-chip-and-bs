@@ -79,9 +79,10 @@
 2. `SceneActManager` — global world_state must be ready before others
 3. `ArtworkCatalog` — read-only; others may read on their `_ready()`
 4. `DialogueManager` — registers `dialogue_memory` serializer
-5. `LocationManager` — registers `navigation` serializer
-6. `ShowOutcomeManager` — registers `show_interest_state` serializer
-7. `WallArrangementManager` — registers `artwork_state` serializer (jointly with ArtworkCatalog)
+5. `ArtworkCatalog` — registers `artwork_catalog` serializer (ownership + discovery state)
+6. `LocationManager` — registers `location_manager` serializer
+7. `ShowOutcomeManager` — registers `show_outcome` + `show_interest_state` serializers (two keys)
+8. `WallArrangementManager` — registers `wall_arrangement` serializer (slot layout)
 
 **NpcSystem** and **GameCoordinator** are scene nodes in the root game scene (not Autoloads). NpcSystem registers the `npc_state` serializer in its `_ready()`, which runs after all Autoloads are ready and after GameCoordinator has connected signals.
 
@@ -114,7 +115,7 @@
 | | |
 |---|---|
 | **Owns** | `_catalog: Dictionary[String, ArtworkItem]`; all ArtworkItem runtime state fields (`ownership_state`, `discovery_state`, `wall_slot_id`, `hung_in_act`, `price_paid`, etc.) |
-| **Exposes** | `get_artwork(id: String) -> ArtworkItem`, `set_ownership_state(id, state)`, `set_discovery_state(id, state)` (called only by Acquisition System and Loft/Wall), `get_all_displayed() -> Array[ArtworkItem]`; serializer registration for `artwork_state` key |
+| **Exposes** | `get_artwork(id: String) -> ArtworkItem`, `set_ownership_state(id, state)`, `set_discovery_state(id, state)` (called only by Acquisition System and Loft/Wall), `get_all_displayed() -> Array[ArtworkItem]`; serializer registration for `artwork_catalog` key |
 | **Consumes** | SceneActManager (reads `current_act` for `hung_in_act` writes); SaveSystem (registers serializer) |
 | **Engine APIs** | `JSON.parse_string()`, `FileAccess.get_file_as_string()`, `RefCounted` (ArtworkItem as typed data class) |
 
@@ -287,10 +288,12 @@ ShowOutcomeManager.act_show_completed
   → serialize each registered key in order:
       "dialogue_memory"     ← DialogueMemory.serialize()
       "scene_act"           ← SceneActManager.serialize()
-      "navigation"          ← LocationManager.serialize()
-      "artwork_state"       ← ArtworkCatalog.serialize()
       "npc_state"           ← NpcSystem.serialize()
-      "show_interest_state" ← ShowOutcomeManager.serialize()
+      "artwork_catalog"     ← ArtworkCatalog.serialize()
+      "location_manager"    ← LocationManager.serialize()
+      "wall_arrangement"    ← WallArrangementManager.serialize()
+      "show_outcome"        ← ShowOutcomeManager.serialize() [part 1]
+      "show_interest_state" ← ShowOutcomeManager.serialize() [part 2]
   → JSON.stringify() → FileAccess.store_string() → atomic rename
   → save_completed.emit()
 ```
@@ -319,9 +322,10 @@ Game start → SaveSystem.load_game()
    SceneActManager     → loads ActDefinition .tres resources
    ArtworkCatalog      → loads artwork JSON catalog
    DialogueManager     → registers "dialogue_memory" serializer
-   LocationManager     → registers "navigation" serializer
-   ShowOutcomeManager  → registers "show_interest_state" serializer
-   WallArrangementManager → registers "artwork_state" serializer
+   ArtworkCatalog      → registers "artwork_catalog" serializer
+   LocationManager     → registers "location_manager" serializer
+   ShowOutcomeManager  → registers "show_outcome" + "show_interest_state" serializers
+   WallArrangementManager → registers "wall_arrangement" serializer
 
 2. Root game scene:
    GameCoordinator     → wires all save triggers and cleanup connections
