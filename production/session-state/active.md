@@ -55,15 +55,24 @@
 - [ ] Create `production/milestones/technical-setup.md`
 - [ ] Begin character visual profiles
 
-## Next Step — Pre-Production
+## Sprint 1 — Pre-Production ✅ 2026-05-29
 
-Stage: **Pre-Production**
+**Sprint**: Pre-Production Sprint 1 (2026-06-02 to 2026-06-13)
+**Goal**: Foundation layer — ArtworkCatalog, NpcSystem, SceneActManager, SaveLoadManager, main.tscn
+**Files**: `production/sprints/sprint-1.md`, `production/sprint-status.yaml`
+**Review mode**: lean (`production/review-mode.txt`)
 
-Recommended sequence:
-1. `/sprint-plan` — Pre-Production Sprint 1 (vertical slice planning)
-2. `/ux-design main-menu` — first key screen spec (required for Pre-Production → Production gate)
-3. Create `production/milestones/technical-setup.md` (historical record)
-4. Update CI `godot-version` in `.github/workflows/tests.yml` when Godot 4.7 final ships (~June 2026)
+## Sprint 1 QA Plan ✅ 2026-05-29
+
+**QA Plan**: `production/qa/qa-plan-sprint-1-2026-05-29.md`
+- ~52 tests total: 36 unit + 16 integration + manual checks for F1-S05/S07
+- Back-fill into story files deferred until `/create-epics layer: foundation` runs
+
+## Immediate Next Steps
+
+1. **`/create-epics layer: foundation`** — creates `production/epics/foundation-epic.md` + story files (F1-S06); then re-run `/qa-plan sprint` with back-fill to populate test specs into story files
+2. **`/dev-story production/stories/foundation/f1-s01-artwork-catalog.md`** — begin F1-S01 after epics exist
+3. Update CI `godot-version` in `.github/workflows/tests.yml` when Godot 4.7 final ships (~June 2026)
 
 ## Session Extract — /architecture-review 2026-05-25
 - Verdict: **CONCERNS** — structurally complete but 4 blocking cross-ADR conflicts must be resolved before any Proposed ADR can be promoted to Accepted
