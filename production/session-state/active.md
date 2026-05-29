@@ -96,11 +96,12 @@ AC-ART-010 formally deferred to Feature layer (requires NpcSystem + ShowOutcomeM
 
 ## Immediate Next Steps
 
-1. **`/dev-story production/epics/save-load-system/story-001-save-system-autoload-and-serializer-pattern.md`** — SaveSystem first (all others depend on it)
-2. Then in parallel-capable order: artwork-system/story-001 + npc-character-system/story-001 + scene-act-system/story-001
-3. Complete artwork-system/story-002 + npc-character-system/story-002 + scene-act-system/story-002
-4. Finally: game-coordinator/story-001 (blocked by all above)
-5. Update CI `godot-version` in `.github/workflows/tests.yml` when Godot 4.7 final ships (~June 2026)
+1. ~~`/dev-story production/epics/save-load-system/story-001-save-system-autoload-and-serializer-pattern.md`~~ ✅ Implementation complete 2026-05-29
+2. Run `/code-review src/core/save_system.gd tests/integration/save_load/save_load_manager_test.gd` then `/story-done production/epics/save-load-system/story-001-save-system-autoload-and-serializer-pattern.md`
+3. Then in parallel-capable order: artwork-system/story-001 + npc-character-system/story-001 + scene-act-system/story-001
+4. Complete artwork-system/story-002 + npc-character-system/story-002 + scene-act-system/story-002
+5. Finally: game-coordinator/story-001 (blocked by all above)
+6. Update CI `godot-version` in `.github/workflows/tests.yml` when Godot 4.7 final ships (~June 2026)
 
 ## Session Extract — /architecture-review 2026-05-25
 - Verdict: **CONCERNS** — structurally complete but 4 blocking cross-ADR conflicts must be resolved before any Proposed ADR can be promoted to Accepted
@@ -160,3 +161,16 @@ Report: `production/gate-checks/2026-05-29-technical-setup-to-pre-production-PAS
   - CONFLICT-7: ADR-0005 `arrangement_clue` still untyped after ADR-0007 landed → AMENDED to `arrangement_clue: ArrangementClue = null`
   - CONFLICT-4 (carry-over, non-blocking): architecture.md has duplicate ArtworkCatalog at Autoload positions #3 and #5 (introduced during CONFLICT-1 fix); plus pre-existing stale API surface and ADR Audit tables. Documentation cleanup; not implementation-blocking.
 - Report: `docs/architecture/architecture-review-2026-05-26.md`
+
+## Session Extract — /dev-story 2026-05-29
+- Story: `production/epics/save-load-system/story-001-save-system-autoload-and-serializer-pattern.md` — SaveSystem Autoload + Atomic Write + Serializer Registration Pattern
+- Files changed: `src/core/save_system.gd` (created), `tests/integration/save_load/save_load_manager_test.gd` (created), `project.godot` (autoload added)
+- Test written: `tests/integration/save_load/save_load_manager_test.gd` — 9 GdUnit4 integration tests (all 9 QA plan test names present)
+- Blockers: None — tests 6 and 8 have documented GdUnit4 limitations (assert() interception, store_string(false) simulation); both are manual QA requirements
+- Next: F1-S01 (artwork-system/story-001), F1-S02 (npc-character-system/story-001), F1-S03 (scene-act-system/story-001) — can run in parallel
+
+## Session Extract — /story-done 2026-05-30
+- Verdict: COMPLETE WITH NOTES
+- Story: `production/epics/save-load-system/story-001-save-system-autoload-and-serializer-pattern.md` — SaveSystem Autoload + Atomic Write + Serializer Registration Pattern
+- Tech debt logged: None
+- Next recommended: F1-S01 artwork-system/story-001-artwork-item-data-model.md (parallel-capable with F1-S02, F1-S03)

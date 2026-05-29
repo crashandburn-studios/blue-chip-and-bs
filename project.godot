@@ -24,6 +24,10 @@ window/size/window_height_override=1200
 window/stretch/mode="canvas_items"
 window/stretch/scale_mode="viewport"
 
+[autoload]
+
+SaveSystem="*res://src/core/save_system.gd"
+
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0

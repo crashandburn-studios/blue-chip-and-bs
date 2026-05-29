@@ -1,12 +1,12 @@
 # Story 001: SaveSystem Autoload + Atomic Write + Serializer Registration Pattern
 
 > **Epic**: Save/Load System
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Foundation
 > **Type**: Integration
 > **Estimate**: ~3-4 hours
 > **Manifest Version**: N/A — control manifest not yet created (pre-implementation)
-> **Last Updated**: 2026-05-29
+> **Last Updated**: 2026-05-30
 
 ## Context
 
@@ -152,7 +152,7 @@
 **Required evidence**:
 - `tests/integration/save_load/save_load_manager_test.gd` — all 9 named tests must exist and pass
 
-**Status**: [ ] Not yet created
+**Status**: [x] Created — `tests/integration/save_load/save_load_manager_test.gd` (9 GdUnit4 integration tests)
 
 ---
 
@@ -160,3 +160,12 @@
 
 - Depends on: None (SaveSystem is the first Autoload — no dependencies within Foundation)
 - Unlocks: All other Foundation stories that call `register_serializer()` (F1-S01 Story 002, F1-S02 Story 002, F1-S03 Story 002); F1-S05 GameCoordinator wiring
+
+---
+
+## Completion Notes
+**Completed**: 2026-05-30
+**Criteria**: 13/15 covered; 1 deferred (TR-SAVE-006 → F1-S05 GameCoordinator, correctly Out of Scope); 2 advisory manual QA
+**Deviations**: None — implementation follows ADR-0002 exactly; zero get_node() calls confirmed
+**Test Evidence**: Integration test at `tests/integration/save_load/save_load_manager_test.gd` — 9 test functions; tests 6 (duplicate assert) and 8 (store_string false) require manual QA on constrained hardware
+**Code Review**: Complete — /code-review ran; 3 REQUIRED changes applied (make_dir_recursive error propagation, JSON parse type guard, path injection via get_base_dir())
