@@ -89,7 +89,7 @@ Resolve in order:
 7. ~~Amend ADR-0005 with `mark_artwork_sold()` (CONFLICT-6) + typed `arrangement_clue` (CONFLICT-7)~~ ✅ 2026-05-26
 8. ~~Re-run `/architecture-review consistency` one more time to confirm CONFLICT-6 is closed and no new drift was introduced~~ ✅ 2026-05-26 — **PASS** verdict; appended re-verification section to `architecture-review-2026-05-26.md`
 9. ~~(Non-blocking) Clean up `docs/architecture/architecture.md` per CONFLICT-4~~ ✅ 2026-05-26 — 12 edit groups applied: Document Status bumped to v2, Autoload Load Order fixed (duplicate ArtworkCatalog removed; 7 entries), all Module Ownership tables refreshed (SceneActManager / ArtworkCatalog / NpcSystem / GameCoordinator / LocationManager / WallArrangementManager / ShowOutcomeManager / UIManager), all API Boundaries blocks updated to match accepted ADR signatures (added UIManager block; removed rejected `set_ownership_state`/`set_discovery_state`; renamed `get_wall_snapshot` → `build_snapshot`, `host_show` → `begin_show`), ADR Audit table expanded from 2 ADRs to 9 with conflict resolution history, Required ADRs converted to historical record, all 5 Open Questions marked resolved with resolution citations
-10. Run `/test-setup` — required before gate-check (no tests/unit, tests/integration, or tests CI workflow exist)
+10. ~~Run `/test-setup`~~ ✅ 2026-05-29 — tests/ scaffolded (GdUnit4), .github/workflows/tests.yml created (CI pinned to Godot 4.6 pending 4.7 final)
 11. Run `/ux-design` — required before gate-check (no design/accessibility-requirements.md or design/ux/interaction-patterns.md exist)
 12. Run `/gate-check pre-production`
 
