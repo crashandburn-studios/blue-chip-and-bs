@@ -71,11 +71,11 @@ stories:
     name: "Foundation-layer epics in production/epics/"
     file: "production/stories/foundation/f1-s06-epics.md"
     priority: should-have
-    status: ready-for-dev
+    status: done
     owner: ""
     estimate_days: 0.5
     blocker: ""
-    completed: ""
+    completed: "2026-05-29"
 
   - id: "F1-S07"
     name: "LoftRoom.tscn placeholder scene"

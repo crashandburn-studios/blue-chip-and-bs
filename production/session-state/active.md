@@ -68,11 +68,24 @@
 - ~52 tests total: 36 unit + 16 integration + manual checks for F1-S05/S07
 - Back-fill into story files deferred until `/create-epics layer: foundation` runs
 
+## Foundation Epics ✅ 2026-05-29
+
+5 epics created:
+- `production/epics/artwork-system/EPIC.md` (ADR-0005, 5 TRs)
+- `production/epics/npc-character-system/EPIC.md` (ADR-0004, 7 TRs)
+- `production/epics/scene-act-system/EPIC.md` (ADR-0003, 9 TRs)
+- `production/epics/save-load-system/EPIC.md` (ADR-0002, 10 TRs)
+- `production/epics/game-coordinator/EPIC.md` (ADR-0009 §GameCoordinator)
+- `production/epics/index.md`
+- F1-S06 marked done in sprint-status.yaml
+
 ## Immediate Next Steps
 
-1. **`/create-epics layer: foundation`** — creates `production/epics/foundation-epic.md` + story files (F1-S06); then re-run `/qa-plan sprint` with back-fill to populate test specs into story files
-2. **`/dev-story production/stories/foundation/f1-s01-artwork-catalog.md`** — begin F1-S01 after epics exist
-3. Update CI `godot-version` in `.github/workflows/tests.yml` when Godot 4.7 final ships (~June 2026)
+1. **`/create-stories artwork-system`** — generates `production/stories/foundation/f1-s01-artwork-catalog.md` (and any sub-stories)
+2. Run for each epic: `npc-character-system`, `scene-act-system`, `save-load-system`, `game-coordinator`
+3. Re-run **`/qa-plan sprint`** with back-fill option to populate test specs into story files
+4. Then **`/dev-story production/stories/foundation/f1-s01-artwork-catalog.md`** to begin implementation
+5. Update CI `godot-version` in `.github/workflows/tests.yml` when Godot 4.7 final ships (~June 2026)
 
 ## Session Extract — /architecture-review 2026-05-25
 - Verdict: **CONCERNS** — structurally complete but 4 blocking cross-ADR conflicts must be resolved before any Proposed ADR can be promoted to Accepted
