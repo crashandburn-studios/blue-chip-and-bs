@@ -4,7 +4,7 @@
 > **GDD**: `design/gdd/npc-character.md`
 > **Architecture Module**: `NpcSystem` (root scene node — NOT Autoload) + `CharacterDefinition` (RefCounted)
 > **Status**: Ready
-> **Stories**: See below — run `/create-stories npc-character-system` to generate story files
+> **Stories**: 2 stories — see table below
 
 ## Overview
 
@@ -51,12 +51,13 @@ This epic is complete when:
 - Unit tests in `tests/unit/npc_system/` pass headlessly via GdUnit4
 - Integration test in `tests/integration/save_load/` passes
 
-## Sprint 1 Stories
+## Stories
 
-| ID | Story | Status |
-|----|-------|--------|
-| F1-S02 | `CharacterDefinition` (RefCounted) + `NpcSystem` scene node + seed `character_catalog.json` | ready-for-dev |
+| # | Story | Type | Status | ADR |
+|---|-------|------|--------|-----|
+| 001 | [CharacterDefinition Schema + Catalog Load + Availability Window Evaluation](story-001-character-definition-and-catalog-load.md) | Logic | Ready | ADR-0004 |
+| 002 | [Permanent Departure + Act-Boundary Reload + Serializer Registration](story-002-departure-act-reload-serializer.md) | Integration | Ready | ADR-0004 + ADR-0002 |
 
 ## Next Step
 
-Run `/create-stories npc-character-system` to generate the full story file for F1-S02.
+Run `/story-readiness production/epics/npc-character-system/story-001-character-definition-and-catalog-load.md` before starting Story 001, then `/dev-story` to begin implementation.

@@ -4,7 +4,7 @@
 > **GDD**: `design/gdd/save-load.md`
 > **Architecture Module**: `SaveSystem` (Autoload)
 > **Status**: Ready
-> **Stories**: See below — run `/create-stories save-load-system` to generate story files
+> **Stories**: 1 story — see table below
 
 ## Overview
 
@@ -55,12 +55,12 @@ This epic is complete when:
 - Integration tests in `tests/integration/save_load/` pass headlessly via GdUnit4
 - Code review confirms: SaveSystem has no `get_node()` call to any game system
 
-## Sprint 1 Stories
+## Stories
 
-| ID | Story | Status |
-|----|-------|--------|
-| F1-S04 | `SaveLoadManager` Autoload + `SaveData` resource + serializer registration pattern | ready-for-dev |
+| # | Story | Type | Status | ADR |
+|---|-------|------|--------|-----|
+| 001 | [SaveSystem Autoload + Atomic Write + Serializer Registration Pattern](story-001-save-system-autoload-and-serializer-pattern.md) | Integration | Ready | ADR-0002 |
 
 ## Next Step
 
-Run `/create-stories save-load-system` to generate the full story file for F1-S04.
+Run `/story-readiness production/epics/save-load-system/story-001-save-system-autoload-and-serializer-pattern.md` before starting, then `/dev-story` to begin implementation.

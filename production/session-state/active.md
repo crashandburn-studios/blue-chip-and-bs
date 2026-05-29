@@ -79,12 +79,27 @@
 - `production/epics/index.md`
 - F1-S06 marked done in sprint-status.yaml
 
+## Foundation Stories ✅ 2026-05-29
+
+All 5 Foundation epics have story files:
+
+| Epic | Stories | Path |
+|------|---------|------|
+| artwork-system | 2 | `production/epics/artwork-system/story-001/002-*.md` |
+| npc-character-system | 2 | `production/epics/npc-character-system/story-001/002-*.md` |
+| scene-act-system | 2 | `production/epics/scene-act-system/story-001/002-*.md` |
+| save-load-system | 1 | `production/epics/save-load-system/story-001-*.md` |
+| game-coordinator | 1 | `production/epics/game-coordinator/story-001-*.md` |
+
+QA plan test specs embedded from `qa-plan-sprint-1-2026-05-29.md`.
+AC-ART-010 formally deferred to Feature layer (requires NpcSystem + ShowOutcomeManager).
+
 ## Immediate Next Steps
 
-1. **`/create-stories artwork-system`** — generates `production/stories/foundation/f1-s01-artwork-catalog.md` (and any sub-stories)
-2. Run for each epic: `npc-character-system`, `scene-act-system`, `save-load-system`, `game-coordinator`
-3. Re-run **`/qa-plan sprint`** with back-fill option to populate test specs into story files
-4. Then **`/dev-story production/stories/foundation/f1-s01-artwork-catalog.md`** to begin implementation
+1. **`/dev-story production/epics/save-load-system/story-001-save-system-autoload-and-serializer-pattern.md`** — SaveSystem first (all others depend on it)
+2. Then in parallel-capable order: artwork-system/story-001 + npc-character-system/story-001 + scene-act-system/story-001
+3. Complete artwork-system/story-002 + npc-character-system/story-002 + scene-act-system/story-002
+4. Finally: game-coordinator/story-001 (blocked by all above)
 5. Update CI `godot-version` in `.github/workflows/tests.yml` when Godot 4.7 final ships (~June 2026)
 
 ## Session Extract — /architecture-review 2026-05-25

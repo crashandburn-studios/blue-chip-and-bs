@@ -4,7 +4,7 @@
 > **GDD**: `design/gdd/artwork-system.md`
 > **Architecture Module**: `ArtworkCatalog` (Autoload) + `ArtworkItem` (RefCounted)
 > **Status**: Ready
-> **Stories**: See below — run `/create-stories artwork-system` to generate story files
+> **Stories**: 2 stories — see table below
 
 ## Overview
 
@@ -51,12 +51,15 @@ This epic is complete when:
 - Integration test in `tests/integration/save_load/` passes
 - Code review confirms: no untyped Dictionary/Array declarations in production code
 
-## Sprint 1 Stories
+## Stories
 
-| ID | Story | Status |
-|----|-------|--------|
-| F1-S01 | `ArtworkItem` (RefCounted) + `ArtworkCatalog` Autoload + seed `artwork_catalog.json` | ready-for-dev |
+| # | Story | Type | Status | ADR |
+|---|-------|------|--------|-----|
+| 001 | [ArtworkItem Data Model + ArtworkCatalog Load API + Discovery State Gates](story-001-artwork-item-data-model.md) | Logic | Ready | ADR-0005 |
+| 002 | [Ownership State Machine + Curse System + Serializer Registration](story-002-artwork-catalog-state-and-serialization.md) | Integration | Ready | ADR-0005 + ADR-0002 |
+
+**AC-ART-010** (cursed artwork deniable NPC remark timing) — deferred to Feature layer sprint; requires NpcSystem + ShowOutcomeManager.
 
 ## Next Step
 
-Run `/create-stories artwork-system` to generate the full story file for F1-S01 (and any additional stories surfaced during breakdown).
+Run `/story-readiness production/epics/artwork-system/story-001-artwork-item-data-model.md` before starting Story 001, then `/dev-story` to begin implementation.

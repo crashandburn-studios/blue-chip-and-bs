@@ -4,7 +4,7 @@
 > **GDD**: None — pure architecture module
 > **Architecture Module**: `GameCoordinator` (root scene node) + `main.tscn` + `SceneContainer`
 > **Status**: Ready
-> **Stories**: See below — run `/create-stories game-coordinator` to generate story files
+> **Stories**: 1 story — see table below
 
 ## Overview
 
@@ -56,12 +56,12 @@ This epic is complete when:
 - Integration tests in `tests/integration/game_coordinator/` pass
 - Developer startup check documents: no `push_error` or assert failures on launch
 
-## Sprint 1 Stories
+## Stories
 
-| ID | Story | Status |
-|----|-------|--------|
-| F1-S05 | `main.tscn` + `GameCoordinator` root node + `SceneContainer` child setup | backlog (depends on F1-S01–S04) |
+| # | Story | Type | Status | ADR |
+|---|-------|------|--------|-----|
+| 001 | [main.tscn + GameCoordinator Root Node + SceneContainer Child Setup](story-001-main-scene-game-coordinator-scene-container.md) | Integration | Ready (blocked by F1-S01–S04) | ADR-0009 + ADR-0002 + ADR-0003 |
 
 ## Next Step
 
-Run `/create-stories game-coordinator` to generate the full story file for F1-S05.
+This story is blocked by F1-S01, F1-S02, F1-S03, and F1-S04. Implement all four Foundation Autoload stories first, then run `/story-readiness` on this story.

@@ -10,11 +10,11 @@
 
 | Epic | Slug | GDD | Architecture Module | Sprint | Status |
 |------|------|-----|---------------------|--------|--------|
-| Artwork System | `artwork-system` | `design/gdd/artwork-system.md` | `ArtworkCatalog` (Autoload) | Sprint 1 | Ready |
-| NPC/Character System | `npc-character-system` | `design/gdd/npc-character.md` | `NpcSystem` (root scene node) | Sprint 1 | Ready |
-| Scene/Act System | `scene-act-system` | `design/gdd/scene-act.md` | `SceneActManager` (Autoload) | Sprint 1 | Ready |
-| Save/Load System | `save-load-system` | `design/gdd/save-load.md` | `SaveSystem` (Autoload) | Sprint 1 | Ready |
-| Game Coordinator | `game-coordinator` | None (ADR-0009 §GameCoordinator) | `GameCoordinator` + `main.tscn` + `SceneContainer` | Sprint 1 | Ready |
+| Artwork System | `artwork-system` | `design/gdd/artwork-system.md` | `ArtworkCatalog` (Autoload) | Sprint 1 | 2 stories |
+| NPC/Character System | `npc-character-system` | `design/gdd/npc-character.md` | `NpcSystem` (root scene node) | Sprint 1 | 2 stories |
+| Scene/Act System | `scene-act-system` | `design/gdd/scene-act.md` | `SceneActManager` (Autoload) | Sprint 1 | 2 stories |
+| Save/Load System | `save-load-system` | `design/gdd/save-load.md` | `SaveSystem` (Autoload) | Sprint 1 | 1 story |
+| Game Coordinator | `game-coordinator` | None (ADR-0009 §GameCoordinator) | `GameCoordinator` + `main.tscn` + `SceneContainer` | Sprint 1 | 1 story |
 
 ---
 

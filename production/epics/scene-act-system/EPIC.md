@@ -4,7 +4,7 @@
 > **GDD**: `design/gdd/scene-act.md`
 > **Architecture Module**: `SceneActManager` (Autoload)
 > **Status**: Ready
-> **Stories**: See below — run `/create-stories scene-act-system` to generate story files
+> **Stories**: 2 stories — see table below
 
 ## Overview
 
@@ -67,12 +67,13 @@ This epic is complete when:
 - Unit tests in `tests/unit/scene_act/` pass; integration tests in `tests/integration/scene_act/` pass
 - Code review confirms: zero `get_node()` calls from SceneActManager into active scene
 
-## Sprint 1 Stories
+## Stories
 
-| ID | Story | Status |
-|----|-------|--------|
-| F1-S03 | `SceneActManager` Autoload + `ActDefinition` resource + `world_state` + transition handshake signals | ready-for-dev |
+| # | Story | Type | Status | ADR |
+|---|-------|------|--------|-----|
+| 001 | [world_state Flag API + Act Advancement + Bark Rotation + ActDefinition Resource](story-001-world-state-act-advancement-bark-rotation.md) | Logic | Ready | ADR-0003 |
+| 002 | [Scene Transition Handshake + Serializer Registration + Save/Load Round-Trip](story-002-transition-handshake-and-serializer.md) | Integration | Ready | ADR-0003 + ADR-0002 + ADR-0008 |
 
 ## Next Step
 
-Run `/create-stories scene-act-system` to generate the full story file for F1-S03.
+Run `/story-readiness production/epics/scene-act-system/story-001-world-state-act-advancement-bark-rotation.md` before starting Story 001, then `/dev-story` to begin implementation.

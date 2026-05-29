@@ -1,0 +1,116 @@
+# Story 002: Scene Transition Handshake + Serializer Registration + Save/Load Round-Trip
+
+> **Epic**: Scene/Act System
+> **Status**: Ready
+> **Layer**: Foundation
+> **Type**: Integration
+> **Estimate**: ~3-4 hours
+> **Manifest Version**: N/A — control manifest not yet created (pre-implementation)
+> **Last Updated**: 2026-05-29
+
+## Context
+
+**GDD**: `design/gdd/scene-act.md`
+**Requirement**: `TR-ACT-005`, `TR-ACT-007`, `TR-ACT-008`, `TR-ACT-009`
+*(Requirement text lives in `docs/architecture/tr-registry.yaml` — read fresh at review time)*
+
+**ADR Governing Implementation**: ADR-0003: Scene/Act System Architecture (primary); ADR-0002: Save/Load System (secondary); ADR-0008: Show Outcome System (secondary — show interest flag key pattern)
+**ADR Decision Summary**: `request_transition(location_id)` looks up the `SceneDefinition` for the location and emits `scene_transition_requested(scene_path)`. `GameCoordinator` handles the actual swap after save + blot animation. `on_scene_loaded()` / `on_scene_load_failed()` are additive APIs that emit `scene_transition_complete` / `scene_transition_failed` and clear `_pending_location_id`. The `"scene_act"` serializer persists `world_state`, `current_act`, and bark cursors; `cleanup_expired_show_flags()` is EC-SAVE-10 post-load cleanup step 1.
+
+**Engine**: Godot 4.7 (target) | **Risk**: LOW
+**Engine Notes**: `SceneActManager` is the second Autoload (after `SaveSystem`). `register_serializer("scene_act", ...)` is safe to call in `_ready()` — `SaveSystem` is already initialized.
+
+**Control Manifest Rules (this layer)**:
+- Required: `request_transition()` emits signal — never swaps scenes directly; `GameCoordinator` owns the swap
+- Forbidden: `SceneActManager` calling `get_node()` into the active scene tree
+- Forbidden: `SceneActManager` calling `change_scene_to_file()` under any circumstances (ADR-0009 CONFLICT-5 resolution)
+
+---
+
+## Acceptance Criteria
+
+*From GDD `design/gdd/scene-act.md`, scoped to this story:*
+
+- [ ] **TR-ACT-005**: `request_transition(location_id)` emits `scene_transition_requested` with the correct `.tscn` path from `SceneDefinition`; `_pending_location_id` is set to the requested location
+- [ ] `request_transition("unknown_location_id")` → `push_error()` called; `scene_transition_requested` NOT emitted; `_pending_location_id` unchanged
+- [ ] `on_scene_loaded()` → `scene_transition_complete` emitted with the value of `_pending_location_id`; `_pending_location_id` cleared to `""`
+- [ ] `on_scene_load_failed()` → `scene_transition_failed` emitted (no payload); `_pending_location_id` cleared to `""`
+- [ ] **TR-ACT-007**: After `_deserialize()`, `world_state`, `current_act`, and bark rotation cursors all match their pre-serialize values
+- [ ] **TR-ACT-008**: `cleanup_expired_show_flags()` is callable post-load as EC-SAVE-10 step 1; removes past-act show interest keys without crash (also covered in Story 001 unit test — integration here verifies it survives a full round-trip)
+- [ ] **TR-ACT-009**: Show interest flag dot-notation keys (`"show.interested.[npc_id].[artwork_id]"`) survive the serialize → deserialize round-trip intact
+- [ ] After `SceneActManager._ready()`, `SaveSystem.has_serializer("scene_act")` returns `true`
+
+---
+
+## Implementation Notes
+
+*Derived from ADR-0003 Implementation Guidelines:*
+
+- **`request_transition(location_id)` flow**:
+  1. Look up `SceneDefinition` for `location_id` in the authored scene registry (loaded at startup)
+  2. If not found: `push_error("Unknown location_id: " + location_id)`; return without emitting
+  3. If found: set `_pending_location_id = location_id`; emit `scene_transition_requested(scene_def.scene_path)`
+- **`_pending_location_id` type**: use `String` (not `StringName`) — cleared to `""` on `on_scene_loaded()` and `on_scene_load_failed()`
+- **Serializer key**: `"scene_act"`. Registration: `SaveSystem.register_serializer("scene_act", _serialize, _deserialize)` in `_ready()`
+- **`_serialize()` payload**: `{ "world_state": world_state.duplicate(), "current_act": current_act, "bark_cursors": bark_cursors.duplicate() }`. Note: `world_state.duplicate()` produces a shallow copy — all values must be JSON-serializable primitives (bool, int, float, String). No objects or arrays of objects in `world_state`.
+- **`_deserialize(data)` order**: restore `current_act` first, then `world_state`, then `bark_cursors`. After restore, `GameCoordinator` calls `cleanup_expired_show_flags()` as EC-SAVE-10 step 1 before transitioning to IDLE.
+- **`bark_cursors` serialization**: keyed by `"{scene_id}/{npc_id}"` String. If a bark key in the payload references an NPC or scene not in the current catalog, skip the entry and log a warning — do not crash.
+
+---
+
+## Out of Scope
+
+*Handled by neighbouring stories — do not implement here:*
+
+- [Story 001]: Flag API (`set_flag`, `has_flag`, `clear_flag`), act advancement, bark rotation logic, `ActDefinition` resource definition
+- [F1-S05 — GameCoordinator]: Wiring `scene_transition_requested` to the two-condition gate; calling `cleanup_expired_show_flags()` in the EC-SAVE-10 sequence
+
+---
+
+## QA Test Cases
+
+*Extracted from `production/qa/qa-plan-sprint-1-2026-05-29.md` (F1-S03 integration tests — all 4 map to this story).*
+
+**TR-ACT-005**: request_transition → scene_transition_requested signal
+- Given: SceneDefinition for `"loft"` maps to `"res://scenes/loft/LoftRoom.tscn"`
+- When: `request_transition("loft")` called
+- Then: `scene_transition_requested` emitted with `"res://scenes/loft/LoftRoom.tscn"`; `_pending_location_id == "loft"`
+- Edge cases: Unknown location_id → `push_error` + no signal; `_pending_location_id` unchanged
+
+**on_scene_loaded → scene_transition_complete**:
+- Given: `_pending_location_id = "loft"` (after a `request_transition`)
+- When: `on_scene_loaded()` called
+- Then: `scene_transition_complete` emitted with `location_id = "loft"`; `_pending_location_id == ""`
+
+**on_scene_load_failed → scene_transition_failed + clear**:
+- Given: `_pending_location_id = "loft"`
+- When: `on_scene_load_failed()` called
+- Then: `scene_transition_failed` emitted; `_pending_location_id == ""`
+
+**TR-ACT-007**: Serialize/deserialize round-trip
+- Given: `world_state` has 3 flags; `current_act = 2`; bark cursors have 2 entries; one dot-notation show interest flag (`"show.interested.marco.cop_car"`)
+- When: `_serialize()` called, then `_deserialize()` on a fresh SceneActManager instance
+- Then: All 3 flags restored; `current_act == 2`; bark cursors match; dot-notation key intact
+
+**Named test functions (from QA plan — `tests/integration/scene_act/scene_act_transition_test.gd`):**
+- `test_request_transition_emits_scene_transition_requested`
+- `test_on_scene_loaded_emits_complete_with_pending_location`
+- `test_on_scene_load_failed_emits_failed_and_clears_pending`
+- `test_serialize_deserialize_round_trip_preserves_all_state`
+
+---
+
+## Test Evidence
+
+**Story Type**: Integration
+**Required evidence**:
+- `tests/integration/scene_act/scene_act_transition_test.gd` — all 4 named tests must exist and pass
+
+**Status**: [ ] Not yet created
+
+---
+
+## Dependencies
+
+- Depends on: Story 001 must be DONE (flag API, act state, and bark cursors must be implemented)
+- Unlocks: F1-S04 SaveLoadManager (requires at least one real serializer registration to validate the pattern end-to-end), F1-S05 GameCoordinator wiring
