@@ -1,7 +1,7 @@
 # Active Session State
 
-**Task**: `/create-architecture` — Master Architecture Document — **COMPLETE** ✅ 2026-05-24
-**Status**: Architecture document written and TD-approved with conditions. Ready to author Foundation ADRs.
+**Task**: Technical Setup → Pre-Production Gate — **COMPLETE** ✅ 2026-05-29
+**Status**: Gate PASS. Stage advanced to Pre-Production. All blockers resolved.
 
 ## Architecture Document
 
@@ -55,14 +55,15 @@
 - [ ] Create `production/milestones/technical-setup.md`
 - [ ] Begin character visual profiles
 
-## Next Step
+## Next Step — Pre-Production
 
-All 9 Feature-layer ADRs written (0003–0009). Technical Setup ADR phase complete.
+Stage: **Pre-Production**
 
 Recommended sequence:
-1. `/sprint-plan` — Technical Setup Sprint 1 (now that all ADRs are written)
-2. `/architecture-review` — validate coverage in a **fresh session** (never run in same session as /architecture-decision)
-3. Create `production/milestones/technical-setup.md`
+1. `/sprint-plan` — Pre-Production Sprint 1 (vertical slice planning)
+2. `/ux-design main-menu` — first key screen spec (required for Pre-Production → Production gate)
+3. Create `production/milestones/technical-setup.md` (historical record)
+4. Update CI `godot-version` in `.github/workflows/tests.yml` when Godot 4.7 final ships (~June 2026)
 
 ## Session Extract — /architecture-review 2026-05-25
 - Verdict: **CONCERNS** — structurally complete but 4 blocking cross-ADR conflicts must be resolved before any Proposed ADR can be promoted to Accepted
@@ -90,8 +91,27 @@ Resolve in order:
 8. ~~Re-run `/architecture-review consistency` one more time to confirm CONFLICT-6 is closed and no new drift was introduced~~ ✅ 2026-05-26 — **PASS** verdict; appended re-verification section to `architecture-review-2026-05-26.md`
 9. ~~(Non-blocking) Clean up `docs/architecture/architecture.md` per CONFLICT-4~~ ✅ 2026-05-26 — 12 edit groups applied: Document Status bumped to v2, Autoload Load Order fixed (duplicate ArtworkCatalog removed; 7 entries), all Module Ownership tables refreshed (SceneActManager / ArtworkCatalog / NpcSystem / GameCoordinator / LocationManager / WallArrangementManager / ShowOutcomeManager / UIManager), all API Boundaries blocks updated to match accepted ADR signatures (added UIManager block; removed rejected `set_ownership_state`/`set_discovery_state`; renamed `get_wall_snapshot` → `build_snapshot`, `host_show` → `begin_show`), ADR Audit table expanded from 2 ADRs to 9 with conflict resolution history, Required ADRs converted to historical record, all 5 Open Questions marked resolved with resolution citations
 10. ~~Run `/test-setup`~~ ✅ 2026-05-29 — tests/ scaffolded (GdUnit4), .github/workflows/tests.yml created (CI pinned to Godot 4.6 pending 4.7 final)
-11. Run `/ux-design` — required before gate-check (no design/accessibility-requirements.md or design/ux/interaction-patterns.md exist)
-12. Run `/gate-check pre-production`
+11. ~~Run `/ux-design`~~ ✅ 2026-05-29 — `design/ux/interaction-patterns.md` complete (18 patterns; new Pan Transition pattern added; OQ-IPL-4 flags UI System GDD amendment needed for blot/pan split)
+12. ~~Run `/gate-check pre-production`~~ ✅ 2026-05-29 — **FAIL** (3 blockers)
+    - Blocker 1: `design/accessibility-requirements.md` missing → **RESOLVED** 2026-05-29; file at `design/ux/accessibility-requirements.md` (GAG Basic tier + 2 Intermediate features); gate-check path discrepancy noted in OQ-A-3
+    - Blocker 2: `technical-preferences.md` wiped by template sync → **RESTORED** this session (GUT→GdUnit4, ADR log updated)
+    - Blocker 3: no real GdUnit4 test file in `tests/unit/` → **RESOLVED** 2026-05-29; `tests/unit/artwork_catalog/artwork_catalog_test.gd` (6 tests, inner class stub, spec for ArtworkItem per ADR-0005)
+    - Report: `production/gate-checks/2026-05-29-technical-setup-to-pre-production.md`
+    - Also fixed: CLAUDE.md engine version updated 4.6→4.7
+
+## Gate PASS — Technical Setup → Pre-Production ✅ 2026-05-29
+
+13/13 artifacts, 10/10 quality checks. Stage updated to Pre-Production.
+Report: `production/gate-checks/2026-05-29-technical-setup-to-pre-production-PASS.md`
+
+### Resolved this session
+- `design/accessibility-requirements.md` + canonical `design/ux/accessibility-requirements.md` (GAG Basic)
+- `technical-preferences.md` restored (GUT→GdUnit4, 9 ADRs logged)
+- `tests/unit/artwork_catalog/artwork_catalog_test.gd` (6 tests, ArtworkItem stub)
+- `docs/architecture/requirements-traceability.md` (pointer to tr-registry.yaml)
+- CLAUDE.md engine version updated 4.6→4.7
+- UI System GDD amended for blot/pan split (9 edits)
+- `design/ux/interaction-patterns.md` created (18 patterns)
 
 ## Session Extract — /architecture-review 2026-05-26
 - Verdict: **CONCERNS** — CONFLICT-1/2/3/5 verified RESOLVED; new CONFLICT-6 (blocking) and CONFLICT-7 (non-blocking) found and amended on ADR-0005 the same session

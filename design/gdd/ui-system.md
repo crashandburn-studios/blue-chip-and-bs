@@ -32,7 +32,8 @@ Surfaces are organized into three categories following Art Bible §7.1:
 - Title / Main Menu
 - Settings menu
 - Cursor system (4 states; ink-splash click confirmation)
-- Blot transition overlay (scene-change wipe; 24 frames, 4 pre-drawn variants)
+- Blot transition overlay (setting-change wipe; 24 frames, 4 pre-drawn variants)
+- Pan transition (adjacent-room / nearby-location slide; 36 frames, auto-selected by Location coordinates)
 
 ## Player Fantasy
 
@@ -77,7 +78,12 @@ The second beat: later, someone asks if you can cover a $4k acquisition on the s
    | 40 | Save/load modals | SAVING, SAVE_FAILED, LOAD_FAILED (ADR-0002) |
    | 50 | Cursor | Always topmost |
 
-4. **Scene-change transitions**: Every scene change uses the blot overlay (CanvasLayer 35). No direct cuts. Blot expand begins on `scene_transition_requested`, holds while save completes (ADR-0002 ordering), then recedes in the new scene.
+4. **Scene-change transitions**: Two transition types exist, selected automatically from Location coordinates — no per-link authoring. No direct cuts in either case.
+
+   - **Blot** (setting change — `distance(loc_a, loc_b) > PAN_DISTANCE_THRESHOLD`): ink-blot overlay (CanvasLayer 35) expands on `scene_transition_requested`, holds while save completes (ADR-0002 ordering), then recedes in the new scene.
+   - **Pan** (adjacent room / nearby location — `distance(loc_a, loc_b) ≤ PAN_DISTANCE_THRESHOLD`): current scene slides out in the direction of `Vector2(loc_b − loc_a).normalized()`; new scene slides in from the opposite edge simultaneously. Duration 36 frames (1.5s at 24fps). Save fires at pan start; ADR-0002 ordering applies.
+
+   All input is suppressed for the full duration of either transition. `PAN_DISTANCE_THRESHOLD` is a tunable knob; default TBD once 2–3 connected locations exist.
 
 5. **Semi-diegetic exclusivity**: Only one semi-diegetic overlay may be in primary focus at a time. If a trigger fires while one is active, queue it — do not render two overlays at full opacity simultaneously. Exception: bark cards may remain visible at 20% opacity while inventory or inspection panel is open.
 
@@ -85,6 +91,7 @@ The second beat: later, someone asks if you can cover a $4k acquisition on the s
    - CanvasLayer 30 non-diegetic screens: all input consumed; world click-through disabled
    - CanvasLayer 20 overlays: world hotspots remain active except when overlay has primary focus
    - CanvasLayer 35 blot transition: all input suppressed
+   - Pan transition (no CanvasLayer — viewport-level animation): all input suppressed for full 36 frames
    - CanvasLayer 40 modals: all input consumed; all layers below suppressed
 
 ### Surface Specifications
@@ -188,7 +195,7 @@ Two phases with no UI break between them:
 
 #### Act Transition
 
-No title card. No act-number screen. Act changes are expressed through the scene itself: new location, different time of day, characters who react differently. The blot transition is the only visual marker. If disambiguation is needed, a character's opening bark in the new scene carries it.
+No title card. No act-number screen. Act changes are expressed through the scene itself: new location, different time of day, characters who react differently. The appropriate transition (blot or pan, per Location coordinates) is the only visual marker. If disambiguation is needed, a character's opening bark in the new scene carries it.
 
 #### Title / Main Menu (Non-diegetic — CanvasLayer 30)
 
@@ -216,9 +223,23 @@ Click confirmation: 5–7px ink-splash, 3-frame, Gallery White, on every success
 
 #### Blot Transition Overlay (CanvasLayer 35)
 
+Used for setting changes (`distance(loc_a, loc_b) > PAN_DISTANCE_THRESHOLD`).
+
 - 4 pre-drawn organic variants, selected at random per transition
 - Timing: 24 frames — 12 expand → 4 hold (scene change fires at mid-hold, frame 14 per F-UI-3) → 8 recede
 - All input suppressed during transition
+
+#### Pan Transition (viewport-level animation)
+
+Used for adjacent rooms and nearby locations (`distance(loc_a, loc_b) ≤ PAN_DISTANCE_THRESHOLD`).
+
+- Duration: 36 frames (1.5s at 24fps)
+- Direction: `Vector2(loc_b.x − loc_a.x, loc_b.y − loc_a.y).normalized()` — derived from Location coordinates; no per-link authoring
+- Current scene slides out in `pan_dir`; new scene slides in from the opposite edge simultaneously
+- All input suppressed for the full 36 frames
+- Save fires at pan start; new scene loads during pan; transition completes once save resolves (ADR-0002 ordering)
+- If `save_failed` fires during pan: Save/Load Modal (Layer 40) renders; pan holds at mid-point; reverses to originating scene on modal dismiss
+- `PAN_DISTANCE_THRESHOLD` tuning knob: TBD once 2–3 connected locations exist
 
 ### States and Transitions
 
@@ -333,8 +354,8 @@ Settings opened via Escape during WORLD state must return to WORLD state with al
 **EC-UI-08: `has_save()` changes to true mid-Title-screen**
 If `save_completed` fires while Title is displayed (e.g., completing from a prior abrupt exit), the Continue button transitions from greyed to active without a screen reload.
 
-**EC-UI-09: Blot transition interrupted by `save_failed`**
-If `save_failed` fires during a blot transition, the SAVE_FAILED modal (Layer 40) renders over the transition. The blot is held until the modal is dismissed. On dismissal: blot recedes, returning to the originating scene — the intended scene change does not complete. This prevents a scene change from leaving the game in an unsaved state.
+**EC-UI-09: Transition interrupted by `save_failed`**
+If `save_failed` fires during a blot transition, the SAVE_FAILED modal (Layer 40) renders over the held blot. On dismissal: blot recedes, returning to the originating scene — the intended scene change does not complete. If `save_failed` fires during a pan transition, the modal renders and the pan holds at mid-point; on dismissal the pan reverses to the originating scene. In both cases, no scene change completes while the game is in an unsaved state.
 
 **EC-UI-10: NPC portrait asset missing**
 Dialogue panel renders without a portrait — text panel extends to full width. Warning logged. No crash. No placeholder portrait.
@@ -382,6 +403,8 @@ Art Bible §7 (UI/HUD Visual Direction) and §8 (Asset Standards) define visual 
 | `BLOT_EXPAND_FRAMES` | 12 | 8–16 | Scene exit speed |
 | `BLOT_HOLD_FRAMES` | 4 | 2–8 | Mid-transition pause; longer = more weight |
 | `BLOT_RECEDE_FRAMES` | 8 | 6–14 | Scene reveal speed; recede slower than expand gives a "breath" feel |
+| `PAN_DISTANCE_THRESHOLD` | TBD | — | Location coordinate distance below which pan is used instead of blot; calibrate once 2–3 connected locations exist |
+| `PAN_DURATION_FRAMES` | 36 | 24–48 | Pan slide duration; 36 = 1.5s at 24fps |
 | `INVENTORY_SLIDE_FRAMES` | 8 | 5–12 | Panel slide animation speed |
 | `HOTSPOT_REST_OPACITY` | 40% | 25–55% | Chalk outline visibility at rest; lower = more diegetic, harder to find |
 | `CLICK_SPLASH_SIZE_PX` | 5–7px | 3–10px | Ink splash radius (range = slight variation per click) |
@@ -423,7 +446,7 @@ All UI surfaces follow Art Bible §7 rules. Specific requirements not captured e
 - **AC-UI-01**: Layering assignments verified: hotspot outlines use world-space z_index 5 (they are diegetic scene nodes, NOT in a CanvasLayer); semi-diegetic overlays = CanvasLayer 20; non-diegetic screens = CanvasLayer 30; blot = CanvasLayer 35; save modals = CanvasLayer 40; cursor = CanvasLayer 50
 - **AC-UI-02**: World characters render above world background props (node z_index 2 > z_index 1) and below foreground overlays (z_index 3); confirmed in loft scene and at least one non-loft scene
 - **AC-UI-03**: During DIALOGUE state, no semi-diegetic overlay (bark card, nameplate, inventory, inspection panel) is visible or receives input
-- **AC-UI-04**: During blot transition, all input is suppressed — no hotspot, overlay, or menu can be triggered
+- **AC-UI-04**: During any scene transition (blot or pan), all input is suppressed — no hotspot, overlay, or menu can be triggered
 
 ### Bark Cards
 
@@ -434,11 +457,14 @@ All UI surfaces follow Art Bible §7 rules. Specific requirements not captured e
 - **AC-UI-09**: Bark cards drop to 20% opacity and pause dismiss timers when inventory or inspection panel opens; timers resume on panel close
 - **AC-UI-10**: Bark card does not appear when `session_started` has fired and `session_completed` has not yet fired
 
-### Blot Transition
+### Scene Transitions
 
-- **AC-UI-11**: Every scene change triggers a blot transition — no direct cuts
+- **AC-UI-11**: Every scene change uses either a blot or pan transition — no direct cuts; transition type is determined automatically from Location coordinates
 - **AC-UI-12**: Scene change (`change_scene_to_file`) fires at blot frame 14 (mid-hold), not before expand completes
 - **AC-UI-13**: If `save_failed` fires during a blot transition, the SAVE_FAILED modal renders over the held blot; scene change does not complete; blot recedes to originating scene on modal dismiss
+- **AC-UI-44**: Pan transition fires for adjacent-room and nearby-location changes; direction matches the spatial relationship between Location coordinates
+- **AC-UI-45**: Pan transition duration is 36 frames (1.5s at 24fps); input is suppressed for the full duration
+- **AC-UI-46**: If `save_failed` fires during a pan transition, the modal renders; pan holds at mid-point; reverses to originating scene on modal dismiss
 
 ### Location Nameplate
 
@@ -470,7 +496,7 @@ All UI surfaces follow Art Bible §7 rules. Specific requirements not captured e
 ### Travel Screen
 
 - **AC-UI-29**: Travel screen shows only currently available locations — unavailable locations are absent, not greyed
-- **AC-UI-30**: Selecting a travel destination fires `scene_transition_requested` → save completes → blot transition → `change_scene_to_file` (ADR-0002 ordering verified)
+- **AC-UI-30**: Selecting a travel destination fires `scene_transition_requested` → save completes → blot or pan transition (per Location coordinates) → `change_scene_to_file` (ADR-0002 ordering verified)
 - **AC-UI-31**: Current location card is present on the travel screen but cannot be selected
 
 ### Show Night
