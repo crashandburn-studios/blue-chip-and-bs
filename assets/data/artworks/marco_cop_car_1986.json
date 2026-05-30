@@ -1,0 +1,32 @@
+{
+	"title": "Cop Car 1986",
+	"artist_id": "marco_delgado",
+	"movement": "street_art",
+	"act_available": 1,
+	"asking_price": 4500,
+	"minimum_price": 3000,
+	"dimensions": { "w": 2, "h": 1 },
+	"origin_location_id": "gallery_downtown",
+	"visual_asset": "res://assets/art/artworks/marco_cop_car_1986.png",
+	"inspect_description": "A decommissioned NYPD cruiser rendered in spray paint and rust. Marco painted this in a single night in 1986 — the cops never knew it was their car until the Whitney called.",
+	"short_label": "Cop Car 1986",
+	"thematic_tags": ["street_art", "political", "americana", "confrontational"],
+	"npc_reactions": [
+		{
+			"npc_id": "marco_delgado",
+			"stance": "proud",
+			"reason": "His most notorious early work — he lights up when you mention it."
+		},
+		{
+			"npc_id": "claire_westbrook",
+			"stance": "skeptical",
+			"reason": "She finds the nostalgia factor overwrought but admits the craft is undeniable."
+		}
+	],
+	"controversy_level": 2,
+	"commercial_appeal": 2,
+	"street_cred": 3,
+	"artist_relationship_gate": null,
+	"cursed": false,
+	"curse_effects": []
+}

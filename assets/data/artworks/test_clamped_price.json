@@ -1,0 +1,21 @@
+{
+	"title": "Test: Clamped Minimum Price",
+	"artist_id": "test_artist",
+	"movement": "test",
+	"act_available": 1,
+	"asking_price": 1000,
+	"minimum_price": 9999,
+	"dimensions": { "w": 1, "h": 1 },
+	"origin_location_id": "test_location",
+	"visual_asset": "",
+	"inspect_description": "Test fixture for AC-ART-002: minimum_price exceeds asking_price and must be clamped to asking_price at load time.",
+	"short_label": "Clamped Price Test",
+	"thematic_tags": [],
+	"npc_reactions": [],
+	"controversy_level": 0,
+	"commercial_appeal": 0,
+	"street_cred": 0,
+	"artist_relationship_gate": null,
+	"cursed": false,
+	"curse_effects": []
+}

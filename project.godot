@@ -27,6 +27,8 @@ window/stretch/scale_mode="viewport"
 [autoload]
 
 SaveSystem="*res://src/core/save_system.gd"
+# NOTE: SceneActManager will be inserted before ArtworkCatalog when F1-S03 is implemented
+ArtworkCatalog="*res://src/core/artwork_catalog.gd"
 
 [rendering]
 

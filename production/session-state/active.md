@@ -174,3 +174,11 @@ Report: `production/gate-checks/2026-05-29-technical-setup-to-pre-production-PAS
 - Story: `production/epics/save-load-system/story-001-save-system-autoload-and-serializer-pattern.md` — SaveSystem Autoload + Atomic Write + Serializer Registration Pattern
 - Tech debt logged: None
 - Next recommended: F1-S01 artwork-system/story-001-artwork-item-data-model.md (parallel-capable with F1-S02, F1-S03)
+
+## Session Extract — /dev-story 2026-05-30
+- Story: `production/epics/artwork-system/story-001-artwork-item-data-model.md` — ArtworkItem Data Model + ArtworkCatalog Load API + Discovery State Gates
+- Files changed: `src/core/artwork_item.gd` (created), `src/core/artwork_catalog.gd` (created), `assets/data/artworks/marco_cop_car_1986.json` (created), `assets/data/artworks/test_clamped_price.json` (created), `project.godot` (ArtworkCatalog autoload added), `tests/unit/artwork_catalog/artwork_catalog_test.gd` (stub replaced — 55 tests)
+- Test written: `tests/unit/artwork_catalog/artwork_catalog_test.gd` — 55 GdUnit4 unit tests; all 6 QA plan named tests present; AC-ART-001..007 covered plus serializer round-trip, gate getters, curse magnitude
+- Post-impl fixes: discovery gate getters added to ArtworkItem, update_market_value() added, minimum_price default formula (floor × 0.65) corrected in ArtworkCatalog, push_warning (not push_error) for AC-ART-002 clamping
+- Blockers: None — NpcSystem guard in place; ArrangementClue left untyped (ADR-0007 pending)
+- Next: `/code-review src/core/artwork_item.gd src/core/artwork_catalog.gd` then `/story-done production/epics/artwork-system/story-001-artwork-item-data-model.md`

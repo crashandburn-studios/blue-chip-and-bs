@@ -6,7 +6,7 @@
 > **Type**: Logic
 > **Estimate**: ~3-4 hours
 > **Manifest Version**: N/A — control manifest not yet created (pre-implementation)
-> **Last Updated**: 2026-05-29
+> **Last Updated**: 2026-05-30
 
 ## Context
 
