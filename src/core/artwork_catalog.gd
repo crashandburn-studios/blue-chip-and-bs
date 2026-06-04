@@ -33,7 +33,6 @@
 ##   [/codeblock]
 ##
 ## Spec: docs/architecture/adr-0005-artwork-system.md
-class_name ArtworkCatalog
 extends Node
 
 
@@ -179,14 +178,16 @@ func mark_artwork_sold(artwork_id: String) -> void:
 ##   [/codeblock]
 func get_curse_magnitude_sum(artwork_ids: Array[String]) -> int:
 	var total: int = 0
+	var cursed_found: bool = false
 	for id: String in artwork_ids:
 		var item: ArtworkItem = _catalog.get(id, null)
 		if item == null or not item.cursed:
 			continue
+		cursed_found = true
 		for effect: Dictionary in item.curse_effects:
 			total += effect.get("magnitude", 0)
-	if total == 0 and artwork_ids.size() > 0:
-		return 1  # Floor: a triggered curse always contributes at least 1.
+	if total == 0 and cursed_found:
+		return 1  # Floor: a triggered curse with zero-magnitude effects still counts as 1.
 	return total
 
 

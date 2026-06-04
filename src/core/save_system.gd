@@ -22,7 +22,6 @@
 ##   )
 ##
 ## Spec: docs/architecture/adr-0002-save-load-system.md
-class_name SaveSystem
 extends Node
 
 
@@ -124,7 +123,11 @@ func register_serializer(
 ##   [/codeblock]
 func save_game() -> bool:
 	var save_dir := _save_tmp_path.get_base_dir()
-	var dir_err := DirAccess.make_dir_recursive(save_dir)
+	var parent_dir := DirAccess.open(save_dir.get_base_dir())
+	if parent_dir == null:
+		save_failed.emit("Cannot access user data directory")
+		return false
+	var dir_err: Error = parent_dir.make_dir_recursive(save_dir.get_file())
 	if dir_err != OK:
 		save_failed.emit("Cannot create save directory (error %d)" % dir_err)
 		return false
@@ -197,7 +200,7 @@ func load_game() -> bool:
 	var raw: String = file.get_as_text()
 	file.close()
 
-	var parsed := JSON.parse_string(raw)
+	var parsed: Variant = JSON.parse_string(raw)
 	if parsed == null or not (parsed is Dictionary):
 		load_failed.emit("Save file is not valid JSON or root is not an object")
 		return false

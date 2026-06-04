@@ -11,6 +11,8 @@
 class_name ArtworkCatalogTest
 extends GdUnitTestSuite
 
+const ArtworkCatalogScript := preload("res://src/core/artwork_catalog.gd")
+
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -34,8 +36,8 @@ func _make_item(
 
 ## Build a minimal ArtworkCatalog (Node) with a single item injected directly
 ## into _catalog, bypassing filesystem loading.
-func _make_catalog_with_item(item: ArtworkItem) -> ArtworkCatalog:
-	var catalog := ArtworkCatalog.new()
+func _make_catalog_with_item(item: ArtworkItem) -> ArtworkCatalogScript:
+	var catalog := ArtworkCatalogScript.new()
 	catalog._catalog[item.id] = item
 	return catalog
 
@@ -208,7 +210,7 @@ func test_catalog_get_artwork_returns_item_for_known_id() -> void:
 func test_catalog_get_artwork_returns_null_for_unknown_id() -> void:
 	# Validates AC-ART-001 safe-null contract: unknown IDs never crash.
 	# Arrange
-	var catalog := ArtworkCatalog.new()
+	var catalog := ArtworkCatalogScript.new()
 
 	# Act
 	var result: ArtworkItem = catalog.get_artwork("does_not_exist")
@@ -234,7 +236,7 @@ func test_catalog_is_valid_artwork_id_true_for_known_id() -> void:
 
 func test_catalog_is_valid_artwork_id_false_for_unknown_id() -> void:
 	# Arrange
-	var catalog := ArtworkCatalog.new()
+	var catalog := ArtworkCatalogScript.new()
 
 	# Act / Assert
 	assert_bool(catalog.is_valid_artwork_id("ghost_id")).is_false()
@@ -260,7 +262,7 @@ func test_catalog_get_all_ids_contains_loaded_id() -> void:
 
 func test_catalog_get_all_ids_empty_when_catalog_empty() -> void:
 	# Arrange
-	var catalog := ArtworkCatalog.new()
+	var catalog := ArtworkCatalogScript.new()
 
 	# Act
 	var ids: Array[String] = catalog.get_all_ids()
@@ -281,7 +283,7 @@ func test_catalog_get_owned_displayed_returns_only_displayed_artworks() -> void:
 	var item_b := _make_item("art_b")
 	item_b.ownership_state = ArtworkItem.OWNERSHIP_OWNED_STORAGE
 
-	var catalog := ArtworkCatalog.new()
+	var catalog := ArtworkCatalogScript.new()
 	catalog._catalog["art_a"] = item_a
 	catalog._catalog["art_b"] = item_b
 
@@ -320,7 +322,7 @@ func test_catalog_get_artworks_at_location_returns_matching_artworks() -> void:
 	var item_b := _make_item("art_b")
 	item_b.current_location = "gallery_west"
 
-	var catalog := ArtworkCatalog.new()
+	var catalog := ArtworkCatalogScript.new()
 	catalog._catalog["art_a"] = item_a
 	catalog._catalog["art_b"] = item_b
 
@@ -410,15 +412,15 @@ func test_catalog_mark_artwork_sold_idempotent_second_call_is_noop() -> void:
 	item.ownership_state = ArtworkItem.OWNERSHIP_OWNED_DISPLAYED
 	var catalog := _make_catalog_with_item(item)
 
-	var signal_count: int = 0
-	catalog.artwork_sold.connect(func(_id: String) -> void: signal_count += 1)
+	var signal_count: Array[int] = [0]
+	catalog.artwork_sold.connect(func(_id: String) -> void: signal_count[0] += 1)
 
 	# Act
 	catalog.mark_artwork_sold("art_a")
 	catalog.mark_artwork_sold("art_a")
 
 	# Assert — signal emitted exactly once
-	assert_int(signal_count).is_equal(1)
+	assert_int(signal_count[0]).is_equal(1)
 	assert_str(item.ownership_state).is_equal(ArtworkItem.OWNERSHIP_SOLD)
 
 	catalog.free()
@@ -427,7 +429,7 @@ func test_catalog_mark_artwork_sold_idempotent_second_call_is_noop() -> void:
 func test_catalog_mark_artwork_sold_unknown_id_does_not_crash() -> void:
 	# ADR-0005: mark_artwork_sold("unknown") pushes error and returns without crash.
 	# Arrange
-	var catalog := ArtworkCatalog.new()
+	var catalog := ArtworkCatalogScript.new()
 
 	# Act — must not throw or crash
 	catalog.mark_artwork_sold("ghost_artwork")
@@ -444,14 +446,14 @@ func test_catalog_mark_artwork_sold_emits_artwork_sold_signal() -> void:
 	item.ownership_state = ArtworkItem.OWNERSHIP_OWNED_DISPLAYED
 	var catalog := _make_catalog_with_item(item)
 
-	var emitted_id: String = ""
-	catalog.artwork_sold.connect(func(id: String) -> void: emitted_id = id)
+	var emitted_ids: Array[String] = []
+	catalog.artwork_sold.connect(func(id: String) -> void: emitted_ids.append(id))
 
 	# Act
 	catalog.mark_artwork_sold("art_a")
 
 	# Assert
-	assert_str(emitted_id).is_equal("art_a")
+	assert_str(emitted_ids[0]).is_equal("art_a")
 
 	catalog.free()
 
@@ -473,7 +475,7 @@ func test_catalog_get_curse_magnitude_sum_sums_effects_across_cursed_artworks() 
 		{ "effect_type": "cash_loss", "magnitude": 3, "trigger_condition": "always" }
 	]
 
-	var catalog := ArtworkCatalog.new()
+	var catalog := ArtworkCatalogScript.new()
 	catalog._catalog["art_a"] = item_a
 	catalog._catalog["art_b"] = item_b
 
@@ -528,7 +530,7 @@ func test_catalog_get_curse_magnitude_sum_floors_at_one_when_triggered_sum_is_ze
 func test_catalog_get_curse_magnitude_sum_returns_zero_for_empty_id_list() -> void:
 	# Edge case: empty id list — no floor applied because no IDs were provided.
 	# Arrange
-	var catalog := ArtworkCatalog.new()
+	var catalog := ArtworkCatalogScript.new()
 
 	# Act
 	var total: int = catalog.get_curse_magnitude_sum([])
@@ -678,7 +680,7 @@ func test_catalog_deserialize_collapses_negotiating_to_unclaimed() -> void:
 func test_catalog_deserialize_unknown_id_in_save_data_does_not_crash() -> void:
 	# ADR-0005 §Risks: unknown IDs in save data push_error and skip; no crash.
 	# Arrange
-	var catalog := ArtworkCatalog.new()
+	var catalog := ArtworkCatalogScript.new()
 
 	var save_data: Dictionary = {
 		"ghost_artwork": {
@@ -742,7 +744,7 @@ func test_get_artwork_valid_id_returns_item() -> void:
 func test_get_artwork_unknown_id_returns_null() -> void:
 	# QA-plan canonical name for get_artwork() null-safety (AC-ART-001).
 	# Arrange
-	var catalog := ArtworkCatalog.new()
+	var catalog := ArtworkCatalogScript.new()
 
 	# Act
 	var result: ArtworkItem = catalog.get_artwork("unknown_id")
@@ -815,7 +817,7 @@ func test_get_owned_displayed_returns_only_owned_displayed() -> void:
 	var storage_item := _make_item("art_storage")
 	storage_item.ownership_state = ArtworkItem.OWNERSHIP_OWNED_STORAGE
 
-	var catalog := ArtworkCatalog.new()
+	var catalog := ArtworkCatalogScript.new()
 	catalog._catalog["art_displayed"] = displayed_item
 	catalog._catalog["art_storage"] = storage_item
 

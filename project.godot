@@ -13,7 +13,12 @@ config_version=5
 config/name="Blue Chip and Bullsh*t"
 config/version="0.1.0-prototype"
 run/main_scene="res://prototypes/artist-dialogue/PrototypeArtistDialogue.tscn"
-config/features=PackedStringArray("4.6", "GL Compatibility")
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+SaveSystem="*res://src/core/save_system.gd"
+ArtworkCatalog="*res://src/core/artwork_catalog.gd"
 
 [display]
 
@@ -24,11 +29,9 @@ window/size/window_height_override=1200
 window/stretch/mode="canvas_items"
 window/stretch/scale_mode="viewport"
 
-[autoload]
+[editor_plugins]
 
-SaveSystem="*res://src/core/save_system.gd"
-# NOTE: SceneActManager will be inserted before ArtworkCatalog when F1-S03 is implemented
-ArtworkCatalog="*res://src/core/artwork_catalog.gd"
+enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg")
 
 [rendering]
 

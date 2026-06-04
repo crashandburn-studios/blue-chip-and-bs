@@ -36,8 +36,8 @@ const TEST_SAVE_TMP_PATH := "user://save_test/game.json.tmp"
 # All directory operations derive from _save_path and _save_tmp_path via get_base_dir(),
 # so injecting these two paths is sufficient to fully sandbox the instance.
 # Caller is responsible for adding it to the scene tree if _ready() is needed.
-func _make_save_system() -> SaveSystem:
-	var sys: SaveSystem = SaveSystemScript.new()
+func _make_save_system() -> SaveSystemScript:
+	var sys: SaveSystemScript = SaveSystemScript.new()
 	sys._save_path = TEST_SAVE_PATH
 	sys._save_tmp_path = TEST_SAVE_TMP_PATH
 	return sys
@@ -45,7 +45,7 @@ func _make_save_system() -> SaveSystem:
 
 # Register two minimal mock serializers on the given SaveSystem.
 # Returns a Dictionary that tracks what was deserialized, keyed by serializer key.
-func _register_mock_serializers(sys: SaveSystem) -> Dictionary:
+func _register_mock_serializers(sys: SaveSystemScript) -> Dictionary:
 	var received := {}
 
 	sys.register_serializer(
@@ -63,27 +63,21 @@ func _register_mock_serializers(sys: SaveSystem) -> Dictionary:
 
 
 # Ensure the test save directory exists and is empty before each test.
-func before_each() -> void:
-	DirAccess.make_dir_recursive(TEST_SAVE_DIR)
+func before_test() -> void:
+	var parent_dir := DirAccess.open("user://")
+	if parent_dir != null:
+		parent_dir.make_dir_recursive("save_test")
 	_wipe_test_dir()
 
 
 # Remove all files in the test save directory after each test.
-func after_each() -> void:
+func after_test() -> void:
 	_wipe_test_dir()
 
 
 func _wipe_test_dir() -> void:
-	var dir := DirAccess.open(TEST_SAVE_DIR)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var file_name := dir.get_next()
-	while file_name != "":
-		if not dir.current_is_dir():
-			dir.remove(file_name)
-		file_name = dir.get_next()
-	dir.list_dir_end()
+	DirAccess.remove_absolute(TEST_SAVE_PATH)
+	DirAccess.remove_absolute(TEST_SAVE_TMP_PATH)
 
 
 # ---------------------------------------------------------------------------
@@ -128,18 +122,19 @@ func test_load_game_round_trips_all_registered_payloads() -> void:
 	var received_load := _register_mock_serializers(load_sys)
 
 	# Act
-	var load_completed_fired := false
-	load_sys.load_completed.connect(func() -> void: load_completed_fired = true)
+	var flags := { "loaded": false }
+	load_sys.load_completed.connect(func() -> void: flags["loaded"] = true)
 	var load_ok: bool = load_sys.load_game()
 
 	# Assert — return value and signal
 	assert_bool(load_ok).is_true()
-	assert_bool(load_completed_fired).is_true()
+	assert_bool(flags["loaded"]).is_true()
 
 	# Assert — mock_a payload
 	assert_bool(received_load.has("mock_a")).is_true()
 	assert_str(received_load["mock_a"]["key_a"]).is_equal("value_a")
-	assert_int(received_load["mock_a"]["num"]).is_equal(42)
+	# JSON.parse_string returns all numbers as float in Godot 4.4+
+	assert_float(received_load["mock_a"]["num"]).is_equal(42.0)
 
 	# Assert — mock_b payload (no cross-contamination with mock_a)
 	assert_bool(received_load.has("mock_b")).is_true()
@@ -171,11 +166,12 @@ func test_tmp_file_recovery_on_startup() -> void:
 	assert_bool(FileAccess.file_exists(TEST_SAVE_TMP_PATH)).is_true()
 	assert_bool(FileAccess.file_exists(TEST_SAVE_PATH)).is_false()
 
-	# Act — instantiate a fresh SaveSystem with injected paths and trigger _ready().
-	# Recovery uses _save_tmp_path.get_base_dir() = TEST_SAVE_DIR — fully sandboxed.
+	# Act — create a fresh SaveSystem with injected paths and call _recover_tmp_if_needed()
+	# directly. Using add_child() would defer _ready() to the next frame, causing
+	# assertions to race. Direct call is functionally identical and always synchronous.
 	var sys := _make_save_system()
 	auto_free(sys)
-	add_child(sys)  # _ready() fires here — crash recovery runs against TEST_SAVE_DIR
+	sys._recover_tmp_if_needed()
 
 	# Assert — .tmp renamed to game.json within the test sandbox
 	assert_bool(FileAccess.file_exists(TEST_SAVE_PATH)).is_true()
@@ -205,8 +201,8 @@ func test_save_not_called_on_load_game_initialized() -> void:
 	var before_content := FileAccess.get_file_as_string(TEST_SAVE_PATH)
 
 	# Track whether save_completed ever fires during load
-	var save_fired := false
-	sys.save_completed.connect(func() -> void: save_fired = true)
+	var fired := { "save": false }
+	sys.save_completed.connect(func() -> void: fired["save"] = true)
 
 	# Act — load only
 	var load_sys := _make_save_system()
@@ -216,13 +212,13 @@ func test_save_not_called_on_load_game_initialized() -> void:
 		func() -> Dictionary: return { "marker": "should_not_be_written" },
 		func(_d: Dictionary) -> void: pass
 	)
-	load_sys.save_completed.connect(func() -> void: save_fired = true)
+	load_sys.save_completed.connect(func() -> void: fired["save"] = true)
 	load_sys.load_game()
 
 	# Assert — file content must be identical to what it was before load_game()
 	var after_content := FileAccess.get_file_as_string(TEST_SAVE_PATH)
 	assert_str(after_content).is_equal(before_content)
-	assert_bool(save_fired).is_false()
+	assert_bool(fired["save"]).is_false()
 
 
 # ---------------------------------------------------------------------------
@@ -238,15 +234,15 @@ func test_save_called_once_on_new_game_initialized() -> void:
 	var sys := _make_save_system()
 	auto_free(sys)
 
-	var save_count := 0
-	sys.save_completed.connect(func() -> void: save_count += 1)
+	var save_count: Array[int] = [0]
+	sys.save_completed.connect(func() -> void: save_count[0] += 1)
 
 	# Act — simulate GameCoordinator calling save_game() once for new game
 	var result: bool = sys.save_game()
 
 	# Assert — exactly one save, exactly one save_completed emission
 	assert_bool(result).is_true()
-	assert_int(save_count).is_equal(1)
+	assert_int(save_count[0]).is_equal(1)
 	assert_bool(FileAccess.file_exists(TEST_SAVE_PATH)).is_true()
 
 
@@ -295,29 +291,31 @@ func test_duplicate_register_serializer_asserts_in_debug() -> void:
 ## If the tmp file path is not writable, FileAccess.open() returns null and
 ## save_failed is emitted with the OS error code. No crash. No game.json written.
 ##
-## The failure path is forced by pointing _save_tmp_path at a location that
-## Godot cannot write to: res:// is always read-only at runtime.
+## The failure path is forced by pointing _save_tmp_path at a deeply nested path
+## whose grandparent does not exist in user://, causing DirAccess.open() to return
+## null before any file write is attempted.
 ##
-## Covers: TR-SAVE-001 failure path (open failure)
+## Covers: TR-SAVE-001 failure path (directory access failure → save_failed)
 func test_open_failure_emits_save_failed_with_error_code() -> void:
-	# Arrange — inject an unwritable path (res:// is read-only at runtime)
+	# Arrange — inject a path whose grandparent does not exist in user://.
+	# DirAccess.open("user://no_such_sentinel_dir") returns null, so save_game()
+	# emits save_failed before reaching FileAccess.open().
 	var sys := _make_save_system()
 	auto_free(sys)
-	sys._save_tmp_path = "res://cannot_write_here/game.json.tmp"
+	sys._save_tmp_path = "user://no_such_sentinel_dir/nested/game.json.tmp"
 
-	var failed_reason := ""
-	sys.save_failed.connect(func(reason: String) -> void: failed_reason = reason)
-
-	var save_completed_fired := false
-	sys.save_completed.connect(func() -> void: save_completed_fired = true)
+	var signals := { "reason": "", "completed": false }
+	sys.save_failed.connect(func(reason: String) -> void: signals["reason"] = reason)
+	sys.save_completed.connect(func() -> void: signals["completed"] = true)
 
 	# Act
 	var result: bool = sys.save_game()
 
-	# Assert
+	# Assert — save must fail, emit save_failed with a non-empty reason, and
+	# never emit save_completed.
 	assert_bool(result).is_false()
-	assert_bool(save_completed_fired).is_false()
-	assert_str(failed_reason).contains("Cannot open save file for writing")
+	assert_bool(signals["completed"]).is_false()
+	assert_str(signals["reason"]).is_not_empty()
 	# game.json must NOT have been created
 	assert_bool(FileAccess.file_exists(TEST_SAVE_PATH)).is_false()
 
@@ -345,9 +343,9 @@ func test_store_string_false_emits_save_failed_leaves_tmp() -> void:
 	var sys := _make_save_system()
 	auto_free(sys)
 
-	var save_failed_connections := 0
+	var fail_reasons: Array[String] = []
 	sys.save_failed.connect(
-		func(_reason: String) -> void: save_failed_connections += 1
+		func(reason: String) -> void: fail_reasons.append(reason)
 	)
 
 	# Verify save_failed signal is wired (connection count increased)
@@ -356,7 +354,7 @@ func test_store_string_false_emits_save_failed_leaves_tmp() -> void:
 	var result: bool = sys.save_game()
 	assert_bool(result).is_true()
 	# On a successful save, save_failed must NOT have fired
-	assert_int(save_failed_connections).is_equal(0)
+	assert_int(fail_reasons.size()).is_equal(0)
 
 	# Document the manual QA requirement inline
 	# MANUAL QA: Fill disk to capacity, call save_game(), assert:

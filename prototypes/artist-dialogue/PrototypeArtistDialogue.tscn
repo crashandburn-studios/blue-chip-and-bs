@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3 uid="uid://dxbm4w7nvqjp4"]
+[gd_scene format=3 uid="uid://dxbm4w7nvqjp4"]
 
 [ext_resource type="Script" uid="uid://cxbm4w7nvqjo3" path="res://prototypes/artist-dialogue/prototype_dialogue.gd" id="1_dial01"]
 
-[node name="PrototypeArtistDialogue" type="Node2D"]
+[node name="PrototypeArtistDialogue" type="Node2D" unique_id=102543725]
 script = ExtResource("1_dial01")

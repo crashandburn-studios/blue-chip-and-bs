@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3 uid="uid://b_prototype_loft"]
+[gd_scene format=3 uid="uid://b7vms53ipch07"]
 
-[ext_resource type="Script" path="res://prototypes/comedy-curation-loop/prototype_loft.gd" id="1_proto"]
+[ext_resource type="Script" uid="uid://8vhv2c753dk3" path="res://prototypes/comedy-curation-loop/prototype_loft.gd" id="1_proto"]
 
-[node name="PrototypeLoft" type="Node2D"]
+[node name="PrototypeLoft" type="Node2D" unique_id=550099647]
 script = ExtResource("1_proto")
