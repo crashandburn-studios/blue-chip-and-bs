@@ -1,12 +1,12 @@
 # Story 001: ArtworkItem Data Model + ArtworkCatalog Load API + Discovery State Gates
 
 > **Epic**: Artwork System
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Foundation
 > **Type**: Logic
 > **Estimate**: ~3-4 hours
 > **Manifest Version**: N/A — control manifest not yet created (pre-implementation)
-> **Last Updated**: 2026-05-30
+> **Last Updated**: 2026-06-05
 
 ## Context
 
@@ -141,3 +141,15 @@
 
 - Depends on: None
 - Unlocks: Story 002 (requires ArtworkItem and ArtworkCatalog to be implemented)
+
+---
+
+## Completion Notes
+**Completed**: 2026-06-05
+**Criteria**: 11/11 passing (all ACs auto-verified by test suite)
+**Deviations**:
+- ADVISORY: `DISCOVERY_ACQUIRED` (4th discovery state `"ACQUIRED"`) added to `ArtworkItem` beyond ADR-0005's three-state spec. Semantically correct — owned artworks grant full visibility. Logged as tech debt; ADR-0005 constants block should be updated. Test coverage added (`test_discovery_gate_acquired_exposes_all_layer_ab`).
+- ADVISORY: Story AC references `get_all_artwork()` but ADR-0005 and implementation provide `get_all_ids()`. Name mismatch in story text only.
+- NOTED: `class_name ArtworkCatalog` not applicable — Godot 4 disallows `class_name` matching an Autoload singleton name. `preload` pattern in tests is the correct Godot idiom.
+**Test Evidence**: Logic story — `tests/unit/artwork_catalog/artwork_catalog_test.gd` — 56/56 PASSED (403ms)
+**Code Review**: Complete — /code-review run this session; required fixes applied (Variant typing, NpcSystem API, gate getter refactor, asking_price guard, docstring accuracy)

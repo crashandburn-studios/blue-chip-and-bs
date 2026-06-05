@@ -926,6 +926,36 @@ func test_discovery_gate_scouted_in_person_exposes_all_layer_ab() -> void:
 	assert_int(int(item.get_controversy_level())).is_equal(1)
 
 
+func test_discovery_gate_acquired_exposes_all_layer_ab() -> void:
+	# DISCOVERY_ACQUIRED (4th state, added post-ADR-0005) must behave identically
+	# to SCOUTED_IN_PERSON — all Layer A + B getters return authored values.
+	# Arrange
+	var item := _make_item("art_a", 4200, 2730)
+	item.title = "Cop Car (Study #3)"
+	item.artist_id = "marco_vitale"
+	item.short_label = "Cop Car #3"
+	item.movement = "Street Realism"
+	item.controversy_level = 1
+	item.discovery_state = ArtworkItem.DISCOVERY_ACQUIRED
+
+	# Assert — Layer A getters return real values
+	assert_str(item.get_artwork_id()).is_equal("art_a")
+	assert_str(str(item.get_title())).is_equal("Cop Car (Study #3)")
+	assert_str(str(item.get_artist_id())).is_equal("marco_vitale")
+	assert_str(str(item.get_short_label())).is_equal("Cop Car #3")
+	assert_str(str(item.get_movement())).is_equal("Street Realism")
+	assert_int(int(item.get_asking_price())).is_equal(4200)
+	assert_int(int(item.get_minimum_price())).is_equal(2730)
+
+	# Assert — Layer B
+	assert_int(int(item.get_controversy_level())).is_equal(1)
+
+	# Assert — spot-check remaining getters are not gated (return non-null even if empty)
+	assert_object(item.get_dimensions()).is_not_null()
+	assert_object(item.get_thematic_tags()).is_not_null()
+	assert_object(item.get_npc_reactions()).is_not_null()
+
+
 # ── update_market_value (AC-ART-004) ─────────────────────────────────────────
 
 func test_update_market_value_applies_formula_in_normal_range() -> void:

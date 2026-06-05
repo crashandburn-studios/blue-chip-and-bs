@@ -167,14 +167,14 @@ var current_location: String = ""
 var wall_slot_id: String = ""
 
 ## Price paid by the player at acquisition time. Null until the artwork is purchased.
-var price_paid = null
+var price_paid: Variant = null
 
 ## Current estimated market value. Initialized to [member asking_price] at load.
 ## Updated by the Economy system.
 var market_value: int = 0
 
 ## Act number in which the player acquired this artwork. Null until acquired.
-var acquired_in_act = null
+var acquired_in_act: Variant = null
 
 ## Whether the player has seen the curse revelation scene for this artwork.
 var curse_revealed: bool = false
@@ -193,7 +193,17 @@ var hung_in_act: int = 0
 #   UNKNOWN:            only get_artwork_id() returns a value
 #   SCOUTED_REMOTE:     get_short_label() and get_artist_id() also return values
 #   SCOUTED_IN_PERSON:  all Layer A + B getters return values
+#   ACQUIRED:           treated identically to SCOUTED_IN_PERSON
 # Getters NEVER crash — null returns are safe by contract.
+
+func _can_reveal_full() -> bool:
+	return discovery_state == DISCOVERY_SCOUTED_IN_PERSON \
+			or discovery_state == DISCOVERY_ACQUIRED
+
+
+func _can_reveal_partial() -> bool:
+	return discovery_state != DISCOVERY_UNKNOWN
+
 
 ## Always returns the artwork's unique ID regardless of discovery state.
 func get_artwork_id() -> String:
@@ -202,109 +212,79 @@ func get_artwork_id() -> String:
 
 ## Returns the artwork title, or [code]null[/code] if discovery is insufficient.
 func get_title() -> Variant:
-	if discovery_state == DISCOVERY_SCOUTED_IN_PERSON or discovery_state == DISCOVERY_ACQUIRED:
-		return title
-	return null
+	return title if _can_reveal_full() else null
 
 
 ## Returns the artist NPC ID, or [code]null[/code] if discovery is insufficient.
 ## Available from [constant DISCOVERY_SCOUTED_REMOTE] onwards.
 func get_artist_id() -> Variant:
-	if discovery_state == DISCOVERY_UNKNOWN:
-		return null
-	return artist_id
+	return artist_id if _can_reveal_partial() else null
 
 
 ## Returns the short label, or [code]null[/code] if discovery is insufficient.
 ## Available from [constant DISCOVERY_SCOUTED_REMOTE] onwards.
 func get_short_label() -> Variant:
-	if discovery_state == DISCOVERY_UNKNOWN:
-		return null
-	return short_label
+	return short_label if _can_reveal_partial() else null
 
 
 ## Returns the art movement, or [code]null[/code] if discovery is insufficient.
 func get_movement() -> Variant:
-	if discovery_state == DISCOVERY_SCOUTED_IN_PERSON or discovery_state == DISCOVERY_ACQUIRED:
-		return movement
-	return null
+	return movement if _can_reveal_full() else null
 
 
 ## Returns asking_price, or [code]null[/code] if discovery is insufficient.
 func get_asking_price() -> Variant:
-	if discovery_state == DISCOVERY_SCOUTED_IN_PERSON or discovery_state == DISCOVERY_ACQUIRED:
-		return asking_price
-	return null
+	return asking_price if _can_reveal_full() else null
 
 
 ## Returns minimum_price, or [code]null[/code] if discovery is insufficient.
 func get_minimum_price() -> Variant:
-	if discovery_state == DISCOVERY_SCOUTED_IN_PERSON or discovery_state == DISCOVERY_ACQUIRED:
-		return minimum_price
-	return null
+	return minimum_price if _can_reveal_full() else null
 
 
 ## Returns dimensions, or [code]null[/code] if discovery is insufficient.
 func get_dimensions() -> Variant:
-	if discovery_state == DISCOVERY_SCOUTED_IN_PERSON or discovery_state == DISCOVERY_ACQUIRED:
-		return dimensions
-	return null
+	return dimensions if _can_reveal_full() else null
 
 
 ## Returns origin_location_id, or [code]null[/code] if discovery is insufficient.
 func get_origin_location_id() -> Variant:
-	if discovery_state == DISCOVERY_SCOUTED_IN_PERSON or discovery_state == DISCOVERY_ACQUIRED:
-		return origin_location_id
-	return null
+	return origin_location_id if _can_reveal_full() else null
 
 
 ## Returns visual_asset path, or [code]null[/code] if discovery is insufficient.
 func get_visual_asset() -> Variant:
-	if discovery_state == DISCOVERY_SCOUTED_IN_PERSON or discovery_state == DISCOVERY_ACQUIRED:
-		return visual_asset
-	return null
+	return visual_asset if _can_reveal_full() else null
 
 
 ## Returns inspect_description, or [code]null[/code] if discovery is insufficient.
 func get_inspect_description() -> Variant:
-	if discovery_state == DISCOVERY_SCOUTED_IN_PERSON or discovery_state == DISCOVERY_ACQUIRED:
-		return inspect_description
-	return null
+	return inspect_description if _can_reveal_full() else null
 
 
 ## Returns thematic_tags, or [code]null[/code] if discovery is insufficient.
 func get_thematic_tags() -> Variant:
-	if discovery_state == DISCOVERY_SCOUTED_IN_PERSON or discovery_state == DISCOVERY_ACQUIRED:
-		return thematic_tags
-	return null
+	return thematic_tags if _can_reveal_full() else null
 
 
 ## Returns npc_reactions, or [code]null[/code] if discovery is insufficient.
 func get_npc_reactions() -> Variant:
-	if discovery_state == DISCOVERY_SCOUTED_IN_PERSON or discovery_state == DISCOVERY_ACQUIRED:
-		return npc_reactions
-	return null
+	return npc_reactions if _can_reveal_full() else null
 
 
 ## Returns controversy_level, or [code]null[/code] if discovery is insufficient.
 func get_controversy_level() -> Variant:
-	if discovery_state == DISCOVERY_SCOUTED_IN_PERSON or discovery_state == DISCOVERY_ACQUIRED:
-		return controversy_level
-	return null
+	return controversy_level if _can_reveal_full() else null
 
 
 ## Returns commercial_appeal, or [code]null[/code] if discovery is insufficient.
 func get_commercial_appeal() -> Variant:
-	if discovery_state == DISCOVERY_SCOUTED_IN_PERSON or discovery_state == DISCOVERY_ACQUIRED:
-		return commercial_appeal
-	return null
+	return commercial_appeal if _can_reveal_full() else null
 
 
 ## Returns street_cred, or [code]null[/code] if discovery is insufficient.
 func get_street_cred() -> Variant:
-	if discovery_state == DISCOVERY_SCOUTED_IN_PERSON or discovery_state == DISCOVERY_ACQUIRED:
-		return street_cred
-	return null
+	return street_cred if _can_reveal_full() else null
 
 
 # ── Layer C Helpers ───────────────────────────────────────────────────────────
@@ -318,4 +298,6 @@ func get_street_cred() -> Variant:
 ##   item.update_market_value(1.2)  # 20% increase
 ##   [/codeblock]
 func update_market_value(multiplier: float) -> void:
+	if asking_price <= 0:
+		return
 	market_value = clampi(roundi(market_value * multiplier), 10, roundi(asking_price * 10.0))

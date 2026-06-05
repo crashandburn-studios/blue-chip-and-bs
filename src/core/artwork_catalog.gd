@@ -117,8 +117,7 @@ func get_owned_displayed() -> Array[ArtworkItem]:
 ##   [/codeblock]
 func get_all_ids() -> Array[String]:
 	var ids: Array[String] = []
-	for key: String in _catalog:
-		ids.append(key)
+	ids.assign(_catalog.keys())
 	return ids
 
 
@@ -167,9 +166,9 @@ func mark_artwork_sold(artwork_id: String) -> void:
 ## Return the sum of curse magnitudes for [param artwork_ids].
 ##
 ## Only cursed artworks contribute. The sum is floored at 1 if at least one
-## artwork ID was provided and the total equals 0, ensuring triggered curses
-## always have nonzero magnitude (AC-ART-011). ShowOutcomeManager must not
-## apply its own floor — this method returns the canonical value.
+## cursed artwork is in the list and curse magnitudes sum to 0, ensuring
+## triggered curses always have nonzero magnitude (AC-ART-011). ShowOutcomeManager
+## must not apply its own floor — this method returns the canonical value.
 ##
 ## Usage example:
 ##   [codeblock]
@@ -315,12 +314,11 @@ func _load_artwork_file(path: String, artwork_id: String) -> bool:
 
 
 func _validate_artist_id(item: ArtworkItem) -> void:
-	# NpcSystem may not exist yet — guard with has_node before calling.
 	if item.artist_id.is_empty():
 		return
-	if not Engine.has_singleton("NpcSystem"):
+	var npc_system: Node = Engine.get_main_loop().get_root().get_node_or_null("NpcSystem")
+	if npc_system == null:
 		return
-	var npc_system: Node = Engine.get_singleton("NpcSystem")
 	if npc_system.has_method("is_valid_npc_id"):
 		if not npc_system.is_valid_npc_id(item.artist_id):
 			push_warning(
