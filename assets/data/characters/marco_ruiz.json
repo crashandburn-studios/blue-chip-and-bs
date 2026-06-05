@@ -1,0 +1,60 @@
+{
+	"display_name": "Marco Ruiz",
+	"role": "artist",
+	"tags": ["anchor", "volatile"],
+	"angle": "Marco wants to be taken seriously without asking for it | He deflects offers, makes indirect requests, disappears rather than admitting disappointment.",
+	"interstitial_lines": {
+		"neutral": [
+			"He's not here right now.",
+			"Marco's around, but he's not seeing people tonight.",
+			"Try the back booth — he was there an hour ago.",
+			"Not tonight. He's got something going on.",
+			"He stepped out. Could be back, could be gone."
+		],
+		"low": [
+			"He's not here.",
+			"Marco's busy.",
+			"Not a good time."
+		],
+		"warm": [
+			"He just left — you just missed him. Typical.",
+			"Marco's in the back, but he told me he's not talking to anyone right now. You could try.",
+			"He was asking about you earlier. He's not here now though.",
+			"Gone for the night. He'll know you came by."
+		]
+	},
+	"trust_baseline": 35,
+	"npc_consistency": 55,
+	"background_time_of_day": "night",
+	"portrait_asset_root": "res://assets/art/characters/marco_ruiz/char_marco_ruiz_portrait",
+	"background_asset_root": "res://assets/art/characters/marco_ruiz/char_marco_ruiz_bg",
+	"ambient_sfx_palette": "back_booth_night",
+	"home_location_id": "diner_avenue_b",
+	"availability_windows": [
+		{
+			"location_id": "diner_avenue_b",
+			"act_min": 1,
+			"act_max": -1,
+			"required_flag_event": "",
+			"required_flag_entity": "",
+			"blocked_by_flag_event": "marco.left_scene",
+			"blocked_by_flag_entity": ""
+		},
+		{
+			"location_id": "gallery_downtown",
+			"act_min": 2,
+			"act_max": 4,
+			"required_flag_event": "marco.opening_invite_accepted",
+			"required_flag_entity": "",
+			"blocked_by_flag_event": "",
+			"blocked_by_flag_entity": ""
+		}
+	],
+	"is_artist": true,
+	"outbound_trigger": null,
+	"contact_channel": "",
+	"loft_reactions": [],
+	"show_reactions": [],
+	"trust_band_barks": [],
+	"decline_trust_threshold": 0
+}

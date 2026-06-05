@@ -14,7 +14,7 @@ goal: "Implement all Foundation-layer systems (ArtworkCatalog, NpcSystem, SceneA
 start: "2026-06-02"
 end: "2026-06-13"
 generated: "2026-05-29"
-updated: "2026-06-05"  # F1-S01 → done
+updated: "2026-06-05"  # F1-S02 → done
 
 stories:
   - id: "F1-S01"
@@ -29,13 +29,13 @@ stories:
 
   - id: "F1-S02"
     name: "NpcSystem scene node + CharacterDefinition"
-    file: "production/stories/foundation/f1-s02-npc-system.md"
+    file: "production/epics/npc-character-system/story-001-character-definition-and-catalog-load.md"
     priority: must-have
-    status: ready-for-dev
+    status: done
     owner: ""
     estimate_days: 1.5
     blocker: ""
-    completed: ""
+    completed: "2026-06-05"
 
   - id: "F1-S03"
     name: "SceneActManager Autoload + world_state + transition handshake"

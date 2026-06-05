@@ -1,12 +1,13 @@
 # Story 001: CharacterDefinition Schema + Catalog Load + Availability Window Evaluation
 
 > **Epic**: NPC/Character System
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Foundation
 > **Type**: Logic
 > **Estimate**: ~3-4 hours
 > **Manifest Version**: N/A — control manifest not yet created (pre-implementation)
-> **Last Updated**: 2026-05-29
+> **Last Updated**: 2026-06-05
+> **Completed**: 2026-06-05
 
 ## Context
 
@@ -116,3 +117,15 @@
 
 - Depends on: None (can be implemented in parallel with F1-S01, but NpcSystem references ArtworkCatalog for `is_valid_npc_id(artist_id)` call — Story 001 must be done before that validation runs)
 - Unlocks: Story 002 (departure + reload requires catalog to exist)
+
+---
+
+## Completion Notes
+**Completed**: 2026-06-05
+**Criteria**: 13/13 passing (all ACs auto-verified by test suite)
+**Deviations**:
+- ADVISORY: Story-002 scope items pre-implemented (`apply_act_variant`, `_serialize`, `_deserialize`, `set_permanently_departed` full logic, `catalog_reload_count` increment, `character_definition_reloaded.emit()`). All tested. Story-002 must register the serializer and acknowledge these as pre-implemented. Logged as tech debt.
+- ADVISORY: `class_name NpcSystem` added (not in ADR spec; valid for scene node, no Autoload conflict).
+- NOTED: `tests/unit/npc_system/mock_scene_act_manager.gd` added as test support for AC-NPC-006.
+**Test Evidence**: Logic story — `tests/unit/npc_system/npc_system_test.gd` — 65/65 PASSED (457ms)
+**Code Review**: Complete — /code-review ran this session; verdict APPROVED after required fixes (normalization, clamping, test names, AC-NPC-006, typed catalog, RegEx refactor, null guard, Layer A extraction)
