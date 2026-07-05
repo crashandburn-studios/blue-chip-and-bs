@@ -1,12 +1,12 @@
 # Story 001: world_state Flag API + Act Advancement + Bark Rotation + ActDefinition Resource
 
 > **Epic**: Scene/Act System
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Foundation
 > **Type**: Logic
 > **Estimate**: ~3-4 hours
 > **Manifest Version**: N/A — control manifest not yet created (pre-implementation)
-> **Last Updated**: 2026-05-29
+> **Last Updated**: 2026-06-05
 
 ## Context
 
@@ -134,3 +134,16 @@
 
 - Depends on: None (first SceneActManager story)
 - Unlocks: Story 002 (transition handshake and serializer require the flag API and act state to exist)
+
+---
+
+## Completion Notes
+**Completed**: 2026-06-05
+**Criteria**: 11/11 passing — all ACs auto-verified by test suite (20/20 tests)
+**Deviations**:
+- ADVISORY: Story-002 stubs (`request_transition`, `on_scene_loaded`, `on_scene_load_failed`, `_serialize`, `_deserialize`) present and clearly marked TODO(Story-002) — intentional and correct
+- ADVISORY: `get_acts_until_departure` stub added returning -1 — ADR-0003 lists it in Key Interfaces but no story assigned; logged as tech debt
+- ADVISORY: `_bark_keys: Dictionary[String, Array]` kept untyped — `Dictionary[String, Array[String]]` not supported in Godot 4.7 beta; logged as tech debt
+- NOTED: Code review also fixed `NpcSystem._check_flag` arity mismatch (latent runtime bug) and updated `mock_scene_act_manager.gd` signature — valid cross-system corrections applied this session
+**Test Evidence**: Logic story — `tests/unit/scene_act/scene_act_manager_test.gd` — 20/20 PASSED (154ms); all 10 QA-plan named functions present
+**Code Review**: Complete — /code-review ran this session; verdict APPROVED after required fixes (signal doc transposition, NpcSystem arity bug, get_acts_until_departure stub, act-5 guard, push_error for corrupt SceneDefinition)

@@ -574,7 +574,10 @@ func _check_flag(flag_event: String, flag_entity: String) -> bool:
 			"NpcSystem._check_flag: SceneActManager has no has_flag() method"
 		)
 		return false
-	return manager.has_flag(flag_event, flag_entity)
+	# Compose the dot-notation key per ADR-0003 _make_key() pattern.
+	# flag_entity empty = event-only key; non-empty = "event.entity" composite key.
+	var key: String = flag_event if flag_entity.is_empty() else flag_event + "." + flag_entity
+	return manager.has_flag(key)
 
 
 # ── Private — File I/O ────────────────────────────────────────────────────────

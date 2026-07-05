@@ -181,4 +181,64 @@ Report: `production/gate-checks/2026-05-29-technical-setup-to-pre-production-PAS
 - Test written: `tests/unit/artwork_catalog/artwork_catalog_test.gd` — 55 GdUnit4 unit tests; all 6 QA plan named tests present; AC-ART-001..007 covered plus serializer round-trip, gate getters, curse magnitude
 - Post-impl fixes: discovery gate getters added to ArtworkItem, update_market_value() added, minimum_price default formula (floor × 0.65) corrected in ArtworkCatalog, push_warning (not push_error) for AC-ART-002 clamping
 - Blockers: None — NpcSystem guard in place; ArrangementClue left untyped (ADR-0007 pending)
-- Next: `/code-review src/core/artwork_item.gd src/core/artwork_catalog.gd` then `/story-done production/epics/artwork-system/story-001-artwork-item-data-model.md`
+- Next: ~~`/code-review src/core/artwork_item.gd src/core/artwork_catalog.gd` then `/story-done production/epics/artwork-system/story-001-artwork-item-data-model.md`~~ ✅ COMPLETE 2026-06-05
+
+## Session Extract — /story-done 2026-06-05
+- Verdict: COMPLETE WITH NOTES
+- Story: `production/epics/artwork-system/story-001-artwork-item-data-model.md` — ArtworkItem Data Model + ArtworkCatalog Load API + Discovery State Gates
+- Tech debt logged: 1 item (DISCOVERY_ACQUIRED 4th state not in ADR-0005 spec → docs/tech-debt-register.md)
+- Code review fixes applied: Variant typing (price_paid, acquired_in_act), NpcSystem API (Engine.get_singleton → get_node_or_null), _can_reveal_full() helper refactor, update_market_value asking_price guard, get_all_ids via ids.assign, docstring accuracy; class_name ArtworkCatalog NOT added (Godot Autoload constraint)
+- Tests: 56/56 PASSED including new test_discovery_gate_acquired_exposes_all_layer_ab
+- Next recommended: F1-S02 npc-character-system/story-001 + F1-S03 scene-act-system/story-001 (parallel-capable)
+
+## Session Extract — /dev-story 2026-06-05
+- Story: `production/epics/npc-character-system/story-001-character-definition-and-catalog-load.md` — CharacterDefinition Schema + Catalog Load + Availability Window Evaluation
+- Files changed: `src/core/character_definition.gd` (created), `src/core/availability_window.gd` (created), `src/core/npc_system.gd` (created), `assets/data/characters/marco_ruiz.json` (created), `tests/unit/npc_system/npc_system_test.gd` (created)
+- Post-impl fixes: sort step added to _load_catalog() for AC-NPC-002 determinism; SaveSystem.register_serializer() removed from _ready() (out-of-scope Story-002, TODO left); tree-based tests fixed (unique NPC IDs to avoid catalog collision, inject after _ready())
+- Test written: `tests/unit/npc_system/npc_system_test.gd` — 55 GdUnit4 unit tests; all 5 QA plan named tests present; 111/111 full suite green
+- Blockers: None — SceneActManager guard in place; class_name NpcSystem added (scene node, no Autoload conflict)
+- Next: ~~`/code-review ...` then `/story-done ...`~~ ✅ Code review COMPLETE 2026-06-05
+
+## Session Extract — /code-review 2026-06-05 (NPC System)
+- Files: `src/core/character_definition.gd`, `src/core/availability_window.gd`, `src/core/npc_system.gd`
+- Verdict: CHANGES REQUIRED → all fixed
+- Required fixes applied: interstitial_lines normalization (AC-NPC-003a/b), npc_consistency clamp (AC-NPC-004), 5 required QA-plan test function names added, AC-NPC-006 blocked_by_flag test added (with mock_scene_act_manager.gd)
+- Suggestions applied: _catalog typed as Dictionary[String, CharacterDefinition], RegEx replaced with rfind+is_valid_int, get_tree() null guard in _check_flag, Layer A extracted to _hydrate_layer_a()
+- Tests: 65/65 NPC + 121/121 full suite
+- Next: ~~`/story-done production/epics/npc-character-system/story-001-character-definition-and-catalog-load.md`~~ ✅ COMPLETE 2026-06-05
+
+## Session Extract — /story-done 2026-06-05 (NPC System)
+- Verdict: COMPLETE WITH NOTES
+- Story: `production/epics/npc-character-system/story-001-character-definition-and-catalog-load.md` — CharacterDefinition Schema + Catalog Load + Availability Window Evaluation
+- Tech debt logged: 1 item (Story-002 scope items pre-implemented — docs/tech-debt-register.md)
+- Next recommended: F1-S03 scene-act-system/story-001 (parallel-capable with artwork-system/story-002)
+
+## Session Extract — /dev-story 2026-06-05 (Scene/Act System)
+- Story: `production/epics/scene-act-system/story-001-world-state-act-advancement-bark-rotation.md` — world_state Flag API + Act Advancement + Bark Rotation + ActDefinition Resource
+- Files changed: `src/core/flag_assignment.gd` (created), `src/core/act_definition.gd` (created), `src/core/scene_interactable.gd` (created), `src/core/scene_definition.gd` (created), `src/core/scene_act_manager.gd` (created), `assets/data/acts/act_1-5.tres` (created), `tests/unit/scene_act/scene_act_manager_test.gd` (created)
+- Test written: `tests/unit/scene_act/scene_act_manager_test.gd` — 20 GdUnit4 unit tests; all 10 QA plan named tests present; 141/141 full suite green
+- Blockers: None — Story-002 items stubbed with TODO; has_flag signature mismatch with NpcSystem (two-arg call vs one-arg API) — latent design gap to resolve in Story-002
+- Next: ~~`/code-review ...`~~ ✅ Code review COMPLETE 2026-06-05
+
+## Session Extract — /code-review 2026-06-05 (Scene/Act System)
+- Files: `src/core/flag_assignment.gd`, `act_definition.gd`, `scene_definition.gd`, `scene_interactable.gd`, `scene_act_manager.gd`
+- Verdict: CHANGES REQUIRED → all fixed
+- Required fixes applied: signal doc transposition (act_advanced/flag_changed swapped), NpcSystem._check_flag key composition (two-arg → compose dot-key + one-arg), get_acts_until_departure stub added
+- Suggestions applied: act-5 guard in act_show_completed (prevents flags_on_enter re-application), push_error for corrupt SceneDefinition, mock_scene_act_manager.gd updated to match one-arg has_flag signature
+- Note: Dictionary[String, Array[String]] not supported in Godot 4.7 beta — reverted _bark_keys to Dictionary[String, Array] with comment
+- Tests: 141/141 full suite
+- Next: ~~`/story-done ...`~~ ✅ COMPLETE 2026-06-05
+
+## Session Extract — /story-done 2026-06-05 (Scene/Act System)
+- Verdict: COMPLETE WITH NOTES
+- Story: `production/epics/scene-act-system/story-001-world-state-act-advancement-bark-rotation.md` — world_state Flag API + Act Advancement + Bark Rotation + ActDefinition Resource
+- Tech debt logged: 2 items (get_acts_until_departure stub, _bark_keys untyped — docs/tech-debt-register.md)
+- Next recommended: F1-S05 game-coordinator/story-001 (blocked by F1-S01/S02/S03/S04 — all now done ✅)
+
+## Session Extract — /dev-story 2026-06-07 (GameCoordinator)
+- Story: `production/epics/game-coordinator/story-001-main-scene-game-coordinator-scene-container.md` — main.tscn + GameCoordinator Root Node + SceneContainer Child Setup
+- Files changed: `src/core/game_coordinator.gd` (created), `main.tscn` (created), `tests/integration/game_coordinator/startup_test.gd` (created), `production/qa/evidence/f1-s05-startup-check.md` (created), `project.godot` (SceneActManager Autoload added)
+- Post-impl fixes: Engine.has_singleton() → SceneTree root lookup, _try_perform_scene_swap null guard for _scene_container, _pending_scene_path cleared before load() via saved path
+- Test written: `tests/integration/game_coordinator/startup_test.gd` — 4 GdUnit4 integration tests; both QA-plan named tests present; 154/154 full suite green
+- Blockers: Manual startup check (f1-s05-startup-check.md) requires developer to run in editor
+- Next: `/code-review src/core/game_coordinator.gd` then `/story-done production/epics/game-coordinator/story-001-main-scene-game-coordinator-scene-container.md`

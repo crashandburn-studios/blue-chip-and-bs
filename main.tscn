@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://c0m4in1sc3n3"]
+
+[ext_resource type="Script" uid="uid://bqlakvym3obhq" path="res://src/core/game_coordinator.gd" id="1_gc"]
+
+[node name="GameCoordinator" type="Node"]
+script = ExtResource("1_gc")
+
+[node name="SceneContainer" type="Node" parent="."]

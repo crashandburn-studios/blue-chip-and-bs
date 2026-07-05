@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ActDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/act_definition.gd" id="1_act_def"]
+
+[resource]
+script = ExtResource("1_act_def")
+act_number = 4
+display_name = "The Reckoning"
+show_name = "The Prestige Show"
+artist_departure_flag = ""
+flags_on_enter = []
+prerequisite_flags = []

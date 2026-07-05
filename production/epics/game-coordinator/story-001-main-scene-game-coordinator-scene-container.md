@@ -6,7 +6,7 @@
 > **Type**: Integration
 > **Estimate**: ~3-4 hours
 > **Manifest Version**: N/A — control manifest not yet created (pre-implementation)
-> **Last Updated**: 2026-05-29
+> **Last Updated**: 2026-06-07
 
 ## Context
 
@@ -123,7 +123,7 @@
 - `tests/integration/game_coordinator/startup_test.gd` — both named tests must exist and pass
 - `production/qa/evidence/f1-s05-startup-check.md` — manual startup check with date + pass/fail per item
 
-**Status**: [ ] Not yet created
+**Status**: [x] Files created — awaiting manual sign-off on `f1-s05-startup-check.md`
 
 ---
 
