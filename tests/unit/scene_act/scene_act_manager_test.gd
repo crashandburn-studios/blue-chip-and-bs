@@ -197,7 +197,7 @@ func test_act_advanced_signal_emitted_on_act_show_completed() -> void:
 func test_get_next_bark_returns_sequential_keys() -> void:
 	# Arrange
 	var mgr := _make_manager()
-	mgr._bark_keys["loft/marco"] = ["bark_a", "bark_b", "bark_c"]
+	mgr._bark_keys["loft/marco"] = BarkKeyList.new(["bark_a", "bark_b", "bark_c"])
 	# Act + Assert: keys returned in authored order
 	assert_str(mgr.get_next_bark("loft", "marco")).is_equal("bark_a")
 	assert_str(mgr.get_next_bark("loft", "marco")).is_equal("bark_b")
@@ -208,7 +208,7 @@ func test_get_next_bark_returns_sequential_keys() -> void:
 func test_get_next_bark_returns_empty_when_rotation_exhausted() -> void:
 	# Arrange
 	var mgr := _make_manager()
-	mgr._bark_keys["loft/marco"] = ["bark_a"]
+	mgr._bark_keys["loft/marco"] = BarkKeyList.new(["bark_a"])
 	mgr.get_next_bark("loft", "marco")  # consume the only entry
 	# Act + Assert: empty string returned when cursor is past end
 	assert_str(mgr.get_next_bark("loft", "marco")).is_empty()
@@ -226,7 +226,7 @@ func test_get_next_bark_returns_empty_for_unknown_npc() -> void:
 func test_reset_bark_rotation_resets_cursor_to_zero() -> void:
 	# Arrange
 	var mgr := _make_manager()
-	mgr._bark_keys["loft/marco"] = ["bark_a", "bark_b"]
+	mgr._bark_keys["loft/marco"] = BarkKeyList.new(["bark_a", "bark_b"])
 	mgr.get_next_bark("loft", "marco")  # advance cursor to 1
 	# Act
 	mgr.reset_bark_rotation("loft", "marco")

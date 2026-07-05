@@ -107,9 +107,11 @@ var _act_definitions: Dictionary[int, ActDefinition] = {}
 var _bark_rotation: Dictionary[String, int] = {}
 
 ## Bark key arrays per (scene, NPC) pair.
-## Key = [code]"{scene_id}/{npc_id}"[/code]; value = [code]Array[String][/code].
+## Key = [code]"{scene_id}/{npc_id}"[/code]; value = [BarkKeyList] wrapping
+## [code]Array[String][/code] (Godot has no nested typed dict/array support —
+## see [BarkKeyList] for why the wrapper exists).
 ## Populated from [SceneDefinition.interactables] at startup, or injected by tests.
-var _bark_keys: Dictionary[String, Array] = {}  # Array[String] — typed-array dict value not supported in 4.7 beta
+var _bark_keys: Dictionary[String, BarkKeyList] = {}
 
 ## Pending location [StringName] for the in-flight scene transition.
 ## Set by [method request_transition]; cleared by [method on_scene_loaded]
@@ -264,13 +266,13 @@ func get_next_bark(scene_id: String, npc_id: String) -> String:
 	var pair_key: String = scene_id + "/" + npc_id
 	if not _bark_keys.has(pair_key):
 		return ""
-	var keys: Array = _bark_keys[pair_key]  # Array[String] — untyped due to dict value type limit
+	var keys: Array[String] = _bark_keys[pair_key].keys
 	if keys.is_empty():
 		return ""
 	var idx: int = _bark_rotation.get(pair_key, 0)
 	if idx >= keys.size():
 		return ""
-	var bark: String = str(keys[idx])
+	var bark: String = keys[idx]
 	_bark_rotation[pair_key] = idx + 1
 	return bark
 
@@ -425,4 +427,4 @@ func _load_scene_definitions() -> void:
 			if interactable.bark_keys.is_empty():
 				continue
 			var pair_key: String = scene_def.location_id + "/" + interactable.interactable_id
-			_bark_keys[pair_key] = interactable.bark_keys.duplicate()
+			_bark_keys[pair_key] = BarkKeyList.new(interactable.bark_keys.duplicate())

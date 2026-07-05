@@ -2,52 +2,63 @@
 
 | Field | Value |
 |-------|-------|
-| **Engine Version** | Godot 4.7 (target — feature-complete beta as of 2026-05) |
-| **Previous Pin** | Godot 4.6 (pinned 2026-02-12; superseded by 4.7 target 2026-05-04) |
-| **Expected Release** | ~June 2026 |
-| **Last Docs Verified** | 2026-04-20 (4.6 docs; 4.7 migration guide pending final release) |
+| **Engine Version** | Godot 4.7 (final — released 2026-06) |
+| **Previous Pin** | Godot 4.6 (pinned 2026-02-12; superseded by 4.7 final 2026-07-05) |
+| **Release Date** | June 2026 (stable) |
+| **Last Docs Verified** | 2026-07-05 (4.7 stable docs + migration guide) |
 | **LLM Knowledge Cutoff** | May 2025 |
 
 ## Knowledge Gap Warning
 
-The LLM's training data covers Godot up to ~4.3 reliably. Versions 4.4–4.7
-are all post-cutoff — knowledge risk increases with each version. **4.7 is
-entirely unknown to the model.** Always cross-reference official docs and the
-4.7 migration guide before implementing any API calls. When in doubt, test in
-the editor before committing to an approach in an ADR.
+4.7 is entirely post-cutoff — no training data coverage. This file and the
+migration notes below are the source of truth; verify anything not listed
+here against official docs before implementing.
 
-## Post-Cutoff Version Timeline
+## What's New in 4.7 (relevant subset)
 
-| Version | Release | Risk Level | Key Theme |
-|---------|---------|------------|-----------|
-| 4.4 | ~Mid 2025 | MEDIUM | Jolt physics option, FileAccess return types, typed Dictionary[K,V], shader texture type changes |
-| 4.5 | ~Late 2025 | HIGH | Accessibility (AccessKit), variadic args, @abstract, shader baker, SMAA |
-| 4.6 | Jan 2026 | HIGH | Jolt default, glow rework, D3D12 default on Windows, IK restored |
-| 4.6.1 | Feb 2026 | LOW | Maintenance — no API changes (NodePath hash fix, unique resource fix) |
-| 4.6.2 | Apr 2026 | LOW | Maintenance — no API changes (RichTextLabel, AudioStreamWAV, Control fixes) |
-| **4.7** | **~Jun 2026** | **LOW** | Stabilization, HDR support, editor features — **no breaking API changes**. All 4.6 GDScript and Resource APIs carry forward unchanged. |
+Mostly polish/tooling — no changes expected to affect this project's 2D,
+data-driven architecture:
+- HDR output, `AreaLight3D`, clearcoat materials — 3D rendering, not applicable (2D pixel-art renderer)
+- Inline shader editor previews, new Asset Store UI — editor QoL only
+- `Tween.tween_await()` — new convenience method, could simplify future tween/signal chains
+- `VirtualJoystick` node — not needed for v1 (keyboard/mouse only), but relevant if Android is added later (see below)
+- Standalone Android export via GABE (Godot Android Build Environment) — **not in v1 scope, but flagged as a low-effort post-launch target.** PC/Steam is the v1 platform; Android needs no special architecture accommodation now — it's the same engine and codebase, so this is a pure export/input-remap task to revisit after release 1, not a design constraint today.
 
-## Confirmed-Available Features (≥ 4.4, safe to use in 4.7)
+## Breaking Changes — 4.6 → 4.7 (audited against src/)
 
-These features were introduced post-cutoff but are confirmed in the project's
-prior GDD work and ADRs — safe to reference in new GDDs:
+Audited the full breaking-changes list from the official migration guide
+against `src/`. **No matches found** — none of the following appear in this
+codebase: `Object.is_class()` signature change, `RichTextLabel.add_image` /
+`update_image` parameter changes, `AudioEffectSpectrumAnalyzer.tap_back_pos`
+(removed), `ZIPPacker.start_file()`, `PhysicsServer2D` one-way collision
+parameter, `AudioStreamPlayer.area_mask` default change, `LookAtModifier3D.relative`
+default change. **No source changes required for this upgrade.**
 
-- `Dictionary[K, V]` typed dictionaries (4.4+) — used for `world_state: Dictionary[StringName, bool]`
+## Resolved: Nested Typed Collections
+
+`Dictionary[String, Array[String]]` (typed-array-as-dict-value) is **still
+not supported** in 4.7 final — confirmed via godot-proposals#12224 (open,
+unimplemented). Rather than wait on the engine, `_bark_keys` in
+`scene_act_manager.gd` now wraps `Array[String]` in a small `BarkKeyList`
+object (`src/core/bark_key_list.gd`), giving a fully typed
+`Dictionary[String, BarkKeyList]`. This is the general pattern for this
+project going forward: **when a dict value needs to be a typed collection,
+wrap it in a plain object instead of waiting for engine support.**
+See `docs/tech-debt-register.md` (resolved 2026-07-05).
+
+## Confirmed-Available Features (safe to use in 4.7)
+
+- `Dictionary[K, V]` typed dictionaries (4.4+) — used for `world_state`, catalogs, and now `BarkKeyList`-wrapped bark keys
 - `FileAccess.store_string()` returns `bool` (4.4+) — used in ADR-0002
 - `@export_group`, `@export_range`, `@export_multiline` — stable since 4.0
 - `Array[T]` typed array exports — stable since 4.0
-- `randi_range(from, to)` — correct GDScript 4 API (not `rand_int`)
-
-## What to Verify in 4.7 Before Implementing
-
-- Inspector display for `@export var dict: Dictionary[StringName, bool]` — may be improved with 4.7 editor features
-- `SceneTree.change_scene_to_file()` async behavior — no breaking change expected, but verify in beta
-- HDR pipeline: not relevant for this project (2D pixel art renderer)
+- `randi_range(from, to)` — correct GDScript 4 API
+- `Tween.tween_await()` (new in 4.7) — available if needed for signal-gated tweens
 
 ## Verified Sources
 
+- Release notes: https://godotengine.org/releases/4.7/
+- Migration guide: https://docs.godotengine.org/en/stable/tutorials/migrating/upgrading_to_godot_4.7.html
 - Official docs: https://docs.godotengine.org/en/stable/
-- 4.6→4.7 migration: https://docs.godotengine.org/en/stable/tutorials/migrating/upgrading_to_godot_4.7.html (available after final release)
-- 4.5→4.6 migration: https://docs.godotengine.org/en/stable/tutorials/migrating/upgrading_to_godot_4.6.html
 - Changelog: https://github.com/godotengine/godot/blob/master/CHANGELOG.md
-- Release notes: https://godotengine.org/releases/4.7/ (pending)
+- Nested typed collections proposal: https://github.com/godotengine/godot-proposals/issues/12224
