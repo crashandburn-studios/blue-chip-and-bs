@@ -266,3 +266,7 @@ Report: `production/gate-checks/2026-05-29-technical-setup-to-pre-production-PAS
 - Tech debt logged: None (0 new items)
 - **Sprint 1 (Foundation layer) is now 100% complete — all 7 stories done (F1-S01 through F1-S07)**
 - Next recommended: Sprint close-out sequence (`/smoke-check sprint` → `/team-qa sprint` → `/retrospective` → `/gate-check` → `/sprint-plan new` for Sprint 2 / Core layer: Dialogue System + Location/Navigation System)
+
+<!-- QA RUN: 2026-07-05 | Sprint: 1 | Verdict: APPROVED WITH CONDITIONS | Report: production/qa/qa-signoff-sprint-1-2026-07-05.md -->
+- Sprint 1 smoke check PASS (157/157) + QA sign-off APPROVED WITH CONDITIONS. One carry-over item: F1-S05 manual startup checklist needs an actual interactive Godot editor run (only verified headlessly so far) — tracked for Sprint 2, not blocking.
+- Next recommended: `/retrospective` → `/gate-check` → `/sprint-plan new` (Sprint 2 / Core layer)
