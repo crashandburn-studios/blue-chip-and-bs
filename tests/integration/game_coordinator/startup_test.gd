@@ -15,7 +15,8 @@
 #
 # NPC SYSTEM NOTE: NpcSystem is a scene node, NOT an Autoload.
 #   Engine.has_singleton("NpcSystem") always returns false by design (ADR-0004).
-#   Its presence is verified by the manual startup check, not by an Engine singleton assertion.
+#   It is a child of main.tscn (added alongside SceneContainer) so it is present
+#   in the root scene at startup per ADR-0004 — see test_npc_system_node_present_in_main_scene.
 #
 class_name GameCoordinatorStartupTest
 extends GdUnitTestSuite
@@ -44,7 +45,39 @@ func test_all_autoloads_initialized_before_game_coordinator_ready() -> void:
 	assert_object(root.get_node_or_null("ArtworkCatalog")).is_not_null()
 
 	# NpcSystem is a scene NODE — NOT an Autoload. (ADR-0004)
-	# Its presence is verified by the manual startup check, not here.
+	# Its structural presence in main.tscn is verified separately below —
+	# see test_npc_system_node_present_in_main_scene.
+
+
+# ── Test: NpcSystem present as a child of main.tscn ────────────────────────────
+
+## Verify that [code]NpcSystem[/code] is structurally present as a child of
+## [code]main.tscn[/code] (ADR-0004: "must be present in the root game scene
+## at startup").
+##
+## Deliberately does NOT add the instance to the live SceneTree: doing so
+## would fire [code]GameCoordinator._ready()[/code], which calls
+## [code]_initialize_game()[/code] and touches the real save file at
+## [code]user://save/game.json[/code] — the same real-file-I/O risk this test
+## suite avoids elsewhere. This checks scene structure only, mirroring
+## [method test_scene_container_node_present_in_main_scene]. Group-registration
+## behavior (NpcSystem.add_to_group("npc_system") in its own _ready()) is
+## exercised directly by npc_system_test.gd, not here.
+func test_npc_system_node_present_in_main_scene() -> void:
+	# Arrange
+	var packed: PackedScene = load("res://main.tscn")
+	assert_object(packed).is_not_null()
+
+	# Act
+	var instance: Node = packed.instantiate()
+
+	# Assert
+	var npc: Node = instance.get_node_or_null("NpcSystem")
+	assert_object(npc).is_not_null()
+	assert_bool(npc is NpcSystem).is_true()
+
+	# Cleanup
+	instance.free()
 
 
 # ── Test: SceneContainer node present in main.tscn ────────────────────────────

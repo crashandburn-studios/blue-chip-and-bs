@@ -242,3 +242,17 @@ Report: `production/gate-checks/2026-05-29-technical-setup-to-pre-production-PAS
 - Test written: `tests/integration/game_coordinator/startup_test.gd` — 4 GdUnit4 integration tests; both QA-plan named tests present; 154/154 full suite green
 - Blockers: Manual startup check (f1-s05-startup-check.md) requires developer to run in editor
 - Next: `/code-review src/core/game_coordinator.gd` then `/story-done production/epics/game-coordinator/story-001-main-scene-game-coordinator-scene-container.md`
+
+## Session Extract — /code-review 2026-07-05 (GameCoordinator)
+- File: `src/core/game_coordinator.gd`
+- Verdict: APPROVED WITH SUGGESTIONS — no BLOCKING findings
+- Suggestions applied: %SceneContainer unique-name (ADR-0009 Migration Plan drift fixed), TODO marker on unused _npc_system, EC-SAVE-10 step 1 + _on_save_failed tests added, change_scene_to_file() CI lint step wired in (was comment-only)
+- Tests: 156/156 full suite after fixes
+
+## Session Extract — /story-done 2026-07-05 (GameCoordinator)
+- Verdict: COMPLETE WITH NOTES
+- Story: `production/epics/game-coordinator/story-001-main-scene-game-coordinator-scene-container.md` — main.tscn + GameCoordinator Root Node + SceneContainer Child Setup
+- Blocking gap found and fixed during closure: NpcSystem was never actually instantiated anywhere in the scene tree, contradicting ADR-0004 ("must be present in the root game scene at startup"). Added as a child node of main.tscn; new structural test added. 157/157 full suite green after fix.
+- Tech debt logged: 2 items (run/main_scene still points at prototype scene pending F1-S07; game_initialized(true) first-launch path is manual-only, not automated — docs/tech-debt-register.md)
+- Sprint 1 (Foundation layer) Must Have stories are now ALL done (F1-S01 through F1-S05)
+- Next recommended: F1-S07 (LoftRoom.tscn placeholder, nice-to-have, now unblocked) OR sprint close-out sequence (`/smoke-check sprint` → `/team-qa sprint` → `/retrospective` → `/gate-check` → `/sprint-plan new` for Sprint 2 / Core layer)

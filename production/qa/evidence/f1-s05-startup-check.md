@@ -15,19 +15,22 @@
 
 ## Notes
 
-Sprint 1 status: main.tscn is not yet set as the main scene in project.godot. To test
-manually, open Project Settings → Application → Run → Main Scene and set it to
+Sprint 1 status (updated 2026-07-05): main.tscn is still not set as the main scene in
+project.godot (run/main_scene still points at prototypes/artist-dialogue/PrototypeArtistDialogue.tscn
+— deferred until F1-S07 gives us an actual playable scene to push into SceneContainer).
+To test manually, open Project Settings → Application → Run → Main Scene and set it to
 res://main.tscn, then press F5. Revert after testing if needed.
 
-SceneActManager is not yet registered in project.godot Autoloads — GameCoordinator's
-signal connection to SceneActManager.scene_transition_requested will error at startup
-until SceneActManager is added to the Autoloads list.
+SceneActManager IS now registered in project.godot Autoloads (added in the
+GameCoordinator implementation commit) — the earlier note about it erroring at
+startup no longer applies.
 
 UIManager is not yet implemented. GameCoordinator uses the Sprint 1 blot stub:
 _blot_mid_hold_reached is set to true immediately in _on_transition_requested.
 
-NpcSystem: verify in the Remote scene tree, not the Autoloads panel. It is a scene
-node, not a singleton.
+NpcSystem is now a child node of main.tscn (added 2026-07-05, closing an ADR-0004
+compliance gap found during story-done review) — verify in the Remote scene tree,
+not the Autoloads panel.
 
 ## Sign-off
 
