@@ -71,7 +71,7 @@ signal game_initialized(is_new_game: bool)
 ## Container node whose sole child is the current active game scene.
 ## All scene swaps target this node — [code]GameCoordinator[/code] itself
 ## and any sibling nodes (e.g. UIManager) are never touched during transitions.
-@onready var _scene_container: Node = $SceneContainer
+@onready var _scene_container: Node = %SceneContainer
 
 
 # ── Private state ─────────────────────────────────────────────────────────────
@@ -97,6 +97,8 @@ var _save_complete_for_transition: bool = false
 ## Reference to the [code]NpcSystem[/code] scene node, discovered via group
 ## after [code]await get_tree().process_frame[/code] in [method _ready].
 ## [code]null[/code] until discovery runs; callers must null-check.
+## [b]TODO(Core-layer):[/b] not yet read anywhere — reserved for Location/
+## Navigation and Dialogue System stories that need direct NpcSystem access.
 var _npc_system: Node = null
 
 

@@ -5,4 +5,4 @@
 [node name="GameCoordinator" type="Node"]
 script = ExtResource("1_gc")
 
-[node name="SceneContainer" type="Node" parent="."]
+[node name="SceneContainer" type="Node" parent="." unique_name_in_owner="true"]

@@ -17,6 +17,13 @@ jobs:
         with:
           lfs: true
 
+      - name: Lint — change_scene_to_file() forbidden (ADR-0009 §GameCoordinator)
+        run: |
+          if grep -rnE "^\s*[^#].*change_scene_to_file" --include="*.gd" src/; then
+            echo "::error::change_scene_to_file() call found in src/ — forbidden by ADR-0009, destroys GameCoordinator/UIManager. Use SceneContainer's load()+instantiate()+add_child() pattern instead."
+            exit 1
+          fi
+
       - name: Run GdUnit4 Tests
         uses: MikeSchulze/gdUnit4-action@v1
         with:

@@ -157,17 +157,77 @@ func test_two_condition_gate_requires_both_conditions() -> void:
 	instance_c.free()
 
 
+# ── Test: EC-SAVE-10 step 1 + game_initialized(false) on load ─────────────────
+
+## Verify that [method GameCoordinator._on_load_completed] actually invokes
+## the real [code]SceneActManager.cleanup_expired_show_flags()[/code] (EC-SAVE-10
+## step 1) rather than just documenting the call, and emits
+## [signal GameCoordinator.game_initialized] with [code]false[/code] afterward.
+##
+## Steps 2-4 of EC-SAVE-10 are not yet implemented anywhere in the codebase
+## (WallArrangementManager, clamp_rotation_indices, clear_sold_artwork_flags
+## do not exist — see docs/tech-debt-register.md), so ordering across all four
+## steps cannot be tested yet; this covers what is actually implemented today.
+##
+## Uses the real SceneActManager Autoload (not a fresh instance) because
+## GameCoordinator calls it by global name, not by injection — this is an
+## Integration-type story/test, so depending on shared Autoload state is
+## expected and consistent with the other tests in this file.
+func test_on_load_completed_runs_cleanup_expired_show_flags_and_emits_game_initialized_false() -> void:
+	# Arrange — seed a show flag tagged for an already-past act (current act
+	# defaults to 1, so an act0-tagged flag is expired and must be removed).
+	var scene_act: Node = Engine.get_main_loop().get_root().get_node_or_null("SceneActManager")
+	assert_object(scene_act).is_not_null()
+	scene_act.set_flag("show.interested.act0.marco.cop_car", true)
+
+	var packed: PackedScene = load("res://main.tscn")
+	var instance: GameCoordinator = packed.instantiate() as GameCoordinator
+	assert_object(instance).is_not_null()
+	var monitor := monitor_signals(instance)
+
+	# Act
+	instance._on_load_completed()
+
+	# Assert — EC-SAVE-10 step 1 ran for real against the shared Autoload.
+	assert_bool(scene_act.has_flag("show.interested.act0.marco.cop_car")).is_false()
+
+	# Assert — game_initialized(false) emitted after cleanup.
+	assert_signal(monitor).is_emitted("game_initialized", [false])
+
+	instance.free()
+
+
+# ── Test: _on_save_failed aborts transition without a scene swap ──────────────
+
+## Verify that [method GameCoordinator._on_save_failed] fully aborts an
+## in-flight transition: clears the pending scene path and resets both gate
+## flags to false, so a stray later call to [method _try_perform_scene_swap]
+## cannot execute a swap for the aborted transition.
+func test_on_save_failed_aborts_transition_and_resets_gate() -> void:
+	# Arrange — instance not added to the tree; gate flags set as if the
+	# transition was fully armed and about to swap.
+	var packed: PackedScene = load("res://main.tscn")
+	var instance: GameCoordinator = packed.instantiate() as GameCoordinator
+	assert_object(instance).is_not_null()
+
+	instance._pending_scene_path = "res://fake_scene.tscn"
+	instance._blot_mid_hold_reached = true
+	instance._save_complete_for_transition = true
+
+	# Act
+	instance._on_save_failed("disk full")
+
+	# Assert — full abort: pending path cleared, both gate flags reset.
+	assert_str(instance._pending_scene_path).is_equal("")
+	assert_bool(instance._blot_mid_hold_reached).is_false()
+	assert_bool(instance._save_complete_for_transition).is_false()
+
+	instance.free()
+
+
 # ── NOTE: change_scene_to_file absence check ──────────────────────────────────
 # The ADR-0009 acceptance criteria require that change_scene_to_file() is absent
-# from the entire codebase. This cannot be verified as a runtime GdUnit4 test.
-# Verification method: run the following from the project root at CI time —
-# (the --regexp filters to actual call sites; the negative lookahead excludes
-#  doc-comment lines that mention the API by name to explain why it is forbidden)
-#
-#   rg --glob "*.gd" --regexp "^\s*[^#].*change_scene_to_file" src/
-#
-# Expected result: no matches (rg exit code 1 = "no matches found" = pass).
-# The one existing reference is in a doc comment (## ...) in game_coordinator.gd —
-# that is intentional and does not violate the constraint.
-# This check is wired into the Definition of Done for this story and should be
-# added to the CI lint step when the pipeline is configured.
+# from the entire codebase. This cannot be verified as a runtime GdUnit4 test —
+# it is enforced instead as a CI lint step: see the "Lint — change_scene_to_file()
+# forbidden" job in .github/workflows/tests.yml, which greps src/ for call sites
+# (excluding doc-comment mentions) and fails the build on any match.
