@@ -270,3 +270,17 @@ Report: `production/gate-checks/2026-05-29-technical-setup-to-pre-production-PAS
 <!-- QA RUN: 2026-07-05 | Sprint: 1 | Verdict: APPROVED WITH CONDITIONS | Report: production/qa/qa-signoff-sprint-1-2026-07-05.md -->
 - Sprint 1 smoke check PASS (157/157) + QA sign-off APPROVED WITH CONDITIONS. One carry-over item: F1-S05 manual startup checklist needs an actual interactive Godot editor run (only verified headlessly so far) — tracked for Sprint 2, not blocking.
 - Next recommended: `/retrospective` → `/gate-check` → `/sprint-plan new` (Sprint 2 / Core layer)
+
+## Session Extract — /gate-check 2026-07-06 (Pre-Production → Production)
+- Verdict: CONCERNS (all 4 directors: CONCERNS, none NOT READY). Held at Pre-Production.
+- Punch list: (1) /create-control-manifest, (2) Reputation System GDD, (3) Core-layer epics/stories, (4) UX specs + entity inventory
+- Item 1 DONE: docs/architecture/control-manifest.md written (9 ADRs extracted)
+- Item 2 IN PROGRESS: /design-system Reputation System — skeleton created at design/gdd/reputation-system.md
+  - Key locked facts: write interface `add_reputation_delta(source: String, amount: int)` already consumed by Show Outcome GDD (Approved) — do not rename; delta range ≈ −31 to +28/show; Reputation owns the final score floor/bounds; NPC/Character owns "reputation contribution weight" per character (mentor role weighted higher); Pillar 2 forbids any visible numeric score
+- Sections written: Overview, Player Fantasy, Detailed Design (Core Rules, States/Transitions, Interactions)
+- Key decisions: score 0-100 start 50; MVP writer = Show Outcome only; no decay; floor-at-0 sets `reputation.burned_bridges` world_state flag; append-only history log (act/source/amount/resulting_score); 3 tiers (Unknown/Respected/Renowned) via get_reputation_tier(), no raw-number read API
+- Sections written: + Formulas (R-F1 clamp, R-F2 tier classification 0-59/60-89/90-100, anti-skip rationale), Edge Cases (6), Dependencies (NPC/Character downgraded to soft/forward-looking), Tuning Knobs (STARTING_SCORE, TIER_RESPECTED_MIN, TIER_RENOWNED_MIN)
+- Sections written: + Acceptance Criteria (16, qa-lead-consulted, flagged R-F2 anti-tier-skip needs explicit +28 max-delta cross-reference — added), Visual/Audio + UI Requirements (both "None, by design" — Pillar 2), Open Questions (3: dialogue-feel validation deferred to Vertical Slice, contribution_weight formula ownership deferred to future GDDs, write-only-in-MVP scoping question)
+- **Reputation System GDD COMPLETE** — all 8 required + 3 optional sections written to design/gdd/reputation-system.md. Self-check passed. systems-index.md updated (Status: Designed pending review, NPC/Character dependency downgraded to soft/forward-looking, Progress Tracker updated).
+- Item 2 of gate-check punch list DONE. Remaining: (3) Core-layer epics/stories, (4) UX specs + entity inventory
+- Next: run `/design-review design/gdd/reputation-system.md` in a fresh session (never inline), then continue punch list item 3 (`/create-epics layer: core`)
