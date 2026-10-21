@@ -288,7 +288,7 @@ Invalid (must be guarded):
 | System | Direction | Interface |
 |---|---|---|
 | **Scene / Act System** | Upstream → Dialogue | Writes `world_state` flags on act transitions (market shifts, story events). Dialogue reads but does not own `world_state`. |
-| **Reputation System** | Dialogue → Downstream | Trust values and relationship flags feed into the hidden reputation score at show time. Reputation system reads NPC state; dialogue system does not call reputation directly. |
+| **Reputation System** | Dialogue → Downstream | The hidden reputation score is derived from `trust_stored` (read via `DialogueMemory.get_trust(npc_id)`) for a small authored set of weighted NPCs. It is recomputed after every session (`session_completed`, wired by `GameCoordinator`) and after each show. Dialogue does not call Reputation. Authored content can branch on the player's standing through the `reputation.tier.*` world_state flags using the existing `world_state_flag` condition *(revised 2026-10-22 — see `reputation-system.md`)*. |
 | **Show Outcome System** | Dialogue → Downstream | World-state flags set during dialogue (artist attendance, deal terms, relationship state) are read by Show Outcome to determine results. |
 | **Save / Load System** | Bidirectional | Must persist: per-NPC state dicts (flags, trust, session results) and world-state dict. Dialogue system provides a serialisable snapshot on request; save system owns the write. |
 
@@ -367,7 +367,7 @@ enforces this per-session.
 
 **Output range:** Always [0, 100] by construction (baseline is authored in-range).
 **Example:** Marcus, baseline = 40. `trust_init = clamp(40, 0, 100) = 40`.
-**Note:** Reputation system may later offset baseline at init — flag for when Reputation GDD is authored.
+**Note:** Resolved 2026-10-22 — the Reputation System does **not** offset baseline trust. Reputation is derived from `trust_stored`, so offsetting trust from reputation would create a feedback loop. Formula 1 stands as written.
 
 ---
 
@@ -523,7 +523,7 @@ trust_effective = clamp(trust_stored + randi_range(-trust_noise, +trust_noise), 
 | **NPC / Character System** | Upstream (hard) | Cannot function without | Provides `CharacterDefinition` resources: `interstitial_lines` (tiered by band), `npc_consistency`, `trust_baseline`, availability windows, departure state. The Dialogue System must subscribe to `character_definition_reloaded` using the deferred-connection pattern from NPC/Character GDD Rule 7.6: `await get_tree().process_frame` before `get_tree().get_nodes_in_group("npc_system")` lookup, then connect a handler that resets `interstitial_rotation_index` for the reloaded `npc_id` (Rule 1.5). |
 | **Scene / Act System** | Upstream (hard) | Cannot function without | Writes `world_state` flags that unlock sessions and satisfy prerequisites. Dialogue reads `world_state` at beat render and session entry. |
 | **Save / Load System** | Upstream (hard) | Cannot function without | Persists NPC state dicts (flags, trust, session results) and `world_state` dict. Dialogue provides a serialisable snapshot; save system owns the write. `DialogueMemory` must be a named `Resource` subclass so the save system can register it as a serialisable type (see Formula 6 for schema). |
-| **Reputation System** | Downstream (soft) | Reputation enhanced by dialogue, operates independently | Trust values and NPC flags read by Reputation at show time to compute the hidden score. Dialogue does not call Reputation. |
+| **Reputation System** | Downstream (soft) | Reputation enhanced by dialogue, operates independently | Trust values (`trust_stored`) read by Reputation after every session and show to derive the hidden score; tier exposed to authored content as `reputation.tier.*` flags. Dialogue does not call Reputation. |
 | **Show Outcome System** | Bidirectional | Reads dialogue state to determine show results; writes market/scene flags that affect future dialogue | *Into dialogue:* show success writes `market_*` and `scene_*` flags to `world_state`, unlocking new NPC sessions and changing option availability. *From dialogue:* world-state flags set during dialogue (artist attendance, deal terms, relationship state) determine show outcome tiers. When the player promotes the right artists successfully, this strengthens styles and shifts the market — surfacing new options in future NPC conversations. |
 | **Loft / Wall System** | Downstream (soft) | Optional cross-system influence | Art acquired via dialogue may set flags relevant to loft placement (e.g., `npc_marcus_attended_show`). Flows via `world_state`; no direct coupling. |
 
@@ -941,8 +941,8 @@ The minimum supported resolution is 1280 × 720 (720p). At 720p, font sizes scal
 **1. Dialogue plugin / implementation approach (→ ADR required before implementation)**
 The GDD is deliberately engine-agnostic. nathanhoad's Dialogue Manager is the preferred plugin for Godot 4.6 based on feature alignment (resource-based sessions, condition system, signal architecture). Decision must be formalised in an ADR before implementation begins. The ADR must address whether the plugin's data model maps cleanly to `DialogueSession` / `DialogueMemory` as specified, or whether a custom implementation is warranted.
 
-**2. Reputation system baseline offset (→ blocked on Reputation GDD)**
-Formula 1 notes the Reputation system may offset `npc_baseline_trust` at init — e.g., a player with high curator reputation might start a first encounter slightly warmer. The exact mechanism (additive offset, multiplier, flag-driven) is deferred until the Reputation GDD is authored. Until resolved, Formula 1 stands as written with no offset.
+**2. Reputation system baseline offset — RESOLVED 2026-10-22**
+Formula 1 noted the Reputation system might offset `npc_baseline_trust` at init. Resolved: no offset. The Reputation GDD derives reputation from `trust_stored`, so a reputation-driven trust offset would feed back on itself. Formula 1 stands as written.
 
 **3. S3 portrait fifth state (→ review after first resolution beats are authored)**
 Visual/Audio Requirements flags a possible fifth portrait state (`resigned`, `relieved`, or equivalent) for S3 resolution sessions. Whether this is needed depends on whether the held entry-state portrait reads correctly across all authored S3 outcomes. Review after Marcus's resolution beats are drafted.

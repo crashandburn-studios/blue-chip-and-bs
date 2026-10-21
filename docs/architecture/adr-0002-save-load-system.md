@@ -6,6 +6,7 @@ Accepted
 ## Date
 2026-05-24 (updated from Proposed; GDD approved same date — reflects game_initialized signal, all 5 save triggers, GameCoordinator post-load cleanup, full serializer key set; engine stamp updated 4.6 → 4.7 same date — 4.7 is backward-compatible, no API changes)
 Updated: 2026-05-25 — Serializer key set corrected to 8 keys matching the per-ADR ownership model. Old 6-key set (`navigation`, `artwork_state`, single `show_interest_state`) replaced with: `location_manager` (ADR-0006), `artwork_catalog` (ADR-0005), `wall_arrangement` (ADR-0007), `show_outcome` + `show_interest_state` (ADR-0008). Resolves CONFLICT-1 from architecture-review-2026-05-25.
+Updated: 2026-10-22 — Reputation System GDD revised (`/design-review` 2026-10-21): added a ninth serializer key `reputation` and a fifth EC-SAVE-10 step, `ReputationSystem.recompute(&"load")`, run after Dialogue/NPC state is restored (the reputation score is derived from NPC trust and is not saved). Propagated via `/propagate-design-change`; architecture details pending ADR-0010.
 
 ## Engine Compatibility
 
@@ -83,6 +84,8 @@ src/core/
   }
 }
 ```
+
+Registered system keys (9): `dialogue_memory`, `scene_act`, `npc_state`, `artwork_catalog`, `location_manager`, `wall_arrangement`, `show_outcome`, `show_interest_state`, and `reputation` (ReputationSystem, pending ADR-0010: persists `history`, `last_tier`, `checkpoint_score` only — the score is recomputed after load).
 
 `version` is checked on load. Version mismatch → load fails with `load_failed` signal and a descriptive reason. Migration paths are added here as needed when the schema evolves.
 
@@ -174,6 +177,9 @@ func _ready() -> void:
     SaveSystem.load_completed.connect(_on_load_completed)
 
 func _on_session_completed(_npc_id: String, _session_id: String, _result: Dictionary) -> void:
+    # Reputation is derived from trust, which this session may have changed — recompute
+    # before any save so the persisted history includes this recompute (Reputation GDD Rule 4)
+    ReputationSystem.recompute(&"session")
     # Suppressed during active show (defers to act_show_completed)
     if not _show_is_active():
         SaveSystem.save_game()
@@ -187,6 +193,9 @@ func _on_scene_transition_requested(scene_path: String) -> void:
     SaveSystem.save_game()
 
 func _on_act_show_completed() -> void:
+    # Show Outcome's trust deltas are applied; recompute before saving and before the act
+    # advances so the history entry carries the act the show took place in (Reputation GDD Rule 5)
+    ReputationSystem.recompute(&"show")
     SaveSystem.save_game()
 
 func _on_arrangement_changed() -> void:
@@ -204,6 +213,9 @@ func _on_load_completed() -> void:
     WallArrangementManager.validate_slot_ids()
     DialogueManager.clamp_rotation_indices()
     WallArrangementManager.clear_sold_artwork_flags()
+    # Step 5 — Reputation is derived from restored Dialogue/NPC state and is not saved;
+    # must run after DialogueMemory and NpcSystem have deserialized (ADR-0010 pending)
+    ReputationSystem.recompute(&"load")
 
 func _show_is_active() -> bool:
     return ShowOutcomeManager.is_in_state(ShowOutcomeManager.State.HOSTING) or \
@@ -253,12 +265,13 @@ func _show_is_active() -> bool:
 | `dialogue-system.md` | Save/Load is an upstream hard dependency | This ADR satisfies that dependency; dialogue implementation stories are unblocked |
 | `save-load.md` | Single auto-managed save file at defined checkpoints | Registration-based serializer pattern; five `GameCoordinator` signal connections |
 | `save-load.md` | Atomic write — no corruption on crash or force-quit | `.tmp` → delete-then-rename pattern; startup crash recovery checks for orphaned `.tmp` |
-| `save-load.md` | Post-load cleanup before systems go IDLE (EC-SAVE-10) | `GameCoordinator` connects to `load_completed`; calls four named cleanup methods in fixed order |
+| `save-load.md` | Post-load cleanup before systems go IDLE (EC-SAVE-10) | `GameCoordinator` connects to `load_completed`; calls four named cleanup methods in fixed order, then `ReputationSystem.recompute(&"load")` as step 5 (added 2026-10-22) |
 | `npc-character.md` | `is_permanently_departed` and runtime-divergent NPC fields persist across sessions | `npc_state` serializer key; authored `CharacterDefinition` fields are not saved — re-read on load |
 | `scene-act.md` | `current_act` and `bark_rotation` cursors persist across sessions | `scene_act` serializer key; `SceneActManager` emits `scene_transition_requested` (a save trigger) |
 | `location-navigation.md` | `current_location_id` persists across sessions | `location_manager` serializer key (ADR-0006); renamed from `navigation` in CONFLICT-1 resolution |
 | `artwork-system.md` | Artwork ownership and discovery state persist across sessions | `artwork_catalog` serializer key (ADR-0005, ArtworkCatalog Autoload) |
 | `loft-wall.md` | Wall slot layout (`wall_slot_id` assignments) persists; loft arrangement changes trigger save | `wall_arrangement` serializer key (ADR-0007, WallArrangementManager); renamed from `artwork_state` in CONFLICT-1 resolution; `arrangement_changed` signal connected as a save trigger |
+| `reputation-system.md` | Derived score is recomputed after load; `history`, `last_tier`, `checkpoint_score` persist (the score itself is not saved) | `reputation` serializer key (ReputationSystem, pending ADR-0010); EC-SAVE-10 step 5 `ReputationSystem.recompute(&"load")` after Dialogue/NPC restore |
 | `show-outcome.md` | `show.interested.*` flags with creation-act metadata persist and expire correctly on load | `show_interest_state` + `show_outcome` serializer keys (both registered by ShowOutcomeManager, ADR-0008); `act_show_completed` signal is the primary show-night save trigger; EC-SAVE-10 step 1 handles expiry cleanup |
 
 ## Performance Implications
@@ -278,11 +291,11 @@ if data["version"] < SAVE_VERSION:
 
 ## Validation Criteria
 - `SaveSystem.save_game()` returns `true` and `game.json` exists after a normal save
-- `SaveSystem.load_game()` round-trips all eight serializer payloads (`dialogue_memory`, `scene_act`, `npc_state`, `artwork_catalog`, `location_manager`, `wall_arrangement`, `show_outcome`, `show_interest_state`) correctly
+- `SaveSystem.load_game()` round-trips all nine serializer payloads (`dialogue_memory`, `scene_act`, `npc_state`, `artwork_catalog`, `location_manager`, `wall_arrangement`, `show_outcome`, `show_interest_state`, `reputation`) correctly
 - `change_scene_to_file()` is NOT called until `save_completed` has emitted after `scene_transition_requested`
 - `save_game()` is NOT called when `session_completed` or `arrangement_changed` fires while `ShowOutcomeManager` is in `HOSTING` or `RESOLVING` state
 - `save_game()` is called exactly once on `game_initialized(is_new_game: true)` and NOT called on `game_initialized(is_new_game: false)`
-- All four EC-SAVE-10 cleanup methods are called in order by `GameCoordinator._on_load_completed()` before any system transitions to IDLE
+- All five EC-SAVE-10 steps (the four cleanup methods, then `ReputationSystem.recompute(&"load")`) are called in order by `GameCoordinator._on_load_completed()` before any system transitions to IDLE
 - If `game.json.tmp` exists at startup and `game.json` is missing or older, the rename is attempted and `game.json` is recovered
 - If `FileAccess.open()` returns `null`, `save_failed` is emitted with the `FileAccess.get_open_error()` code
 - If `store_string()` returns `false`, `save_failed` is emitted and `game.json` is not updated (`.tmp` left in place)

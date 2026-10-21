@@ -391,7 +391,7 @@ All functions are read-only. No system may write to a CharacterDefinition field 
 | `world_state` (shared flag dictionary) | Scene/Act System | Cross-NPC, cross-system — not character-specific |
 | Portrait rendering state | Dialogue System state machine | Portrait state is evaluated by dialogue logic, not character data |
 | Character's physical position in a scene | Location/Navigation System | Runtime presence management |
-| Reputation contribution weight | Reputation System | How each character's opinion affects the hidden score |
+| Reputation contribution weight | Reputation System | How each character's opinion affects the hidden score; authored in `assets/data/reputation/npc_weights.json`, not on `CharacterDefinition` *(confirmed 2026-10-22)* |
 
 Save contract: `SaveSystem.register_serializer("npc_state", serialize, deserialize)` is called at `_ready()`. The serializer payload contains only runtime-divergent fields — specifically `is_permanently_departed: true` for any NPC where this has been set. NPCs where all runtime fields match authored defaults are omitted from the payload. On deserialize, saved values override the corresponding fields on the already-loaded `CharacterDefinition` objects via `set_permanently_departed(npc_id)`. Authored fields are never written to or read from the save file.
 
@@ -426,7 +426,7 @@ There is no `DEPARTED → *` transition. Departure is terminal.
 | **Artwork System** | Reads NPC/Character | Validates `artist_id` references via `is_valid_npc_id()`. Reads `is_artist` as a convenience check. The artwork's `npc_reactions[].npc_id` values are references to this catalog; their validity is the artwork authors' responsibility. |
 | **Acquisition System** | Reads NPC/Character | Calls `is_character_departed(npc_id)` to evaluate departed-artist gate bypass. Reads `trust_stored` from DialogueMemory (not NPC System) for threshold evaluation. |
 | **Location/Navigation** | Reads NPC/Character | Calls `get_characters_at_location(location_id, act)` to determine which characters are present. Calls `get_character_location(npc_id, act)` for point lookup. Flag evaluation is internal — NPC System calls `SceneActManager.has_flag()` per Rule 5.7; no world_state is passed by the caller. |
-| **Reputation System** | Reads NPC/Character | Reads character records by `npc_id` to determine which characters' trust values contribute to the reputation score and with what weight (provisional — Reputation GDD undesigned). |
+| **Reputation System** | Reads NPC/Character | Calls `is_valid_npc_id(npc_id)` to validate the ids in its own weights file. Weights and the choice of which characters count are owned by the Reputation System; trust values are read from `DialogueMemory`, not from this system *(revised 2026-10-22 — see `reputation-system.md`)*. |
 | **Show Outcome System** | Reads NPC/Character | Uses `npc_id` references from `ArtworkItem.npc_reactions[]` to resolve character records and evaluate stance contributions at show time (provisional — Show Outcome GDD undesigned). |
 | **Social Events System** | Reads NPC/Character | Calls `get_characters_by_role(role)` and location queries to determine who attends a given event (provisional — Social Events GDD undesigned). |
 | **Save/Load System** | Registers serializer | `register_serializer("npc_state", serialize, deserialize)` at `_ready()`. Payload contains `is_permanently_departed: true` for any NPC where this field is set at runtime. Authored `CharacterDefinition` fields are not saved. Deserializer calls `set_permanently_departed(npc_id)` to restore runtime-divergent departure state after JSON load. |
@@ -1233,8 +1233,8 @@ The Dialogue System GDD must include priority tests for all four `guarded`-vs-ot
 **OQ-3 — `ambient_sfx_palette` resolution and audio pipeline**
 The character definition owns a palette identifier; the Audio System resolves it to actual audio assets. The Audio System GDD has not been authored. The palette format, registration mechanism, and how the Dialogue System accesses it at session load must be specified in the Audio System GDD. If the Audio System is not in MVP scope, `ambient_sfx_palette` must be nullable for MVP and the Dialogue System must not require it. *Owner: Audio System GDD.*
 
-**OQ-4 — Reputation System: do departed characters contribute to the reputation score?**
-A departed character still has a `CharacterDefinition` with authored attributes. The Reputation System GDD must specify: does departure remove a character from the scoring pool, freeze their contribution at the last-known trust value, or apply a departure-event delta? This affects late-game reputation dynamics. *(Flagged from Edge Case EC-CSB-04.)*
+**OQ-4 — Reputation System: do departed characters contribute to the reputation score? — RESOLVED 2026-10-22**
+Resolved in `reputation-system.md` Core Rule 3: a permanently departed character keeps contributing their last `trust_stored` (the scene remembers them); departure neither removes them from the pool nor applies a departure-event delta. *(Flagged from Edge Case EC-CSB-04.)*
 
 **OQ-5 — Show Outcome System: do departed artists participate in `npc_reactions` resolution?**
 An artwork's `npc_reactions` list may include a character who departed before the show. The Show Outcome GDD must specify: is the departed character's authored reaction stance applied (their opinion was already formed), ignored (they're not present), or weighted differently (absence is itself a reaction)? This is a meaningful design choice — a patron noticing the artist isn't present changes how the work is received. *(Flagged from Edge Case EC-CSB-05.)*

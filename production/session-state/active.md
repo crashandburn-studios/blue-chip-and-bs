@@ -284,3 +284,11 @@ Report: `production/gate-checks/2026-05-29-technical-setup-to-pre-production-PAS
 - **Reputation System GDD COMPLETE** — all 8 required + 3 optional sections written to design/gdd/reputation-system.md. Self-check passed. systems-index.md updated (Status: Designed pending review, NPC/Character dependency downgraded to soft/forward-looking, Progress Tracker updated).
 - Item 2 of gate-check punch list DONE. Remaining: (3) Core-layer epics/stories, (4) UX specs + entity inventory
 - Next: run `/design-review design/gdd/reputation-system.md` in a fresh session (never inline), then continue punch list item 3 (`/create-epics layer: core`)
+
+## Session Extract — /design-review + /propagate-design-change 2026-10-21/22 (Reputation System)
+- /design-review (full, 6 agents): **NEEDS REVISION** — 9 blocking (cross-GDD model conflict, wrong scope tier, nonexistent Scene/Act API, wrong weight ownership, broken tier maths/knob ranges, false pacing claim, 5/16 ACs unpassable). Logged in design/gdd/reviews/reputation-system-review-log.md.
+- User decisions: D1 4 tiers (dismissed <35 / unknown <60 / respected <85 / renowned), D4 **pure trust-weighted read model** (Show Outcome stops writing reputation), D5 burned_bridges cut, D8 tier + trend + tier-change flags; recompute on events (session/show/load); only NPCs with authored weight count; departed NPCs keep last trust; defaults D2/D3/D6/D7 accepted.
+- design/gdd/reputation-system.md REWRITTEN (status: In Revision; 20 ACs; thresholds provisional — OQ-REP-2). NOT re-reviewed yet.
+- /propagate-design-change APPLIED (uncommitted): ADR-0002, 0003, 0008, 0009 updated in place; GDDs show-outcome (+ ghost_show_trust_penalty −5, AC-86), dialogue-system, npc-character, save-load, scene-act, systems-index. Report: docs/architecture/change-impact-2026-10-22-reputation-system.md.
+- Also this session: CI bumped to Godot 4.7 + 4.8 beta note in VERSION.md (committed fd405e7).
+- **Still open**: ADR-0010 (Reputation architecture) via /architecture-decision; regenerate architecture.md + control-manifest.md (stale: stub rule l.152, EC-SAVE-10 l.31); tr-registry entries; GameCoordinator code/story wiring; re-review of the revised GDD in a fresh session; THEN punch-list item 3 (/create-epics layer: core) and 4 (UX specs + entity inventory). **Nothing from the revision is committed yet.**

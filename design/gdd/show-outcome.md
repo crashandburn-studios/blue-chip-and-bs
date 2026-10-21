@@ -7,7 +7,7 @@
 
 ## Overview
 
-The Show Outcome System is the resolution engine at the end of each act — the moment when the Scout → Acquire → Hang → Show loop comes due. It reads three accumulated states: a `WallSnapshot` from the Loft/Wall Arrangement System (which artworks are hung, how they sit relative to each other, the scene's current cultural temperature), `world_state` flags and NPC trust levels from the Dialogue System (which relationships were cultivated, which conversations were had or avoided), and the current reputation score from the Reputation System *(provisional — GDD not yet authored)*. From these it assembles a show-night event: a structured sequence of authored character reactions, a reputation delta written back to the Reputation System, and a financial result written to the Economy System *(provisional)*.
+The Show Outcome System is the resolution engine at the end of each act — the moment when the Scout → Acquire → Hang → Show loop comes due. It reads two accumulated states: a `WallSnapshot` from the Loft/Wall Arrangement System (which artworks are hung, how they sit relative to each other, the scene's current cultural temperature), and `world_state` flags and NPC trust levels from the Dialogue System (which relationships were cultivated, which conversations were had or avoided). From these it assembles a show-night event: a structured sequence of authored character reactions, per-attendee trust changes, and a financial result written to the Economy System *(provisional)*. Show Outcome never writes the Reputation System: the player's hidden standing is derived from NPC trust (`reputation-system.md`), so the trust changes a show produces are what move it, and `GameCoordinator` triggers the reputation recompute after the show resolves.
 
 The system does not generate content — it evaluates authored conditions against accumulated play state and triggers the scenes that match. No arrangement score is displayed, no reputation number is revealed. The player sees characters arriving, saying things they mean, and leaving with opinions formed. A collector who trusted you and found something on your wall that validated that trust says one thing; the same collector who came in neutral and saw the piece they'd been tracking for two years says another. Both are show outcomes. Both are the correct outcome for the player who built that wall. The show is not a test to pass — it is a social reckoning that reflects back the specific texture of how the player played the act.
 
@@ -61,7 +61,7 @@ Two named configuration variants on the same resolution system — not separate 
 
 *Both show types use `word_of_mouth_pool: Array[WalkInEntry]` on `ShowDefinition`. The loft exhibition pool is small and curated by the author; the pop-up pool is larger. Word-of-mouth for the loft show reflects: you hung a flyer somewhere, someone told someone, the scene heard something. Not promotional, but not silence either.*
 
-*Street pop-up's `word_of_mouth_pool` is authored as a fixed `Array[WalkInEntry]` per act on `ShowDefinition` for MVP. When the Reputation System is live (Vertical Slice), `arrival_probability` is modified by reputation score. The `show_type_id` field makes this upgrade non-breaking.*
+*Street pop-up's `word_of_mouth_pool` is authored as a fixed `Array[WalkInEntry]` per act on `ShowDefinition` for MVP. When the Reputation System is live (Vertical Slice), `arrival_probability` is modified by the player's reputation tier, read via `get_reputation_tier()` or the `reputation.tier.*` world_state flags (see OQ-SO-3). The `show_type_id` field makes this upgrade non-breaking.*
 
 **Rule 3 — Preconditions to Host**
 
@@ -159,7 +159,7 @@ Crasher arrival is signalled through the ambient layer. **Crashing is a dialogue
 |---|---|
 | **Resolved** | Crasher leaves gracefully or becomes a spectator. Show continues with neutral/positive tone. Trust delta may be positive. |
 | **Partial** | Crasher backs off but the room noticed. Ambient tone takes a small hit. Trust delta neutral. |
-| **Escalated** | Wrong approach or absent leverage. Crasher causes a scene. Featured beat tone turns negative. Show reputation delta reduced. Trust delta negative. |
+| **Escalated** | Wrong approach or absent leverage. Crasher causes a scene. Featured beat tone turns negative. Show-quality delta (SO-F2) reduced. Trust delta negative. |
 
 **Rule 8 — The Show Night Event**
 
@@ -187,7 +187,7 @@ The show night plays as a hybrid:
 
 | Axis | Mechanism | Downstream Effect |
 |---|---|---|
-| **Critical reception** | Reputation delta (Formula SO-F2) + result tier classification (Schema SO-S5) | `ReputationSystem.add_reputation_delta("show_outcome", delta)`; `act_show_completed(show_type_id, outcome_quality)` where `outcome_quality: StringName` is derived from the tier |
+| **Critical reception** | Show-quality delta (Formula SO-F2) + result tier classification (Schema SO-S5) | `act_show_completed(show_type_id, outcome_quality)` where `outcome_quality: StringName` is derived from the tier. The delta is not written to the Reputation System; reputation moves through the per-NPC trust deltas below |
 | **Commercial result** | Artwork sales (Formula SO-F1) | Sold artworks → `SOLD` state; `EconomySystem.add_cash(market_value, "show_sale")` |
 | **Relationship shifts** | Per-NPC trust deltas from `reaction_quality` | `DialogueMemory.set_trust(npc_id, delta)`, capped at `trust_delta_cap = ±20` |
 | **World-state flags** | Authored flags from featured beats and crasher outcomes | `SceneActManager.set_flag(flag_event, flag_entity)` |
@@ -356,7 +356,7 @@ No backward transitions. A show once opened cannot be cancelled.
 | **Scene / Act System** | Reads | `current_act`, movement temperature flags |
 | **Scene / Act System** | Writes | `SceneActManager.set_flag()` for show outcome events; `SceneActManager.act_show_completed(show_type_id, outcome_quality)` to unlock act transition *(X-SO-2 — applied 2026-05-22)* |
 | **Artwork System** | Writes | `ownership_state: SOLD` for sold artworks; all artwork data read through `WallSnapshot`, not directly |
-| **Reputation System** *(provisional)* | Writes | `ReputationSystem.add_reputation_delta("show_outcome", delta)` |
+| **Reputation System** | None (no direct interface) | Show Outcome does not call Reputation. The trust deltas it applies to attendees (`DialogueMemory.set_trust`) are what move the derived reputation score; `GameCoordinator` triggers `ReputationSystem.recompute(&"show")` after resolution and before the act advances *(revised 2026-10-22 — see `reputation-system.md`)* |
 | **Economy System** *(provisional)* | Writes | `EconomySystem.add_cash(market_value, "show_sale")` per sold artwork; `deduct_cash(resolution_cost, "crasher_payoff")` on financial crasher resolution |
 | **Save / Load System** | Registers | `SaveSystem.register_serializer("show_interest_state", serialize, deserialize)` — serializes per-interest-flag creation metadata only: `{ "{npc_id}.{artwork_id}": { "created_act": int } }`. All other show history flags (`show.attended.*`, `show.outcome_quality.*`, `last_show_had_controversy`, overexposure data, etc.) are written to `world_state` via `SceneActManager.set_flag()` and captured by the `scene_act` serializer — not by this one. |
 | **UI System** | Consumer | `show_night_started` signal; featured beat content via signal; no summary screen |
@@ -379,7 +379,8 @@ No backward transitions. A show once opened cannot be cancelled.
 | `min_artworks_displayed` | `int` | Precondition to host (2 / 1) |
 | `word_of_mouth_pool` | `Array[WalkInEntry]` | Fixed authored walk-in candidates; see SO-S2 |
 | `authored_crashers` | `Array[ShowCrasherEntry]` | Wild-card crashers authored at the scenario level |
-| `ghost_show_rep_penalty` | `int` | Reputation delta if show hosted with zero attendees. Default: −3 |
+| `ghost_show_rep_penalty` | `int` | Show-quality delta (SO-F2) assigned when a show is hosted with zero attendees. Default: −3. Classifies as `&"failed"` regardless of value; not written to the Reputation System |
+| `ghost_show_trust_penalty` | `int` | Trust delta applied (via `DialogueMemory.set_trust`) to each of the up-to-2 highest-trust invited NPCs who did not attend a ghost show. Default: −5. Magnitude must stay within `trust_delta_cap` |
 
 ---
 
@@ -537,7 +538,7 @@ One roll per artwork–NPC pairing (random float 0.0–1.0). Roll < `P_sale` →
 
 ### Formula SO-F2 — Reputation Delta
 
-**Purpose:** Compute the integer reputation delta written to the Reputation System after show resolution.
+**Purpose:** Compute the integer show-quality delta that classifies the result tier (SO-S5) and drives `outcome_quality`. *(Revised 2026-10-22: this value is no longer written to the Reputation System — reputation is derived from NPC trust. The formula keeps its SO-F2 name and "rep_delta" variable for continuity.)*
 
 ```gdscript
 func compute_reputation_delta(snap: WallSnapshot, show_result: ShowResult) -> int:
@@ -830,7 +831,7 @@ Player hosts a show having invited no one (or all invitees declined/bailed) and 
 - Ambient state = COLD (forced, regardless of other conditions)
 - Result tier = `&"failed"` (regardless of rep_delta value)
 - **No `show_value_multiplier` applied** — inventory `market_value` is unchanged. The ghost show does not pass a multiplier to the Economy System. A show where nothing transacted has no commercial verdict to render as a price signal.
-- If player had invited any NPCs this act: `absent_from_show.[npc_id]` flag written for up to 2 highest-trust (`trust_stored`) invited NPCs. These flags unlock authored follow-up dialogue options in the next act ("You said you'd come.").
+- If player had invited any NPCs this act: `absent_from_show.[npc_id]` flag written for up to 2 highest-trust (`trust_stored`) invited NPCs. These flags unlock authored follow-up dialogue options in the next act ("You said you'd come."). Each of those same NPCs also receives a trust delta of `ghost_show_trust_penalty` (default −5) via `DialogueMemory.set_trust` — this is how a ghost show registers in the derived reputation score (if those NPCs are weighted); with no invitees there is no reputational effect.
 - After resolution, a **morning-after narration beat** fires before the act transition unlocks. This occupies the Rule 15 post-show slot as the ghost show variant of the `&"failed"` outcome narration. It is a brief authored narration — the loft the day after, the wine bottles, the phone by the door. Authors must provide this scene per act.
 
   **Ghost show morning-after choice:** After the narration text, when at least one NPC was invited but did not attend, the player is presented with a single authored choice:
@@ -917,10 +918,10 @@ The clue-artwork transitions to `SOLD` and is removed from the wall. Any `arrang
 
 ### Provisional Dependencies (GDDs not yet authored)
 
-**Reputation System** (#10 — Not Started)
-- Show Outcome writes `add_reputation_delta("show_outcome", delta: int)`
-- Show Outcome does NOT read the current reputation score in MVP — reputation as input to attendance calculations deferred to when the Reputation GDD defines a read API
-- Assumed interface: `ReputationSystem.add_reputation_delta(source: String, amount: int) -> void`
+**Reputation System** (#10 — Designed, In Review; `reputation-system.md`) — *no longer a provisional write dependency (revised 2026-10-22)*
+- Show Outcome does NOT write reputation and has no interface to it. The Reputation System derives its score from NPC trust; the per-NPC trust deltas Show Outcome applies via `DialogueMemory.set_trust` are what move it.
+- Show Outcome does NOT read the current reputation in MVP. In Vertical Slice, attendance may read the tier via `get_reputation_tier()` or the `reputation.tier.*` flags (OQ-SO-3).
+- Ordering requirement: `GameCoordinator` runs `ReputationSystem.recompute(&"show")` after all show-night trust deltas are applied and before `act_show_completed` advances the act.
 
 **Economy System** (#11 — Not Started)
 - Show Outcome writes `add_cash(market_value, "show_sale")` per sold artwork
@@ -940,7 +941,8 @@ The clue-artwork transitions to `SOLD` and is removed from the wall. Any `arrang
 | `W_CONTROVERSY` | `6` | `3–10` | Controversy component weight in SO-F2. Higher = scene reacts more strongly to provocation/conservatism alignment. *Tuning interaction:* Also feeds the ELECTRIC sub-score. Raising `W_CONTROVERSY` makes maximally controversial + hot work more likely to trigger ELECTRIC — check the controversy×temperature stacking note below. |
 | `W_TEMPERATURE` | `5` | `2–8` | Temperature alignment weight in SO-F2. Higher = stronger reward/penalty for trend alignment. *Tuning interaction:* Also feeds the ELECTRIC sub-score. Adjust together with `W_CONTROVERSY` when rescaling cultural alignment sensitivity (see stacking note below). |
 | `OVEREXPOSURE_RATE` | `1.5` | `1.0–3.0` | Reputation penalty per artwork repeated from the previous show. Higher = stronger rotation incentive. |
-| `ghost_show_rep_penalty` | `−3` | `−8 to −1` | Authored per `ShowDefinition`. Reputation cost of hosting an empty show. Reduced from prior −8 default; ghost show is a redirect consequence, not a hard punishment. |
+| `ghost_show_rep_penalty` | `−3` | `−8 to −1` | Authored per `ShowDefinition`. Show-quality delta assigned to an empty show (result tier is `failed` regardless; not written to Reputation). Reduced from prior −8 default; ghost show is a redirect consequence, not a hard punishment. |
+| `ghost_show_trust_penalty` | `−5` | `−10 to −2` | Authored per `ShowDefinition`. Trust delta to each of the up-to-2 highest-trust invitees who did not attend a ghost show. The only way a ghost show registers in derived reputation. Stay well inside `trust_delta_cap` (±20): this is a redirect consequence, not a punishment. |
 | `max_featured_beats` | `3 / 2` | `1–4` | Per `ShowDefinition`. Hard cap on authored vignette scenes per show (loft / pop-up). |
 | `attendance_quality_cap` | `±5.0` | `±3.0–±7.0` | Clamp on the attendance quality modifier in SO-F2. Prevents a single high-trust room from dominating the reputation score. |
 | `PRESS_THRESHOLD` | `0.35` | `0.25–0.45` | Minimum `P_sale` for an NPC to qualify the commercial press opportunity (Rule 14 — featured beat branch). Minimum qualifying condition: `commercial_appeal = 2` + `love` stance + `controversy_level = 0` → P_sale = 0.10 + 0.14 + 0.15 = 0.39 ≥ 0.35. CA=2 + love + controversy=1 → P_sale = 0.34 (below threshold). Note: SO-F1 has no per-artwork cynicism penalty — sale probability depends only on commercial_appeal, controversy level, NPC stance, and P_resist. |
@@ -1000,7 +1002,7 @@ The clue-artwork transitions to `SOLD` and is removed from the wall. Any `arrang
 **Crashers:**
 - [ ] AC-11: A traceable crasher fires only when its authored crash condition flags are all set in world_state
 - [ ] AC-12: A wild-card crasher fires at most once per show instance. When two wild-card crashers' `crash_condition` flags are simultaneously satisfied in a single `ShowDefinition`, only the first (by authored priority in `authored_crashers`) fires its `crasher_encounter` beat; the second is suppressed for this show. *Verified by: integration test with two wild-card entries both eligible in the same show — confirm only one `crasher_encounter` dialogue session opens.*
-- [ ] AC-13: For each of the five authored `grievance_type` values — `&"financial_debt"`, `&"artistic_grievance"`, `&"personal_betrayal"`, `&"professional_rivalry"`, `&"ambient_disruption"` — a crasher encounter opens a `DialogueManager` session before any reputation or trust delta is applied. *Verified by five separate integration tests, one per grievance_type fixture, each asserting: (1) `DialogueManager.session_completed` signal is received (session opened), and (2) a call-order spy on the mock Reputation/Economy System confirms zero `add_reputation_delta` / `set_trust` calls were recorded at the moment `session_completed` fires — use a call-order spy (e.g., `mock.get_call_count("add_reputation_delta") == 0` asserted inside the session_completed handler, before it returns). Separate test infrastructure for assertions (1) and (2) is required. Note (Definition of Ready): mock Economy and Reputation System infrastructure must be confirmed available before this story is started — verify with the implementing programmer during sprint entry.*
+- [ ] AC-13: For each of the five authored `grievance_type` values — `&"financial_debt"`, `&"artistic_grievance"`, `&"personal_betrayal"`, `&"professional_rivalry"`, `&"ambient_disruption"` — a crasher encounter opens a `DialogueManager` session before any trust delta is applied. *Verified by five separate integration tests, one per grievance_type fixture, each asserting: (1) `DialogueManager.session_completed` signal is received (session opened), and (2) a call-order spy on `DialogueMemory.set_trust` and the mock Economy System confirms zero `set_trust` / Economy calls were recorded at the moment `session_completed` fires — use a call-order spy (e.g., `mock.get_call_count("set_trust") == 0` asserted inside the session_completed handler, before it returns). Separate test infrastructure for assertions (1) and (2) is required. Note (Definition of Ready): mock Economy System infrastructure must be confirmed available before this story is started — verify with the implementing programmer during sprint entry.*
 - [ ] AC-14: The `financial` resolution approach is unavailable in the player's choice list when cash balance < `resolution_cost`
 - [ ] AC-15: The `leverage` resolution approach is absent from the player's choice list when the required authored leverage flag is absent from world_state — the option element does not appear in the UI (hidden, not disabled/greyed). *Verified by: set up crasher encounter without leverage flag; confirm zero leverage option elements are present in the dialogue choice node tree — not merely disabled or with reduced alpha, but absent or `visible = false`. A greyed-out implementation passes intent but violates the design rule (hidden, not greyed — Rule 7: "presenting an option that reliably fails for uninformed players is an affordance failure").*
 - [ ] AC-16: `commit_to_acquire.[npc_id]` flag is set on successful relational resolution — verifiable via world_state inspection
@@ -1053,6 +1055,7 @@ The clue-artwork transitions to `SOLD` and is removed from the wall. Any `arrang
 - [ ] AC-76: Well-Received/Mediocre boundary (updated for `TIER_RECEIVED_MIN = 6`). `rep_delta = 6` classifies as `&"well_received"` (first Well-Received). `rep_delta = 5` classifies as `&"mediocre"` (last Mediocre). *Boundary value test. Note: a pre-rounding value of 5.5 → `roundi(5.5) = 6` → Well-Received; 5.4 → `roundi(5.4) = 5` → Mediocre. Replaces the former Well-Received floor of 5.*
 - [ ] AC-40: `show_value_multiplier` per tier: `&"critically_acclaimed"` → 1.4; `&"well_received"` → 1.15; `&"mediocre"` → 1.0; `&"failed"` (non-ghost) → 0.75. Each passed to Economy System via `EconomySystem.apply_show_multiplier(value)`. *[BLOCKED — requires Economy System interface (GDD #11, Vertical Slice). Resolution plan: (1) Create a stub `EconomySystem` class in `src/economy/economy_system.gd` with `apply_show_multiplier(multiplier: float) -> void` as a no-op. (2) Once the stub exists, implement as four unit tests with a mock Economy System asserting the correct float argument per tier. The stub creation is a prerequisite for this story — producer should track it as a blocking dependency in the Show Outcome implementation sprint. This AC may be implemented against the stub before the full Economy GDD is authored.]*
 - [ ] AC-63: `rep_delta = 14` classifies as `&"well_received"`, not `&"critically_acclaimed"`. Ambient state = WARM (pre-attendance sub-score = 14 < 15 → ELECTRIC not triggered). *Off-by-one boundary test.*
+- [ ] AC-86: Ghost show trust penalty. *Fixture A: ghost show (`total_attendees == 0`) with 3 invited NPCs of `trust_stored` 70 / 60 / 40 who did not attend. Assert: `DialogueMemory.set_trust` is called exactly twice, for the two highest-trust NPCs (70 and 60), each with `ghost_show_trust_penalty` (default −5); no call for the NPC at 40. Fixture B: ghost show with zero invited NPCs — assert zero `set_trust` calls.*
 - [ ] AC-66: Ghost shows do not call `EconomySystem.apply_show_multiplier()`. No multiplier is passed. *Verified by: unit test with ghost show fixture — mock Economy System receives zero multiplier calls.*
 
 **Commercial press opportunity (featured beat branch):**
@@ -1087,7 +1090,7 @@ The clue-artwork transitions to `SOLD` and is removed from the wall. Any `arrang
 - [ ] AC-68: When an NPC arrives `ACCEPTED_HOSTILE` and has no `ShowReaction` with `condition.required_attendance_mode = &"accepted_hostile"`, a debug warning is logged. No crash. The NPC falls through to a trust-band bark. *Verified by: unit test with ACCEPTED_HOSTILE NPC and no hostile-mode ShowReaction — assert warning logged, no exception.*
 
 **Overflow and sequencing:**
-- [ ] AC-53: When `fires_once_per_playthrough` beats eligible in a show exceed `max_featured_beats − 1`, the overflow beats are placed in the post-show interstitial channel and fire after resolution (before act transition), not during show night. *Verified by: integration test with 3 eligible mandatory beats in a loft show (max_featured_beats = 3) — confirm 2 fire during show night, 1 fires in post-show interstitial.* **Ordering assertion:** When overflow beats fire in the post-show interstitial channel, assert: (1) `compute_reputation_delta()` has already been called before the interstitial beat begins — verified using a hand-rolled call-order spy: wrap `ReputationSystem.add_reputation_delta` in a spy class that appends `"add_reputation_delta"` to a `call_order_log: Array[String]` on each invocation; after the interstitial beat fires (recorded in `ShowResult.execution_log`), assert that `call_order_log` contains `"add_reputation_delta"` AND that its index in `call_order_log` precedes the first interstitial `dialogue_session_id` entry in `ShowResult.execution_log` — i.e., reputation delta was recorded before any interstitial content fired. Note: GUT's built-in mock API does not provide `assert_called_before()`; use this hand-rolled spy pattern instead; (2) the `act_show_completed` signal has not yet been emitted when the interstitial beat begins — verified using a GUT signal spy (`watch_signals(scene_act_manager)`) asserting `act_show_completed` was not emitted before the interstitial channel completes. Implementation note: both assertions require GUT `SceneRunner` to process frames so signals are dispatched.
+- [ ] AC-53: When `fires_once_per_playthrough` beats eligible in a show exceed `max_featured_beats − 1`, the overflow beats are placed in the post-show interstitial channel and fire after resolution (before act transition), not during show night. *Verified by: integration test with 3 eligible mandatory beats in a loft show (max_featured_beats = 3) — confirm 2 fire during show night, 1 fires in post-show interstitial.* **Ordering assertion:** When overflow beats fire in the post-show interstitial channel, assert: (1) `compute_reputation_delta()` has already been called before the interstitial beat begins — verified using a hand-rolled call-order spy: wrap `EconomySystem.apply_show_multiplier` (called once the result tier is classified) in a spy class that appends `"apply_show_multiplier"` to a `call_order_log: Array[String]` on each invocation; after the interstitial beat fires (recorded in `ShowResult.execution_log`), assert that `call_order_log` contains `"apply_show_multiplier"` AND that its index in `call_order_log` precedes the first interstitial `dialogue_session_id` entry in `ShowResult.execution_log` — i.e., the result tier was classified before any interstitial content fired. (Reputation recompute ordering is `GameCoordinator`'s responsibility — see `reputation-system.md` AC-15.) Note: GUT's built-in mock API does not provide `assert_called_before()`; use this hand-rolled spy pattern instead; (2) the `act_show_completed` signal has not yet been emitted when the interstitial beat begins — verified using a GUT signal spy (`watch_signals(scene_act_manager)`) asserting `act_show_completed` was not emitted before the interstitial channel completes. Implementation note: both assertions require GUT `SceneRunner` to process frames so signals are dispatched.
 
 **Edge case coverage:**
 - [ ] AC-60: When two or more crashers are present at the same show, only one receives a `crasher_encounter` featured beat. Subsequent crashers appear as ambient layer fragments only — no `DialogueManager` session opens for them. *Verified by: integration test with two traceable crasher conditions both satisfied.*
@@ -1154,8 +1157,8 @@ The clue-artwork transitions to `SOLD` and is removed from the wall. Any `arrang
 **OQ-8 — Narrator identity for outcome narration** ✅ *Resolved 2026-05-20 (Pass 3)*
 The show outcome narration voice is the player-character's first-person retrospective — speaking from after the show, looking back on the night. This POV grants access to both how the room felt in the moment (ambient state) and what it meant by morning (outcome_quality), without requiring omniscient narration. Retrospective voice is consistent with the ghost show morning-after design and Pillar 3's wry, knowing register. See Rule 15 for authoring guidance.
 
-**OQ-SO-3 — Reputation score as input to show attendance (Vertical Slice)**
-In MVP, word-of-mouth attendance uses authored fixed `arrival_probability` values. When the Reputation System is designed, these become base probabilities modified by a reputation multiplier. The data model accommodates this with no code change — `WalkInEntry.arrival_probability` is re-evaluated as `base_probability × reputation_modifier` rather than a flat roll.
+**OQ-SO-3 — Reputation tier as input to show attendance (Vertical Slice)**
+In MVP, word-of-mouth attendance uses authored fixed `arrival_probability` values. The Reputation System (`reputation-system.md`, revised 2026-10-22) now defines the read interface: `get_reputation_tier()` returning `&"dismissed"`, `&"unknown"`, `&"respected"` or `&"renowned"`, plus the `reputation.tier.*` world_state flags. The raw score is never exposed. In Vertical Slice, `WalkInEntry.arrival_probability` can be re-evaluated as `base_probability × tier_modifier` with no data-model change. **Still open**: the tier → modifier table (design decision for Vertical Slice).
 
 **OQ-SO-4 — Art Critics System interface (Alpha)**
 The Art Critics System (#15) will attend shows and their reactions will shape critical output. Show Outcome may need to provide a persisted `ShowRecord` resource (not the ephemeral `WallSnapshot`) that critics can query after the fact. Defer until Art Critics GDD is authored.

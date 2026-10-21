@@ -6,6 +6,7 @@ Accepted
 ## Date
 2026-05-25
 Updated: 2026-05-26 — CONFLICT-5 fix: eliminated `change_scene_to_file()` (destroys main.tscn including UIManager); replaced with SceneContainer pattern (`load() + instantiate() + add_child()` on a dedicated child Node of GameCoordinator). Architecture Diagram, GameCoordinator code, Constraints, Decision, Migration Plan, and Validation Criteria updated throughout. Also applied godot-specialist Findings S1 (MOUSE_FILTER_IGNORE language) and S2 (`_unhandled_input` / `gui_input` constraint). Resolves CONFLICT-5 from architecture-review-2026-05-25.
+Updated: 2026-10-22 — Reputation System GDD revised (`/design-review` 2026-10-21): GameCoordinator also wires the Reputation recompute triggers (dialogue session end, show resolution, post-load) and the act-advance checkpoint call. Additive only; propagated via `/propagate-design-change`; architecture details pending ADR-0010.
 
 ## Engine Compatibility
 
@@ -108,6 +109,12 @@ func _ready() -> void:
     SaveSystem.save_failed.connect(_on_save_failed)
     SceneActManager.scene_transition_complete.connect(_on_scene_transition_complete)
     _ui_manager.blot_mid_hold.connect(_on_blot_mid_hold)
+    # Reputation wiring (Reputation GDD Rules 4, 5, 11; handlers sketched in ADR-0002 §GameCoordinator).
+    # GameCoordinator is the single wiring location — ReputationSystem subscribes to no other system's signals:
+    #   DialogueManager.session_completed → ReputationSystem.recompute(&"session")
+    #   show resolution                   → ReputationSystem.recompute(&"show")   (BEFORE the act advances)
+    #   SaveSystem.load_completed         → ReputationSystem.recompute(&"load")   (EC-SAVE-10 step 5)
+    #   act-advance signal (act_boundary_entered) → ReputationSystem.set_act_checkpoint()
 
 func _on_transition_requested(scene_path: String) -> void:
     _pending_scene_path = scene_path
@@ -325,6 +332,7 @@ func _apply_input_routing(state: UIState) -> void:
 | `ui-system.md` | EC-UI-07 — Settings open/close returns to WORLD | `GameCoordinator.set_settings_paused(bool)` wraps `get_tree().paused`; UIManager returns to prior state on Settings dismiss |
 | `ui-system.md` | EC-UI-09 — blot held on save_failed | `_on_save_failed()` calls `abort_blot_transition()`; SAVE_FAILED modal (Layer 40) over held blot |
 | `ui-system.md` | UI Requirements — keyboard/gamepad navigation for menus | `enter_modal()` + `_set_first_gamepad_focus()` on MODAL state entry |
+| `reputation-system.md` | Rules 4, 5, 11 — recompute triggers and act checkpoint are wired in one place | GameCoordinator wires session/show/load recompute and the act-advance checkpoint; ReputationSystem subscribes to no other system's signals (ADR-0010 pending) |
 | `ui-system.md` | UI Requirements — display scaling (1×/2×/fullscreen) | In Settings: `GameCoordinator.set_settings_paused(true)` while scaling changes are applied |
 | `dialogue-system.md` | DialogueScreen is the sole presentation surface during dialogue | UIManager enters DIALOGUE state on `session_started`; all other surfaces suppressed |
 | `save-load.md` | SAVING/SAVE_FAILED/LOAD_FAILED modals | Layer 40 ModalLayer; UIManager connects `save_completed`/`save_failed`/`load_failed` signals from SaveSystem (ADR-0002) |

@@ -1,152 +1,200 @@
 # Reputation System
 
-> **Status**: In Design
+> **Status**: In Revision (`/design-review` 2026-10-21 → NEEDS REVISION; see `design/gdd/reviews/reputation-system-review-log.md`)
 > **Author**: user + agents
-> **Last Updated**: 2026-07-10
-> **Implements Pillar**: Pillar 2 (The Loft Tells Your Story), Pillar 4 (Flow Over Friction)
+> **Last Updated**: 2026-10-21
+> **Scope Tier**: Vertical Slice (not MVP — `game-concept.md` lists reputation tracking as "placeholder reaction only" in MVP)
+> **Implements Pillar**: Pillar 1 (Everyone Has an Angle), Pillar 2 (The Loft Tells Your Story), Pillar 4 (Flow Over Friction)
 
 ## Overview
 
-The Reputation System maintains a single hidden composite score representing how the underground art scene collectively regards the player — their taste, their character, and how they treat the people in it. The score itself is never shown as a number, a bar, or any UI element; it exists purely as an internal value that shapes how NPCs greet the player, how eagerly people attend the player's shows, and what kind of opportunities and complications surface as acts progress. Other systems write to it — most centrally Show Outcome, which reports a delta after every hosted show reflecting that show's quality and reception — and this system owns how those contributions accumulate, decay, and interact with per-character opinion weight (sourced from NPC/Character). The Reputation System does not generate content or dialogue itself; it is the accountant behind the curtain, and its entire design mandate is to stay invisible while still being felt: responsive enough that players sense the shift, never legible enough to be gamed or min-maxed like a stat.
+The Reputation System maintains a single hidden composite standing: how the people who matter in the underground art scene collectively regard the player. It is *computed*, not accumulated — a weighted average of the trust (`trust_stored`, owned by the Dialogue System) that a small, authored set of key characters (dealers, collectors, mentors, rivals) hold toward the player, with the per-character weights authored and owned by this system. The score is never shown as a number, a bar, or any UI element. Other systems read it only as a named tier (`dismissed` / `unknown` / `respected` / `renowned`), a direction (`rising` / `steady` / `falling`), and a set of `world_state` flags that authored dialogue and show content can branch on. It is recomputed after every dialogue session and every hosted show, so it moves continuously with the player's relationships rather than in a handful of lumps at show time.
 
-Because the score is invisible, what the player actually experiences is trust or wariness in a stranger's eyes before a word is spoken — the game concept's core fantasy of being the insider who reads a room before anyone else does, playing out through reputation-inflected NPC behavior rather than a status bar.
+The Reputation System never writes trust, generates content, or calls another system. It is the accountant behind the curtain: responsive enough that players sense the shift, never legible enough to be gamed or min-maxed like a stat.
 
 ## Player Fantasy
 
-At the felt layer, Reputation is the invisible temperature of a room. The player fantasy is not "I am optimizing a stat" — it's "people are talking about me, and I can tell." A dealer who once brushed the player off starts leaning in. A collector's assistant name-drops the player's last show before they've even said hello. A rival's polite congratulations carry an edge that wasn't there in Act 1. None of this is announced with a number; it is read the way real social standing is read — in tone, in who approaches first, in what gets said and what gets left unsaid. This is Pillar 2 in direct action: consequences only, never an optimization puzzle to solve.
+At the felt layer, Reputation is the invisible temperature of a room. The player fantasy is not "I am optimizing a stat" — it's "people are talking about me, and I can tell." A dealer who once brushed the player off starts leaning in. A collector's assistant name-drops the player's last show before they've even said hello. A rival's polite congratulations carry an edge that wasn't there in Act 1. None of this is announced with a number; it is read the way real social standing is read — in tone, in who approaches first, in what gets said and what gets left unsaid. Because the score is the opinion of the people who matter, tending a relationship and burning one both echo through the scene: betray a mentor and the whole room cools. This is Pillar 1 and Pillar 2 in direct action: consequences only, never an optimization puzzle to solve.
 
-Beneath that felt layer sits pure infrastructure: a single accumulating value the player never sees, touches, or directly manipulates. The player cannot "spend" reputation, check a menu for their current standing, or min-max toward a target number — the system's entire job is to make itself disappear into character behavior. This split matters for tone as much as for design: reputation swings should feel like the natural weather of a scene that's paying attention to the player, never like a meter ticking up or down in response to inputs. Consistent with Pillar 4 (Flow Over Friction), a reputation dip is never a fail state or a locked door — it's a complication that changes what NPCs say and how a show plays out, not a wall the player hits.
+Beneath that felt layer sits a single derived value the player never sees, touches, or directly manipulates. The player cannot spend reputation, check a menu for their standing, or min-max toward a target number — the system's job is to disappear into character behavior. Reputation swings should feel like the natural weather of a scene that is paying attention, never like a meter. Consistent with Pillar 4 (Flow Over Friction), the lowest tier (`dismissed`) is never a fail state or a locked door — it changes what NPCs say, never what the player can do, and the player can always climb back out by repairing relationships.
 
 ## Detailed Design
 
 ### Core Rules
 
-1. Reputation is a single integer score, range 0–100 inclusive, initialized to 50 on new game.
-2. The sole write entry point is `add_reputation_delta(source: String, amount: int)`. For MVP, the only caller is `ShowOutcomeManager`, which calls this once per resolved show with `source = "show_outcome"`.
-3. Every delta is applied by clamped addition: `score = clamp(score + amount, 0, 100)`.
-4. If the raw result would fall below 0, the score floors at 0 **and** `SceneActManager.set_flag("reputation.burned_bridges", true)` is called (idempotent — no effect if already true). This flag is never cleared automatically; it persists for the rest of the playthrough as a permanent narrative marker.
-5. No decay. The score changes only through explicit `add_reputation_delta` calls — it persists unmodified across acts, scenes, and save/load.
-6. Every delta is appended to an in-memory history log: `{act: int, source: String, amount: int, resulting_score: int}`, tagged with `SceneActManager.current_act` at the moment the delta is applied. Append-only; never pruned in MVP.
-7. Reads happen exclusively through `get_reputation_tier() -> StringName`, mapping the current score to one of three named tiers via fixed thresholds (see Tuning Knobs). No method exposes the raw integer score to any other system — only this system's own internals and its serializer touch the raw value.
-8. `reputation_contribution_weight` on `CharacterDefinition` (NPC/Character System) is authored data reserved for Vertical Slice+ systems (Social Events, Art Critics, Rival Curator) that will call `add_reputation_delta` with per-NPC-weighted amounts once those systems are designed. The Reputation System does not read or apply this field in MVP — it is a forward-compatible hook only, not dead scope.
+1. **Derived value.** `score` is a float in [0, 100] computed by Formula R-F1 from current NPC trust. No system writes it directly. There is no `add_reputation_delta` interface: Show Outcome influences reputation only through the per-NPC trust deltas it already applies via `DialogueMemory.set_trust`.
+2. **Contributing NPCs.** Only characters listed in the authored weights file `assets/data/reputation/npc_weights.json` (`npc_id → weight`) contribute. Unlisted characters are ignored. Weights are positive floats (see Tuning Knobs); mentor-role characters are authored with higher weights. Weights are owned by this system (per `npc-character.md` §"owned elsewhere"), not stored on `CharacterDefinition`.
+3. **Per-NPC input.** If the player has met the NPC (the `npc.introduced.<npc_id>` flag is set in `world_state`), the input is `DialogueMemory.get_trust(npc_id)` — `trust_stored`, never `trust_effective`. Otherwise the input is `UNMET_TRUST`. A permanently departed NPC keeps contributing their last trust (the scene remembers them).
+4. **Recompute events.** `recompute(reason)` runs (a) after every dialogue session completes (`&"session"`), (b) after every show resolves, after Show Outcome has applied its trust deltas (`&"show"`), (c) after a save has been loaded and Dialogue/NPC state is restored (`&"load"`), and (d) when a future system that writes trust outside a session or show asks for it (`&"trust_event"`). Never per frame, never per read. `GameCoordinator` wires every trigger (ADR-0009: the single place where cross-system signals are connected); the Reputation System subscribes to no other system's signals.
+5. **Show ordering.** `recompute(&"show")` must run before the act advances, so the history entry records the act in which the show took place.
+6. **Tier flags.** Exactly one `world_state` flag is true at any time after the first recompute: `reputation.tier.dismissed`, `reputation.tier.unknown`, `reputation.tier.respected`, or `reputation.tier.renowned`. On a tier change the old flag is cleared and the new one set; if the tier is unchanged no flag is touched. Authored dialogue and show content branch on these through the existing `world_state_flag` condition — no new condition type. Flags only *add* content; nothing is ever gated off by them (Pillar 4).
+7. **Reads.** `get_reputation_tier() -> StringName` returns a tier per Formula R-F2. `get_reputation_trend() -> StringName` returns a direction per Formula R-F3.
+8. **No raw score.** No public method returns the score. The score is materialized only inside this system, in history entries, and in the serializer.
+9. **No decay.** The score has no time component. Trust evolves in the Dialogue System under Dialogue's own rules.
+10. **History.** Every recompute appends one entry `{act: int, reason: StringName, score: float, tier_before: StringName, tier_after: StringName}`. Append-only, never pruned; at roughly 100–200 entries per playthrough this is negligible (revisit if it exceeds 500). `act` is `SceneActManager.get_current_act()` at call time.
+11. **Trend checkpoint.** On each act advance, `GameCoordinator` calls `set_act_checkpoint()`, which stores the current score as `checkpoint_score`. The trend compares the current score to that checkpoint ("how has standing moved this act"). Initial checkpoint = the first computed score.
+12. **Dialogue baseline offset — resolved: none.** The Dialogue GDD (Formula 1 note, OQ-2) left open whether Reputation offsets `npc_baseline_trust` at first encounter. This design does **not**: reputation derives from trust, so offsetting trust from reputation would create a feedback loop. Dialogue's Formula 1 stands as written.
 
 ### States and Transitions
 
-This system has no state machine. Reputation is a single persistent value with atomic read/write operations, not a multi-step process with intermediate states — contrast with Dialogue or Show Outcome, which model a session/night as a sequence of explicit states.
+This system has no state machine. It holds three cached values — `score`, the current tier, and `checkpoint_score` — plus the history log, all updated atomically inside `recompute()`. A re-entrancy guard drops a nested `recompute()` that arrives while one is running (same pattern as `SceneActManager`'s `ADVANCING` guard).
 
 ### Interactions with Other Systems
 
 | System | Direction | Interface |
 |---|---|---|
-| Show Outcome | Writes to Reputation | `add_reputation_delta("show_outcome", delta: int)` after every show resolution (already implemented in Show Outcome's SO-F2 formula, calling this locked interface) |
-| NPC/Character | Data source (not a runtime call) | `reputation_contribution_weight` authored per character; reserved, unused by this system in MVP |
-| Scene/Act | Read | `current_act: int` — tags each history log entry; `set_flag()` called on floor-out |
-| Save/Load | Serializer | Registers `"reputation"` key; persists `score: int` and `history: Array[Dictionary]` |
-
-**Note**: `get_reputation_tier()` has no MVP consumer — none of its intended downstream systems (Social Events, Art Critics, Rival Curator) exist yet. This mirrors the systems-index's explicit ordering decision: Reputation is designed and its read interface locked *before* those systems, so they can be built against a stable contract later without a Reputation redesign.
+| Dialogue System | Read | `DialogueMemory.get_trust(npc_id) -> int` (`trust_stored`) for each weighted, met NPC. The `session_completed` event triggers `recompute(&"session")`, wired by `GameCoordinator`. |
+| NPC/Character | Read | `is_valid_npc_id(npc_id)` to validate the weights file at load. Roles are not read — weights are authored explicitly. |
+| Scene/Act | Read + Write | Reads the `npc.introduced.<npc_id>` flag and `get_current_act()`. Writes the `reputation.tier.*` flags (set/clear). The act-advance signal triggers `set_act_checkpoint()` via `GameCoordinator`. Call syntax follows the Scene/Act API; the GDD/ADR signature divergence for `set_flag` is tracked separately. |
+| Show Outcome | None (trigger only) | Show Outcome no longer calls Reputation. Shows move reputation through the trust deltas Show Outcome applies to attendees; `GameCoordinator` then triggers `recompute(&"show")`. |
+| Save/Load | Serializer | Registers key `"reputation"`; persists `history`, `last_tier`, `checkpoint_score`. The score is **not** persisted — it is recomputed on load. |
+| GameCoordinator | Orchestrator | Wires all recompute triggers and the act-checkpoint call. Adds a new post-load step to the EC-SAVE-10 sequence, after Dialogue and NPC state are restored: `ReputationSystem.recompute(&"load")`. |
+| Social Events / Art Critics / Rival Curator | Future readers | Read tier, trend and flags. Not designed yet. |
 
 ## Formulas
 
-### Formula R-F1 — Delta Application
+### Formula R-F1 — Score Computation
 
-The delta application formula is defined as:
+The score formula is defined as:
 
-`new_score = clamp(score + amount, 0, 100)`
+`score = Σ(wᵢ × inputᵢ) / Σ(wᵢ)`, summed over every valid weighted NPC `i`. If `Σ(wᵢ) == 0` (no valid weights), `score = DEFAULT_SCORE`.
 
 **Variables:**
-| Variable | Type | Range | Description |
-|---|---|---|---|
-| `score` | int | 0–100 | Current reputation score before this delta |
-| `amount` | int | ≈ −31 to +28 (MVP: −25 to +28) | Delta from `add_reputation_delta`, sourced from Show Outcome's SO-F2 |
+| Variable | Symbol | Type | Range | Description |
+|---|---|---|---|---|
+| NPC weight | `wᵢ` | float | `0.5–3.0` (authored) | Importance of NPC `i`'s opinion; from `npc_weights.json` |
+| NPC input | `inputᵢ` | float | 0–100 | `trust_stored` if the NPC has been met, else `UNMET_TRUST` |
 
-**Output Range:** 0–100 (hard clamped both directions)
-**Example:** `score=50, amount=+12` (a decent-but-unremarkable show) → `new_score=62`
+**Output Range:** 0–100 by construction (a weighted average cannot leave the range of its inputs); clamp defensively only against float error.
+**Example:** weights Marco 1.0 / Dealer 1.0 / Mentor 2.0, all met, trust 70 / 40 / 80 → `(70 + 40 + 160) / 4 = 67.5` → tier `respected`.
+**Sensitivity:** one NPC with weight share `s` moves the score by `Δtrust × s`. With four equally weighted NPCs, one maximum single-choice trust change of +20 moves the score by +5.
+**Start of game:** every weighted NPC is unmet, so `score = UNMET_TRUST = 50` → tier `unknown`. Meeting an NPC replaces their `UNMET_TRUST` contribution with their baseline trust.
 
 ### Formula R-F2 — Tier Classification
 
-The tier classification formula is defined as:
+Tiers are evaluated on the unrounded float score:
 
-`tier = classify_tier(score)`
-
-| Tier | Score Range | Narrative Meaning |
+| Tier (`StringName`) | Score range | Narrative meaning |
 |---|---|---|
-| `UNKNOWN` | 0–59 | Starting state (50 lands here) — a nobody to the scene |
-| `RESPECTED` | 60–89 | Established; people know the name |
-| `RENOWNED` | 90–100 | Late-game aspirational peak |
+| `&"dismissed"` | `score < 35` | The scene has written you off — a failed curator, not a newcomer |
+| `&"unknown"` | `35 ≤ score < 60` | Starting state (50 lands here) — a nobody to the scene |
+| `&"respected"` | `60 ≤ score < 85` | Established; people know the name |
+| `&"renowned"` | `score ≥ 85` | Late-game peak; nearly everyone who matters trusts you |
 
-**Rationale for the 60/90 split** (not evenly spaced): with a max single-show delta of +28, an even 3-way split would let a score near the Unknown ceiling jump straight to Renowned in one show, skipping Respected entirely — a spike instead of an arc. Widening Respected to a 30-point band (wider than any single delta) guarantees no tier can be skipped in one show from anywhere in Unknown. Reaching Renowned realistically takes 3–5 genuinely good shows across acts 3–5, consistent with "not reachable by act 2."
+The thresholds are **provisional**: they were fitted to a show-delta accumulator model. Under a trust-weighted average, `renowned` requires almost every weighted NPC near maximum trust, so `TIER_RENOWNED_MIN` will probably need lowering once trust distributions are simulated (OQ-REP-2).
 
-**Output Range:** One of the 3 named `StringName` values, returned by `get_reputation_tier()`
+**Output Range:** exactly one of four `StringName` values.
+
+### Formula R-F3 — Trend
+
+`delta = score − checkpoint_score`
+
+- `&"rising"` if `delta ≥ TREND_EPSILON`
+- `&"falling"` if `delta ≤ −TREND_EPSILON`
+- `&"steady"` otherwise
+
+**Example:** `checkpoint_score = 52.0`, `score = 56.5`, `TREND_EPSILON = 3.0` → `delta = +4.5` → `rising`.
+**Purpose:** a player sitting at 59 and climbing is distinguishable from one sitting at 59 and sliding, even though both read `unknown`.
 
 ## Edge Cases
 
-- **If a delta would push the score below 0**: score floors at 0, and `SceneActManager.set_flag("reputation.burned_bridges", true)` fires (idempotent). The flag is permanent for the rest of the playthrough.
-- **If a delta would push the score above 100**: score ceilings at 100. No additional flag is set — there is no "peak reputation" narrative marker in MVP; the Renowned tier (R-F2) already carries that weight.
-- **If `add_reputation_delta` is called with `amount = 0`**: the delta is still applied (no-op on score) and still appended to the history log. Zero-delta entries are valid audit records, not filtered out.
-- **If `add_reputation_delta` is called with an unrecognized `source` string**: no validation or whitelist is enforced in MVP. `source` is a free-form label for the history log only — any caller may use any string. This is a deliberate MVP simplification, not an oversight; tightening this to an enum is a candidate improvement once more write-sources exist (Social Events, Art Critics, Rival Curator).
-- **If save data is loaded with a `score` value outside 0–100** (corrupted save, manual edit, or future format drift): the deserializer clamps defensively to `[0, 100]` on load rather than trusting the stored value, matching the defensive-casting pattern established in Location/Navigation's save restore (ADR-0006).
-- **If save data is loaded with the `"reputation"` serializer payload entirely missing** (e.g. a save file created before this system existed): the score initializes to 50 (same as new game) and the history log starts empty, rather than erroring.
+- **If the weights file is missing, empty, or contains no valid entries**: `score = DEFAULT_SCORE`, tier `unknown`, trend `steady`; one `push_warning` at load.
+- **If a weights entry names an `npc_id` that fails `is_valid_npc_id`**: that entry is skipped with a `push_warning`; the rest still load.
+- **If a weight is non-numeric or ≤ 0**: that entry is skipped with a `push_warning`.
+- **If a weighted NPC has never been met**: contributes `UNMET_TRUST`. Meeting them replaces that with their `trust_stored`, which can move the score in either direction by `(trust − UNMET_TRUST) × s`.
+- **If a weighted NPC is permanently departed**: keeps contributing their last `trust_stored`.
+- **If an NPC not in the weights file has extreme trust (0 or 100)**: no effect on the score.
+- **If `recompute()` is called while a recompute is already running**: the nested call is dropped; no second history entry.
+- **If `recompute()` runs and nothing changed**: a history entry is still appended (it records the recompute); no flag is touched.
+- **If a save is loaded and the restored `world_state` holds a `reputation.tier.*` flag that disagrees with the recomputed tier**: `recompute(&"load")` clears all four tier flags and sets the correct one, so exactly one is always true.
+- **If the `"reputation"` serializer payload is missing entirely** (a save from before this system existed): history empty, `last_tier = null`, `checkpoint_score` = the first computed score; `recompute(&"load")` sets exactly one tier flag and logs the first entry.
+- **If the payload is corrupt**: history entries with missing or mistyped fields are dropped; `checkpoint_score` is clamped to [0, 100]; an unknown `last_tier` is treated as `null`.
+- **If a system writes trust outside a dialogue session or a show** (e.g. a future acquisition negotiation): reputation stays stale until the next trigger unless that system requests `recompute(&"trust_event")` via `GameCoordinator`.
 
 ## Dependencies
 
 **Depends on:**
 | System | Hard/Soft | Interface |
 |---|---|---|
-| Scene/Act | Hard | Reads `current_act` (history tagging); calls `set_flag("reputation.burned_bridges", true)` on floor-out |
-| Save/Load | Hard | Registers `"reputation"` serializer key |
-| NPC/Character | Soft, forward-looking only | `reputation_contribution_weight` field exists there for future consumption — no MVP-time API calls from this system to NPC/Character. Listed in systems-index in anticipation of Vertical Slice+ work (Social Events, Art Critics, Rival Curator), not because MVP Reputation logic calls it. |
+| Dialogue System | Hard | `DialogueMemory.get_trust(npc_id)`; `session_completed` event (via `GameCoordinator`) |
+| Scene/Act | Hard | `npc.introduced.*` flags, `get_current_act()`, tier flag writes, act-advance signal (via `GameCoordinator`) |
+| Save/Load | Hard | Registers the `"reputation"` serializer key; participates in the EC-SAVE-10 post-load sequence |
+| NPC/Character | Soft | `is_valid_npc_id` for weights-file validation only |
+| GameCoordinator | Hard | Wires every trigger; owns the post-load step ordering |
 
 **Depended on by:**
 | System | Status | Interface |
 |---|---|---|
-| Show Outcome | Approved, MVP | `add_reputation_delta("show_outcome", delta: int)` |
-| Social Events | Not Started | Future writer — will call `add_reputation_delta` with per-NPC weighting once designed |
-| Art Critics | Not Started | Future reader — `get_reputation_tier()` will likely feed critic evaluation |
-| Rival Curator | Not Started | Future reader — competing reputation standing |
+| Dialogue System | Existing GDD (consistent with this model) | Authored content reads `reputation.tier.*` through `world_state_flag` conditions; no direct call |
+| Show Outcome | Approved GDD (edited 2026-10-22) | No longer writes reputation; moves it only through the per-NPC trust deltas it applies, including a small ghost-show penalty to let-down invitees |
+| Social Events | Not Started | Future reader of tier/trend/flags |
+| Art Critics | Not Started | Future reader — tier will likely feed critic evaluation |
+| Rival Curator | Not Started | Future reader — competing standing |
 
 ## Tuning Knobs
 
 | Knob | Default | Safe Range | Notes |
 |---|---|---|---|
-| `STARTING_SCORE` | `50` | `30–70` | Player's reputation at new-game start. Must stay comfortably inside the `UNKNOWN` band — setting it near or above `TIER_RESPECTED_MIN` would undercut the "start as a nobody" fantasy. |
-| `TIER_RESPECTED_MIN` | `60` | `55–70` | Score at which `UNKNOWN → RESPECTED` fires. Must remain a deliberate margin above `STARTING_SCORE`, or a single early great show could vault the player past Unknown entirely (still fine narratively, but should be an intentional choice, not an accident of tuning drift). |
-| `TIER_RENOWNED_MIN` | `90` | `80–95` | Score at which `RESPECTED → RENOWNED` fires. Lowering this makes Renowned reachable earlier/easier; raising it makes it a rarer late-game state. |
+| `UNMET_TRUST` | `50` | `30–60` | Contribution of a weighted NPC the player hasn't met. Must keep the new-game score inside the `unknown` band. Raising it above `TIER_RESPECTED_MIN` would start the player as `respected`. |
+| `DEFAULT_SCORE` | `50` | `40–60` | Fallback when no valid weights exist. Same constraint as `UNMET_TRUST`. |
+| `TIER_UNKNOWN_MIN` | `35` | `25–45` | Boundary `dismissed → unknown`. Lower = harder to be written off. |
+| `TIER_RESPECTED_MIN` | `60` | `50–70` | Boundary `unknown → respected`. |
+| `TIER_RENOWNED_MIN` | `85` | `70–92` | Boundary `respected → renowned`. **Provisional** (OQ-REP-2). |
+| `TREND_EPSILON` | `3.0` | `1.0–6.0` | Score movement within an act needed to read as rising/falling. Too low = jittery; too high = never rises. |
+| NPC weights (data file) | per NPC | `0.5–3.0` each | Mentor-role NPCs ≈ 2.0. Raising one NPC's weight makes that relationship dominate the score. Weights are content, not code. |
 
-**Interaction note**: `TIER_RESPECTED_MIN` and `TIER_RENOWNED_MIN` together must satisfy `TIER_RENOWNED_MIN − TIER_RESPECTED_MIN ≥ max_single_show_delta` (currently 28–31) to preserve the no-tier-skip guarantee from R-F2. Changing either knob without checking this inequality against Show Outcome's current delta range risks reintroducing the tier-skip spike identified during formula design.
+**Ordering invariant** (replaces the former anti-tier-skip rule): `TIER_UNKNOWN_MIN < TIER_RESPECTED_MIN < TIER_RENOWNED_MIN`, each at least 10 points apart. A one-step jump of more than one tier is allowed — reputation is a hidden stat, and a dramatic swing is a story beat, not a defect.
 
-Score bounds (`0`–`100`) and the tier count (3) are structural, not tuning knobs — changing them is a design change requiring GDD revision, not a balance pass.
+Score range (0–100) and the tier count (4) are structural, not tuning knobs — changing them is a design change requiring GDD revision.
 
 ## Visual/Audio Requirements
 
-None, by design. Pillar 2 explicitly forbids any visible numeric score, meter, or UI element for reputation — it must surface only through NPC dialogue and behavior, which are the Dialogue and Show Outcome systems' concern, not this system's. This system produces no visual or audio output of its own.
+None, by design. Pillar 2 forbids any visible numeric score, meter, or UI element for reputation — it surfaces only through NPC dialogue and behavior, which are the Dialogue and Show Outcome systems' concern. This system produces no visual or audio output of its own.
 
 ## UI Requirements
 
-None, by design. See Visual/Audio Requirements above — the same Pillar 2 constraint applies.
+None, by design. See Visual/Audio Requirements above.
 
 ## Acceptance Criteria
 
-1. **GIVEN** a new game session, **WHEN** the Reputation system initializes, **THEN** `score == 50`.
-2. **GIVEN** any external system, **WHEN** it attempts to modify reputation, **THEN** `add_reputation_delta(source, amount)` is the only public method that mutates `score` — verified by code-review checklist (API surface inspection), not a runtime assertion.
-3. **GIVEN** `score = 70`, **WHEN** `add_reputation_delta("show_outcome", 40)` is called, **THEN** `score == 100` (clamped, not 110).
-4. **GIVEN** `score = 10`, **WHEN** `add_reputation_delta("show_outcome", -25)` is called, **THEN** `score == 0` AND `SceneActManager.get_flag("reputation.burned_bridges") == true`.
-5. **GIVEN** `burned_bridges` already `true`, **WHEN** a second floor-out delta occurs, **THEN** the flag remains `true` with no duplicate event or error (idempotency).
-6. **GIVEN** `score = 65` with no deltas applied, **WHEN** the player advances across two acts and a save/load cycle, **THEN** `score` is unchanged at 65.
-7. **GIVEN** any delta call, **WHEN** it resolves, **THEN** exactly one entry `{act, source, amount, resulting_score}` is appended to history, tagged with `current_act` at call time, and no prior entries are removed.
-8. **GIVEN** any external system, **WHEN** it queries reputation, **THEN** only `get_reputation_tier() -> StringName` is callable — no method returns the raw int (code-review checklist item, not a runtime test).
-9. **R-F1**: **GIVEN** `score = 55`, **WHEN** `add_reputation_delta("show_outcome", -60)` is called, **THEN** `score == 0` (not negative).
-10. **R-F2 (anti-tier-skip)**: **GIVEN** Show Outcome's maximum single-show delta is bounded at **+28** (SO-F2's stated maximum — cited explicitly here as a cross-system assumption this guarantee depends on), **WHEN** any single `add_reputation_delta` call from Show Outcome is applied from a score anywhere in `UNKNOWN` (0–59), **THEN** the resulting score is always < `TIER_RENOWNED_MIN` (90) — i.e., the tier transitions to at most `RESPECTED`, never skips straight to `RENOWNED`.
-11. **GIVEN** `score = 0`, `burned_bridges = false`, **WHEN** a delta drives score below 0, **THEN** the flag flips to `true` exactly once and is logged.
-12. **GIVEN** `score = 95`, **WHEN** a delta drives score above 100, **THEN** `score == 100` and no ceiling flag/event fires.
-13. **GIVEN** `score = 50`, **WHEN** `add_reputation_delta("show_outcome", 0)` is called, **THEN** `score == 50` and a history entry with `amount: 0` is appended.
-14. **GIVEN** `score = 50`, **WHEN** `add_reputation_delta("debug_console", 5)` is called, **THEN** the call succeeds with no validation error and is logged with `source: "debug_console"`.
-15. **GIVEN** a save file with `score = 150`, **WHEN** loaded, **THEN** `score == 100` post-load (clamped, not rejected).
-16. **GIVEN** a save file with no `"reputation"` key, **WHEN** loaded, **THEN** `score == 50` and history is empty.
+**Test seam.** `ReputationSystem` is constructed with injected dependencies — a `trust_reader: Callable(npc_id) -> int`, a `met_checker: Callable(npc_id) -> bool`, a `weights: Dictionary[String, float]`, a flag-writer (the real `SceneActManager` or a test double), and an `act_provider: Callable() -> int`. Tests build instances with `.new()` and inject; no engine boot is needed.
 
-**Testability note**: AC-2 and AC-8 are code-review checklist items (API surface inspection), not runtime assertions — flagged explicitly so they aren't mistaken for automatable unit tests. AC-7 requires `SceneActManager` and history-log storage to be available in a test harness without a full engine boot, consistent with this project's dependency-injection testability standard.
+1. **GIVEN** weights `{a: 1.0, b: 1.0}` and both NPCs unmet, **WHEN** `recompute(&"load")` runs, **THEN** `score == 50.0` and the tier is `&"unknown"`.
+2. **GIVEN** weights `{a: 1.0, b: 1.0, m: 2.0}`, all met, trust `a=70, b=40, m=80`, **WHEN** `recompute` runs, **THEN** `score == 67.5` and the tier is `&"respected"`. (R-F1)
+3. **GIVEN** `a` met with trust 100 (weight 1.0) and `b` unmet (weight 1.0), **WHEN** `recompute` runs, **THEN** `score == 75.0`.
+4. **GIVEN** four equally weighted NPCs all at trust 50, **WHEN** one NPC's trust rises by 20 and `recompute` runs, **THEN** `score == 55.0`. (R-F1 sensitivity)
+5. **GIVEN** an NPC `c` with trust 100 that is not in the weights, **WHEN** `recompute` runs, **THEN** the score is unchanged.
+6. **GIVEN** an empty weights dictionary, **WHEN** `recompute` runs, **THEN** `score == DEFAULT_SCORE (50.0)`, the tier is `&"unknown"`, the trend is `&"steady"`, and exactly one warning is logged.
+7. **GIVEN** weights containing `{a: 1.0, x: -1.0, bogus: 1.0}` where `bogus` fails `is_valid_npc_id`, **WHEN** the weights load, **THEN** only `a` contributes and two warnings are logged.
+8. **Tier boundaries (table-driven, R-F2)**: scores `0.0` and `34.99` → `&"dismissed"`; `35.0` and `59.99` → `&"unknown"`; `60.0` and `84.99` → `&"respected"`; `85.0` and `100.0` → `&"renowned"`.
+9. **Trend (R-F3)**: **GIVEN** `checkpoint_score = 52.0`, **THEN** `score = 55.0` → `&"rising"` (boundary inclusive), `score = 49.0` → `&"falling"`, `score = 54.99` → `&"steady"`.
+10. **GIVEN** a weighted NPC who is permanently departed with trust 80, **WHEN** `recompute` runs, **THEN** that NPC still contributes 80.
+11. **GIVEN** the tier is `unknown` (only `reputation.tier.unknown` is set), **WHEN** trust changes move the score into `respected` and `recompute` runs, **THEN** `reputation.tier.respected` is set, `reputation.tier.unknown` is cleared, and exactly one tier flag is true.
+12. **GIVEN** the tier is unchanged after a recompute, **THEN** a spy on the flag-writer records zero `set_flag`/`clear_flag` calls.
+13. **GIVEN** any `recompute`, **THEN** exactly one history entry `{act, reason, score, tier_before, tier_after}` is appended, earlier entries are untouched, and `act` equals the value from `act_provider` at call time.
+14. **GIVEN** a nested `recompute()` request while one is running, **THEN** the nested call is dropped and no second history entry is appended.
+15. **Show ordering (integration)**: **GIVEN** a show resolves during act 2, **WHEN** `GameCoordinator` triggers `recompute(&"show")` before the act advances, **THEN** the entry's `act == 2`.
+16. **Serializer round trip**: **GIVEN** 3 history entries, `last_tier`, and `checkpoint_score = 52.0`, **WHEN** serialized and deserialized on a fresh instance, **THEN** those three values are equal and the payload contains no score; after `recompute(&"load")` with restored trust, the score equals the pre-save score.
+17. **GIVEN** `deserialize({})`, **THEN** history is empty and `last_tier == null`; after `recompute(&"load")` exactly one tier flag is set.
+18. **GIVEN** a payload with malformed history entries and `checkpoint_score = 150`, **WHEN** deserialized, **THEN** the malformed entries are dropped and `checkpoint_score == 100.0`.
+19. **Load reconciliation**: **GIVEN** restored `world_state` has `reputation.tier.unknown` true but the recomputed tier is `respected`, **WHEN** `recompute(&"load")` runs, **THEN** only `reputation.tier.respected` is true.
+20. **API surface (automated reflection test)**: **GIVEN** the `ReputationSystem` script, **THEN** every public (non-underscore) method returns `void`, `StringName`, or `bool`, none returns `int` or `float`, and the serializer methods are underscore-prefixed.
+
+**Testability note**: ACs 15–17 and 19 need the Scene/Act serializer (Story-002, currently a stub) and the `GameCoordinator` post-load step for full integration coverage; unit coverage uses doubles for both.
 
 ## Open Questions
 
-- **OQ-REP-1**: The game concept names this system's central tuning risk explicitly — "must feel responsive without being gameable or opaque" (and separately: "Can the reputation system be communicated clearly through dialogue alone without a visible UI element? Answer with prototype.") This GDD defines the data layer and formulas, but the actual *feel* — whether tier transitions read clearly through NPC dialogue — is unvalidated until dialogue content actually branches on `get_reputation_tier()`. Recommend testing this in the Vertical Slice, not assuming it from the formulas alone.
-- **OQ-REP-2**: `reputation_contribution_weight` (NPC/Character) is authored but unused in MVP (Core Rule 8). Whichever future GDD wires it up (Social Events, Art Critics, or Rival Curator) will need to define how per-NPC weight translates into an actual delta amount — that formula work belongs to that system's GDD, not this one, but is flagged here so it isn't forgotten.
-- **OQ-REP-3**: No MVP dialogue content currently reads `get_reputation_tier()` at all — Show Outcome writes to Reputation, but nothing reads it back yet. Worth a scoping decision at Vertical Slice planning time: does even a handful of reputation-gated dialogue lines belong in MVP to prove the write side isn't dead code, or is "write-only, read later" an acceptable MVP shape?
+- **OQ-REP-1**: The game concept names this system's central tuning risk — "must feel responsive without being gameable or opaque", and "can the reputation system be communicated clearly through dialogue alone?" Tier, trend and flags give Dialogue a way to react, but whether it *reads* is unvalidated until authored content branches on them. Test in the Vertical Slice.
+- **OQ-REP-2**: Threshold calibration. 35 / 60 / 85 were fitted to a show-delta accumulator. Simulate weighted-trust distributions across a full playthrough and re-fit — most likely `TIER_RENOWNED_MIN` drops. Owner: design, before Vertical Slice content lock.
+- **OQ-REP-3**: Weights authoring. Which 5–8 NPCs are weighted, and how much; mentor weights. Owner: narrative / content.
+- **OQ-REP-4**: Trust writes outside dialogue sessions and shows (acquisition negotiations, social events) need a `recompute(&"trust_event")` trigger. Each future GDD that writes trust must wire it via `GameCoordinator`.
+- **OQ-REP-5 (cross-document propagation — GDD and ADR edits APPLIED 2026-10-22 via `/propagate-design-change`; see `docs/architecture/change-impact-2026-10-22-reputation-system.md`)**:
+  - ✅ **Show Outcome GDD**: reputation write and "assumed interface" removed; SO-F2 retained as the result-tier driver; `ghost_show_trust_penalty` (default −5, up to 2 highest-trust invitees) added so a ghost show registers in reputation; AC-13/AC-53 respied; new AC-86; OQ-SO-3 updated.
+  - ✅ **ADR-0008**: Reputation stub removed. ✅ **ADR-0002**: ninth serializer key and EC-SAVE-10 step 5. ✅ **ADR-0009**: GameCoordinator wiring. ✅ **ADR-0003**: tier-flag row.
+  - ✅ **Dialogue GDD**: OQ-2 closed (no offset, Core Rule 12); wording aligned. ✅ **NPC/Character GDD**: weights ownership confirmed; OQ-4 closed (Core Rule 3). ✅ **Save/Load GDD**, **Scene/Act GDD**, **systems-index**.
+  - ⏳ **Still open**: new **ADR-0010** (class placement — autoload after `DialogueManager`, serializer, weights-file loading, test seam); `architecture.md` and `control-manifest.md` regeneration; `tr-registry.yaml` entries; `GameCoordinator` code/story wiring.
+- **OQ-REP-6**: Scope. With Show Outcome no longer calling Reputation, the MVP needs no reputation stub at all — confirm when ADR-0008 is amended.
+
+## Design Change Log
+
+- **2026-10-21 (post-review revision)**: Changed from a show-delta accumulator (`add_reputation_delta`, 0–100 clamped, 3 tiers, `burned_bridges` flag) to a trust-weighted composite recomputed on events, with 4 tiers, a trend accessor and tier-change flags. `burned_bridges` removed (the `dismissed` tier carries the meaning). The anti-tier-skip rule and its AC were dropped. The scope tier was corrected to Vertical Slice. API calls were corrected to the real Scene/Act API. Decisions D1/D4/D5/D8 and the Show Outcome integration, recompute timing, and which-NPCs-count choices were made by the user on 2026-10-21.

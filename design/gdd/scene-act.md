@@ -65,6 +65,10 @@ Event type: `domain.event_name` (two segments, dot-separated). Entity qualifier:
 | Debt amount (no entity) | `set_flag(&"economy.debt.incurred", value = 500.0)` | `economy.debt.incurred` |
 | Debt amount (to specific NPC) | `set_flag(&"economy.debt.incurred", &"marco", 500.0)` | `economy.debt.incurred.marco` |
 | Artwork sold | `set_flag(&"artwork.sold", &"painting_017")` | `artwork.sold.painting_017` |
+| Reputation tier (set; written by `ReputationSystem` only) | `set_flag(&"reputation.tier", &"respected")` | `reputation.tier.respected` |
+| Reputation tier (cleared when the tier changes) | `clear_flag(&"reputation.tier", &"unknown")` | `reputation.tier.unknown` |
+
+*`reputation.tier.*` — exactly one of `dismissed` / `unknown` / `respected` / `renowned` is set at any time (owned by the Reputation System, `reputation-system.md` Core Rule 6). Read-only for all other systems; authored content branches on these through `has_flag()` / the `world_state_flag` condition.*
 
 Authoring vocabulary is kept small: add a new event type only when no existing type fits.
 

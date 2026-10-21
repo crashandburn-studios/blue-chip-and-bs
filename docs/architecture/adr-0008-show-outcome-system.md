@@ -6,6 +6,7 @@ Accepted
 ## Date
 2026-05-25
 Updated: 2026-05-26 — §Depends On and §Related Decisions: corrected ADR-0007 dependency to `build_snapshot() -> WallSnapshot` only; removed stale `evaluate_arrangement_unlocks(snap)` reference (ShowOutcomeManager never calls this — NPC arrival handler calls `evaluate_loft_reactions(npc_id)` directly). Resolves CONFLICT-3 from architecture-review-2026-05-25.
+Updated: 2026-10-22 — Reputation System GDD revised (`/design-review` 2026-10-21): Reputation is now a trust-weighted composite derived from `DialogueMemory` trust, not an accumulator. Removed the provisional Reputation stub and the `add_reputation_delta` interface; Show Outcome no longer writes reputation (it influences it only through the per-NPC trust deltas it already applies via `DialogueMemory.set_trust`). SO-F2 is retained as the driver of the result tier. Propagated via `/propagate-design-change`. Economy stub is unchanged.
 
 ## Engine Compatibility
 
@@ -30,7 +31,7 @@ Updated: 2026-05-26 — §Depends On and §Related Decisions: corrected ADR-0007
 ## Context
 
 ### Problem Statement
-No ADR defines ShowOutcomeManager's architecture: its class type, state machine lifecycle, data class hierarchy (which classes are authored Resources vs JSON-loaded RefCounted vs ephemeral RefCounted), serializer keys, the provisional interfaces to undesigned systems (Economy, Reputation), or the `ArtworkCatalog.mark_artwork_sold()` method required for single-ownership of `ownership_state`. Without this ADR, implementation would have no single authoritative reference for the show resolution pipeline, risking divergent implementations of SO-F1, SO-F2, and SO-F3 across stories.
+No ADR defines ShowOutcomeManager's architecture: its class type, state machine lifecycle, data class hierarchy (which classes are authored Resources vs JSON-loaded RefCounted vs ephemeral RefCounted), serializer keys, the provisional interface to the undesigned Economy system, or the `ArtworkCatalog.mark_artwork_sold()` method required for single-ownership of `ownership_state`. Without this ADR, implementation would have no single authoritative reference for the show resolution pipeline, risking divergent implementations of SO-F1, SO-F2, and SO-F3 across stories.
 
 ### Constraints
 - Godot 4.7 / GDScript only
@@ -39,7 +40,8 @@ No ADR defines ShowOutcomeManager's architecture: its class type, state machine 
 - `ShowResult` is ephemeral — assembled during show night, never persisted
 - Show Outcome must not display any numeric scores, rep deltas, or financial totals (Pillar design constraint — GDD Rule 11, Rule 15)
 - `ownership_state` has a single writer (`ArtworkCatalog`) — Show Outcome calls `ArtworkCatalog.mark_artwork_sold()` rather than writing the field directly
-- Reputation System and Economy System do not yet have authored GDDs — Show Outcome must define provisional interfaces and require implementation stubs before stories begin
+- Economy System does not yet have an authored GDD — Show Outcome must define a provisional interface and require an implementation stub before stories begin
+- Show Outcome does **not** write the Reputation System (GDD revised 2026-10-21): reputation is derived from NPC trust, which Show Outcome already adjusts via `DialogueMemory.set_trust()`. `GameCoordinator` triggers a reputation recompute after show resolution (see ADR-0009 / pending ADR-0010)
 
 ### Requirements
 - Define `ShowDefinition` as Resource (.tres), `WalkInEntry` and `ShowCrasherEntry` as Resource sub-objects
@@ -49,7 +51,7 @@ No ADR defines ShowOutcomeManager's architecture: its class type, state machine 
 - Implement formulas SO-F1 (sale probability), SO-F2 (reputation delta), SO-F3 (curse penalty), SO-S5 (result tier)
 - Register two serializers: `"show_outcome"` (fired reactions, last-show history, hosted-this-act) and `"show_interest_state"` (interest flag expiry metadata)
 - Add `ArtworkCatalog.mark_artwork_sold(artwork_id: String)` as additive update to ADR-0005
-- Define provisional stub interfaces for Economy System and Reputation System (AC-83 prerequisite)
+- Define a provisional stub interface for the Economy System (AC-83 prerequisite)
 
 ## Decision
 
@@ -81,9 +83,6 @@ src/core/
 
 src/economy/
   economy_system.gd             ← Stub (no-op): add_cash, deduct_cash, apply_show_multiplier
-
-src/reputation/
-  reputation_system.gd          ← Stub (no-op): add_reputation_delta
 ```
 
 ### ShowDefinition Class
@@ -386,19 +385,18 @@ func mark_artwork_sold(artwork_id: String) -> void:
 
 ### Provisional Stub Interfaces
 
-Systems required before Show Outcome stories can be implemented (AC-83):
+System required before Show Outcome stories can be implemented (AC-83):
 
 ```gdscript
 # src/economy/economy_system.gd — stub (no-op until Economy GDD is authored)
 func add_cash(amount: int, source: String) -> void: pass
 func deduct_cash(amount: int, source: String) -> void: pass
 func apply_show_multiplier(multiplier: float) -> void: pass
-
-# src/reputation/reputation_system.gd — stub (no-op until Reputation GDD is authored)
-func add_reputation_delta(source: String, amount: int) -> void: pass
 ```
 
-These stubs are required infrastructure. Create them as part of Technical Setup Sprint 1, before any Show Outcome stories enter a sprint.
+There is intentionally **no** Reputation stub: Show Outcome has no Reputation interface (see Updated note, 2026-10-22).
+
+This stub is required infrastructure. Create them as part of Technical Setup Sprint 1, before any Show Outcome stories enter a sprint.
 
 ### Tuning Constants
 
@@ -461,7 +459,7 @@ const COLD_MAINTAIN            := 30   # from dialogue-system.md
 - `ShowDefinition` is Inspector-editable for authored-once show configurations; writers can author NPC show reactions in JSON alongside character voice without switching tools
 - `ShowResult` provides a typed, testable data contract for all formula functions — unit tests for SO-F2 variants have clear fixture construction
 - Two serializer keys maintain clean separation between show history data (ShowOutcomeManager owns) and interest flag metadata (SaveSystem's expiry cleanup uses independently)
-- Provisional stubs for Economy/Reputation allow Show Outcome stories to proceed before those systems are designed
+- A provisional stub for Economy allows Show Outcome stories to proceed before that system is designed; Reputation needs no stub because Show Outcome does not call it
 
 ### Negative
 - `ShowDefinition` is a third `.tres` content exception after LocationDefinition (ADR-0006) and PlacementSlot (ADR-0007). The project's general JSON convention continues to have three .tres exceptions, which authors must be briefed on. Each exception is justified individually and documented in the registry.
@@ -499,7 +497,7 @@ const COLD_MAINTAIN            := 30   # from dialogue-system.md
 | `show-outcome.md` | Dual-write contract show.interested.* | `set_show_interest()` writes both world_state flag and `_show_interest_metadata`; `"show_interest_state"` serializer |
 | `show-outcome.md` | Rule 15 — post-show outcome narration routing | Narration keyed to `(outcome_quality, show_type_id, ambient_state)` / ELECTRIC: `(outcome_quality, show_type_id, &"electric", electric_source)` |
 | `show-outcome.md` | E1 — ghost show path | `total_attendees == 0` guard → `ghost_show_rep_penalty`; no multiplier passed to Economy |
-| `show-outcome.md` | AC-83 — Economy/Reputation stubs | Stub class definitions in `src/economy/` and `src/reputation/` |
+| `show-outcome.md` | AC-83 — Economy stub (Reputation stub removed 2026-10-22) | Stub class definition in `src/economy/` |
 | `artwork-system.md` | Single-writer ownership_state | `ArtworkCatalog.mark_artwork_sold()` additive method; Show Outcome does not write `ownership_state` directly |
 | `save-load.md` | "show_outcome" serializer | `SaveSystem.register_serializer("show_outcome", _serialize_show_outcome, _deserialize_show_outcome)` |
 | `save-load.md` | "show_interest_state" serializer (EC-SAVE-10) | `SaveSystem.register_serializer("show_interest_state", _serialize_show_interest, _deserialize_show_interest)` |
@@ -517,7 +515,7 @@ No existing Show Outcome code. New implementation in `src/core/`.
 1. **ADR-0005 / ArtworkCatalog**: Add `mark_artwork_sold(artwork_id: String) -> void` method. Update registry `artwork_catalog_access` interface contract to include this method.
 2. **ADR-0004 / CharacterDefinition**: JSON loader must construct `ShowReaction`, `ShowReactionCondition`, `TrustBandBark` objects from CharacterDefinition JSON `show_reactions` and `trust_band_barks` arrays. These field names are added to CharacterDefinition per GDD cross-update X-SO-1 (applied 2026-05-21).
 3. **GDD sync — `show-outcome.md`**: Update Rule 9 / Rule 10 / AC-27a text from "Writes `ownership_state: SOLD` directly" to "Calls `ArtworkCatalog.mark_artwork_sold(artwork_id)`".
-4. **Stubs**: Create `src/economy/economy_system.gd` and `src/reputation/reputation_system.gd` with no-op implementations. These are required infrastructure before any Show Outcome implementation story enters a sprint.
+4. **Stub**: Create `src/economy/economy_system.gd` with a no-op implementation. This is required infrastructure before any Show Outcome implementation story enters a sprint. (No Reputation stub — see Updated note, 2026-10-22.)
 
 ## Validation Criteria
 - `can_host_show()` returns false when artworks < `min_artworks_displayed`, when show already hosted this act, and when `current_location_id != &"players_loft"` (AC-1, AC-2, AC-2b)
@@ -531,7 +529,7 @@ No existing Show Outcome code. New implementation in `src/core/`.
 - `mark_artwork_sold()` is idempotent — calling twice on same artwork does not push_error (implementation guard)
 - `set_show_interest()` writes both `world_state` flag AND `_show_interest_metadata` entry in the same call (dual-write contract, Rule 12)
 - `assets/data/show/*.tres` included in export preset — `ShowOutcomeManager._load_definitions()` returns non-empty result in exported build (export smoke check)
-- Economy and Reputation stubs exist at `src/economy/economy_system.gd` and `src/reputation/reputation_system.gd` with the three and one required method signatures respectively (AC-83)
+- The Economy stub exists at `src/economy/economy_system.gd` with its three required method signatures (AC-83); no Reputation stub exists or is required
 
 ## Related Decisions
 - ADR-0001 — DialogueManager for all show-night dialogue sessions (crasher, negotiation, ghost show call)
@@ -542,4 +540,5 @@ No existing Show Outcome code. New implementation in `src/core/`.
 - ADR-0006 — LocationManager: `current_location_id` used in `can_host_show()` precondition
 - ADR-0007 — WallArrangementManager: `build_snapshot() -> WallSnapshot`; `WallSnapshot` / `SnapshotEntry` schema defined there; correct NPC-arrival method is `evaluate_loft_reactions(npc_id)` (not `evaluate_arrangement_unlocks`) — called by NPC arrival handler, not by this system
 - ADR-0009 — UI System will consume `show_night_started`, `featured_beat_started`, `show_resolved` signals
+- ADR-0010 (pending) — Reputation System: derived from NPC trust; `GameCoordinator` calls `recompute(&"show")` after show resolution and before `act_show_completed()` advances the act
 - `design/gdd/show-outcome.md` — full system specification; **GDD sync required**: Rule 9/10/AC-27a: "Writes ownership_state: SOLD" → "Calls ArtworkCatalog.mark_artwork_sold(artwork_id)"

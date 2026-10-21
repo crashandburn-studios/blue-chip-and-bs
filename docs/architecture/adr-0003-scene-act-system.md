@@ -6,6 +6,7 @@ Accepted
 ## Date
 2026-05-24
 Updated: 2026-05-25 — Amended to include five additive APIs required by ADR-0006 (Location/Navigation) and ADR-0009 (UI System): `on_scene_loaded()`, `on_scene_load_failed()`, `scene_transition_complete`, `scene_transition_failed`, `bark_triggered`. Resolves CONFLICT-2 from architecture-review-2026-05-25. No existing behavior changed.
+Updated: 2026-10-22 — Added the `reputation.tier.*` flag family to the GDD Requirements table (written by ReputationSystem, read by authored dialogue/show content via `has_flag()`). Documentation only; no interface changed. Propagated via `/propagate-design-change`.
 
 ## Engine Compatibility
 
@@ -247,6 +248,7 @@ var safe_copy: ActDefinition = act_def.duplicate_deep()
 | `save-load.md` | `current_act` and `bark_rotation` cursors persist across sessions | `serialize()` / `deserialize()` registered with `SaveSystem` as `"scene_act"` key |
 | `save-load.md` | EC-SAVE-10: post-load cleanup step 1 | `cleanup_expired_show_flags()` called by `GameCoordinator._on_load_completed()` in fixed order |
 | `show-outcome.md` | Show interest flags use dot-notation keys with act metadata | `"show.interested.[npc_id]"` key pattern defined here; `ShowOutcomeManager` writes via `set_flag()` |
+| `reputation-system.md` | Tier flags readable by authored content through the existing `world_state_flag` condition (Rule 6) | `reputation.tier.dismissed` / `.unknown` / `.respected` / `.renowned` — exactly one true at a time; `ReputationSystem` writes via `set_flag()` / `clear_flag()`; reads `npc.introduced.[npc_id]` and `get_current_act()` |
 | `location-navigation.md` | OQ-LOC-1 resolution — scene transition completion handshake | `on_scene_loaded()` emits `scene_transition_complete(_pending_location_id)`; `on_scene_load_failed()` emits `scene_transition_failed()`; `_pending_location_id` set by `request_transition()` |
 | `ui-system.md` | Bark card display triggered by NPC interaction | `bark_triggered(npc_id, text, duration)` signal consumed by `UIManager` BarkCardContainer; emitted by `SceneActManager` when a bark is dispatched |
 

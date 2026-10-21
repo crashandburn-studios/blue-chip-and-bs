@@ -23,10 +23,10 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 | 4 | Scene / Act System | Core | MVP | **Approved** *(2026-05-05)* | design/gdd/scene-act.md | Dialogue System, NPC/Character System, Artwork System, Save/Load |
 | 5 | Location / Navigation System | Core | MVP | **Approved** *(2026-05-07)* | design/gdd/location-navigation.md | Scene/Act, NPC/Character |
 | 6 | Loft / Wall Arrangement System | Gameplay | MVP | **Approved** *(2026-05-10; cross-GDD OQ-SL-4 applied 2026-05-23 — artwork_state serializer key)* | design/gdd/loft-wall.md | Artwork, NPC/Character |
-| 7 | Show Outcome System | Gameplay | MVP | **Approved** *(2026-05-23 — Pass 7 re-review; cross-GDD OQ-SL-4 applied 2026-05-23 — show_interest_state serializer + dual-write contract)* | design/gdd/show-outcome.md | Dialogue, Reputation, Loft/Wall, Economy |
+| 7 | Show Outcome System | Gameplay | MVP | **Approved** *(2026-05-23 — Pass 7 re-review; cross-GDD OQ-SL-4 applied 2026-05-23 — show_interest_state serializer + dual-write contract)* | design/gdd/show-outcome.md | Dialogue, Loft/Wall, Economy *(no longer depends on Reputation — 2026-10-22; it influences reputation only through trust deltas)* |
 | 8 | Save / Load System | Persistence | MVP | **Approved** ✅ *(2026-05-24 — lean re-review pass 3; GDD complete. Pre-implementation: update ADR-0002 to reflect game_initialized signal, all save triggers, GameCoordinator cleanup orchestration)* | design/gdd/save-load.md | All downstream GDDs updated via OQ-SL-4 (2026-05-23) |
 | 9 | UI System | UI | MVP | **Approved** ✅ *(2026-05-24 — first review; 5 blockers resolved in-session. Art Bible §8 canvas 800×600→1024×768 patch pending.)* | design/gdd/ui-system.md | Dialogue (screen spec'd), Economy, Loft/Wall, Show Outcome |
-| 10 | Reputation System | Progression | Vertical Slice | **Designed** *(2026-07-10 — pending `/design-review`)* | design/gdd/reputation-system.md | Scene/Act, Save/Load (hard); NPC/Character (soft, forward-looking only — `reputation_contribution_weight` unused until Social Events/Art Critics/Rival Curator are designed) |
+| 10 | Reputation System | Progression | Vertical Slice | **In Review** *(2026-10-21 — `/design-review` NEEDS REVISION; see design/gdd/reviews/reputation-system-review-log.md)* | design/gdd/reputation-system.md | Dialogue (trust), Scene/Act, Save/Load, GameCoordinator (hard); NPC/Character (soft — id validation only) |
 | 11 | Economy System | Economy | Vertical Slice | Not Started | — | Artwork, Scene/Act |
 | 12 | Acquisition System | Gameplay | Vertical Slice | Not Started | — | Dialogue, Artwork, Economy |
 | 13 | Social Events System | Gameplay | Vertical Slice | Not Started | — | Dialogue, NPC/Character, Location/Nav, Reputation |
@@ -78,7 +78,7 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 ### Core Layer (depends on Foundation)
 
 1. **Dialogue System** ✓ — depends on: NPC/Character (character IDs + availability), Save/Load (DialogueMemory persistence)
-2. **Reputation System** — depends on: NPC/Character (tracks whose opinion matters), Scene/Act (act-based scoring windows)
+2. **Reputation System** — depends on: Dialogue (reads NPC trust), Scene/Act (tier flags, act checkpoint), Save/Load, NPC/Character (id validation) *(revised 2026-10-22: trust-weighted composite)*
 3. **Economy System** — depends on: Artwork (prices + ownership), Scene/Act (act-based financial events, loan shark deadline windows)
 4. **Location / Navigation System** — depends on: Scene/Act (which locations available per act), NPC/Character (who is at which location)
 
@@ -86,7 +86,7 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 
 1. **Acquisition System** — depends on: Dialogue (negotiation outcome), Artwork (catalog + ownership transfer), Economy (price paid, cash deducted)
 2. **Loft / Wall Arrangement System** — depends on: Artwork (objects being hung), NPC/Character (visitor presence model for show reactions)
-3. **Show Outcome System** — depends on: Dialogue (world_state flags, NPC trust levels), Reputation (current score), Loft/Wall (what's hung and how), Economy (financial resolution: show revenue, critic fees)
+3. **Show Outcome System** — depends on: Dialogue (world_state flags, NPC trust levels), Loft/Wall (what's hung and how), Economy (financial resolution: show revenue, critic fees)
 4. **Social Events System** — depends on: Dialogue (conversations at events), NPC/Character (who attends), Location/Navigation (event location), Reputation (standing affects who approaches you)
 
 ### Presentation Layer (depends on Features)
@@ -130,8 +130,8 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 
 ## Circular Dependencies
 
-- **Reputation ↔ Show Outcome**: Show Outcome *reads* Reputation as input (current standing shapes how a show is received), and Show Outcome *writes back* to Reputation (show results update the score). This is the game's intentional feedback loop.
-  **Resolution**: Reputation System is designed first and defines a write interface (`add_reputation_delta(source: String, amount: int)`). Show Outcome calls that interface. Reputation never calls Show Outcome. One-way dependency at implementation time.
+- **Reputation ↔ Show Outcome**: the intended feedback loop — standing shapes how a show is received, and a show changes standing.
+  **Resolution (revised 2026-10-22)**: there is no direct interface in either direction. Reputation is derived from NPC trust (`DialogueMemory`); Show Outcome changes standing only through the per-NPC trust deltas it already applies. In Vertical Slice, Show Outcome may read the tier (`get_reputation_tier()` / `reputation.tier.*` flags) for attendance (OQ-SO-3). `GameCoordinator` triggers the reputation recompute after a show, before the act advances. The old `add_reputation_delta` write interface was removed.
 
 ---
 
@@ -155,8 +155,8 @@ Blue Chip and Bullsh*t is a point-and-click adventure / light sim hybrid. Its me
 | Total systems identified | 19 |
 | Design docs started | 0 |
 | Design docs approved | 9 (Dialogue System, Artwork System, NPC/Character System, Scene/Act System, Location/Navigation System, Loft/Wall Arrangement System, Show Outcome System, Save/Load System, UI System) |
-| Design docs in review | 0 |
-| Design docs authored (pending review) | 1 (Reputation System — 2026-07-10) |
+| Design docs in review | 1 (Reputation System — NEEDS REVISION 2026-10-21) |
+| Design docs authored (pending review) | 0 |
 | MVP systems designed | 9 / 9 ✅ |
 | Vertical Slice systems designed | 1 / 5 (Reputation System) |
 | Alpha systems designed | 0 / 2 |
