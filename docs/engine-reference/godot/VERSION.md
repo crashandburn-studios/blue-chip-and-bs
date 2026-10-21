@@ -55,6 +55,15 @@ See `docs/tech-debt-register.md` (resolved 2026-07-05).
 - `randi_range(from, to)` — correct GDScript 4 API
 - `Tween.tween_await()` (new in 4.7) — available if needed for signal-gated tweens
 
+## Godot 4.8 Beta Check (2026-10-21)
+
+Reviewed the [4.8 beta 1 snapshot notes](https://godotengine.org/article/dev-snapshot-godot-4-8-beta-1/). **No impact on current design; stay on 4.7 stable, revisit when 4.8 ships.**
+
+- No sign of nested typed collections (`Dictionary[String, Array[String]]`) in 4.8 — `BarkKeyList` wrapper pattern stays.
+- Breaking changes (self-inheriting inner classes, string-literal comments, `OS.alert` on Android, `SpinBox` prefix/suffix, export option serialization) — grep of `src/` and `tests/` found no matches. Not greppable: `Variant.to<Type>()` replacing implicit `Variant` conversions (we use `Variant` in `world_state`) — verify with a trial run on 4.8 stable.
+- Possibly useful later: smaller text-scene/`.tres` diffs, `Label`/`RichTextLabel` auto font size (bark cards, dialogue), runtime CanvasItem layout editing (loft slots).
+- Re-check on upgrade: new default `Control` focus strategy vs. the ADR-0009 dual-focus verification item.
+
 ## Verified Sources
 
 - Release notes: https://godotengine.org/releases/4.7/
