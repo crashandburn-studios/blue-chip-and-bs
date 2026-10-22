@@ -85,11 +85,11 @@ rule, see the referenced ADR.
 - **Dialogue system must be custom GDScript with JSON content files** — no third-party plugin dependency — source: ADR-0001
 - **`DialogueManager` (Autoload) must implement exactly the 8-state machine**: `IDLE → EVALUATING → NARRATING → AWAITING_CHOICE → APPLYING_EFFECT → TRANSITIONING → RESOLVING_S3 → EXITING`; all transitions explicit and guarded; input disabled during `APPLYING_EFFECT` — source: ADR-0001
 - **`DialogueManager` must never hold direct references to scene-tree nodes** — all active-scene communication via signals and method parameters, never `get_node()` — source: ADR-0001
-- **`LockCondition.evaluate()` must return a typed `LockResult`** with `locked: bool`, `lock_class: String ("pel"|"tl"|"none")`, `reason: String` — source: ADR-0001
-- **`DialogueScreen` must branch on `lock_class`**: `"pel"` → do not instantiate the choice button; `"tl"` → instantiate disabled button + show `reason` at 40% opacity; `"none"` → fully interactive button — source: ADR-0001
+- **`LockCondition.evaluate()` must return a typed `LockResult`** with `locked: bool`, `lock_class: String ("pel"|"tl"|"none")`, `reason: String` (always empty; no `lock_reason` is authored) — evaluates on `trust_stored`, never `trust_effective` — source: ADR-0001 (amended 2026-10-22)
+- **`DialogueScreen` instantiates a choice button only for `lock_class == "none"`**: both `"pel"` and `"tl"` choices are not rendered (no greyed button, no reason text, no gap) — source: ADR-0001 (amended 2026-10-22), GDD Rules 2.2/2.3
 - **Use `JSON.parse_string()`** — never the deprecated two-step `JSON.new()` + `parse()` pattern — always null-check the return before use — source: ADR-0001
 - **If `DialogueMemory` stores nested Resource subclasses (e.g. `NpcState`), use `duplicate_deep()` (4.5+)** — plain `duplicate()` produces shared references that silently corrupt NPC state — source: ADR-0001
-- **`npc_consistency` noise must be computed once at session entry and cached**; the condition evaluator accepts `trust_effective` (not raw `trust_stored`) — source: ADR-0001
+- **`npc_consistency` noise must be computed once at session entry and cached**; `trust_effective` drives **portrait state only**; the condition evaluator gates on `trust_stored` — source: ADR-0001 (amended 2026-10-22), GDD Formula 3
 - **Condition objects use the three-field shape**: `type`, `op`, `value` — supported `op` values: `gte`, `lte`, `gt`, `lt`, `eq`, `neq` — source: ADR-0001
 - **`LocationDefinition` must be authored as `.tres` Resource files** — the one JSON-convention exception, justified by Inspector-native types (`Vector2`, enum, `StringName`) — source: ADR-0006
 - **`LocationDefinition` fields are immutable after catalog load** — no runtime mutation — source: ADR-0006
@@ -104,7 +104,7 @@ rule, see the referenced ADR.
 
 ### Forbidden Approaches
 
-- **Never adopt nathanhoad's Dialogue Manager plugin (or JSON+plugin hybrid) as-is** — the plugin's condition model has no native representation for the two-class PEL/TL lock system; wrapping it duplicates the plugin's own evaluation logic — source: ADR-0001
+- **Never adopt nathanhoad's Dialogue Manager plugin (or JSON+plugin hybrid) as-is** — trust semantics (`trust_stored` gating, `trust_effective` portrait noise, session-exit commits, S3 tables) sit outside the plugin's condition model and would need a custom layer around it — source: ADR-0001
 - **Never store `LocationDefinition` as JSON** — `Vector2`, `StringName`, and enum types require manual parsing and lose Inspector dropdowns; rejected in favor of the `.tres` exception — source: ADR-0006
 - **Never define locations as inline GDScript constants** — content belongs in data files, not code; designers cannot add locations without code edits — source: ADR-0006
 - **Never let GameCoordinator emit its own ad hoc `scene_ready` signal to LocationManager** — routes location transitions only through `SceneActManager`, keeping LocationManager's external dependency surface limited to one system — source: ADR-0006

@@ -54,15 +54,16 @@ All 7 requirements are covered by an Accepted ADR. No untraced requirements.
 
 **Not covered here (Presentation layer):** the travel screen, travel cards, nameplates, serendipity cue and presence-hint rendering (AC-L7, AC-L8 manual, AC-L9 UI side) belong to the UI System epic (ADR-0009).
 
-## Open Amendments (documents that disagree with the implemented API)
+## Amendments
 
-The stories follow ADR-0003 and the code as implemented. These still need a short amendment pass:
-- **`request_transition` takes a `location_id`**, not a scene path — GDD Rule 6 step 5 passes `destination.scene_file_path`. `LocationDefinition.scene_file_path` and `SceneDefinition.scene_file` both name the scene; pick one source of truth (Story 001 warns on mismatch).
-- **Act-change signal is `act_advanced(old, new)`**, not `act_boundary_entered` (GDD Rule 6 / States, EC-L5).
-- **`has_flag` takes one dot-notation key**; the GDD's `has_flag(event, entity)` is the old two-argument form.
-- ADR-0006's Rule 6 sequence still shows `change_scene_to_file()`; the real path is the `GameCoordinator` `SceneContainer` swap (ADR-0009).
-- GDD API table says `current_location_id` is `&""` during TRANSITIONING, while its State table and EC-L8 say it holds the departing location. Stories follow the latter (ADR-0006 serializer logic depends on it).
-- GDD numbering: two ACs are labelled AC-L8 (nameplate suppression and distance).
+**Resolved 2026-10-22** — ADR-0006 (Amendment History) now matches ADR-0009 and the implemented API: the scene swap is the `GameCoordinator` `SceneContainer` swap (no `change_scene_to_file()`), `on_scene_loaded()` is called from `GameScene._ready()`, `request_transition` takes a location id, and the act-change signal is `act_advanced`.
+
+**Still open (GDD text, not ADRs):**
+- GDD Rule 6 step 5 passes `destination.scene_file_path` to `request_transition`; it should pass the location id. `LocationDefinition.scene_file_path` and `SceneDefinition.scene_file` both name the scene — pick one source of truth (Story 001 warns on mismatch).
+- GDD names the act-change signal `act_boundary_entered` (Rule 6 / States, EC-L5); the implemented name is `act_advanced(old, new)`.
+- GDD uses the two-argument `has_flag(event, entity)`; the implemented API takes one dot-notation key.
+- GDD API table says `current_location_id` is `&""` during TRANSITIONING, while its State table and EC-L8 say it holds the departing location (stories follow the latter).
+- GDD numbering: two ACs are labelled AC-L8.
 - `GameScene` (ADR-0009) is specified but does not exist in `src/` yet — created in Story 005.
 
 ## Prerequisites

@@ -8,13 +8,13 @@
 
 ## Overview
 
-Implements the Dialogue System — the game's primary mechanic. `DialogueManager` runs a custom, JSON-driven conversation engine as an 8-state machine (`IDLE → EVALUATING → NARRATING → AWAITING_CHOICE → APPLYING_EFFECT → TRANSITIONING → RESOLVING_S3 → EXITING`). It owns `DialogueMemory`, the persistent record of every NPC's trust, flags, session results and the world_state writes a conversation causes. Choices are gated by a two-class lock model (permanently-excluded vs. temporarily-locked), where locked choices render greyed with a reason. Trust is the mechanism behind most downstream reactions: the Reputation System (revised 2026-10-22) reads `DialogueMemory.get_trust` and the `trust_changed` signal, and Show Outcome reads trust and world_state flags, so this epic's read/signal surface is a hard dependency for both.
+Implements the Dialogue System — the game's primary mechanic. `DialogueManager` runs a custom, JSON-driven conversation engine as an 8-state machine (`IDLE → EVALUATING → NARRATING → AWAITING_CHOICE → APPLYING_EFFECT → TRANSITIONING → RESOLVING_S3 → EXITING`). It owns `DialogueMemory`, the persistent record of every NPC's trust, flags, session results and the world_state writes a conversation causes. Choices are gated by a two-class lock model — flag-keyed Path-Exclusive Locks and trust-keyed Threshold Locks (gated on `trust_stored`) — and a choice whose lock is unmet is simply not rendered. Trust is the mechanism behind most downstream reactions: the Reputation System (revised 2026-10-22) reads `DialogueMemory.get_trust` and the `trust_changed` signal, and Show Outcome reads trust and world_state flags, so this epic's read/signal surface is a hard dependency for both.
 
 ## Governing ADRs
 
 | ADR | Decision Summary | Engine Risk |
 |-----|-----------------|-------------|
-| ADR-0001: Dialogue System Implementation | Custom GDScript + JSON content (no third-party plugin); `DialogueManager` Autoload with the 8-state machine; `LockCondition.evaluate()` returns a typed `LockResult`; `npc_consistency` noise computed once per session and cached | HIGH |
+| ADR-0001: Dialogue System Implementation | Custom GDScript + JSON content (no third-party plugin); `DialogueManager` Autoload with the 8-state machine; `LockCondition.evaluate()` returns a typed `LockResult` and gates on `trust_stored`; `npc_consistency` noise computed once per session and cached | HIGH |
 | ADR-0002: Save/Load System | `"dialogue_memory"` serializer registered in `_ready()`; `clamp_rotation_indices()` participates in the EC-SAVE-10 post-load sequence | MEDIUM |
 | ADR-0003: Scene/Act System | All world_state reads/writes go through the `SceneActManager` public API (flag-key composition rules apply) | LOW |
 
@@ -24,7 +24,7 @@ Implements the Dialogue System — the game's primary mechanic. `DialogueManager
 |-------|-------------|--------------|
 | TR-DLG-001 | `DialogueSession` resource type — authored content, not hardcoded arrays | ADR-0001 ✅ |
 | TR-DLG-002 | `DialogueMemory` persistent Dictionary (NPC state, flags, world_state, session results) | ADR-0001 ✅ |
-| TR-DLG-003 | PEL choices not rendered; TL choices rendered greyed with `lock_reason` | ADR-0001 ✅ |
+| TR-DLG-003 | PEL and TL choices are both not rendered while unmet (no `lock_reason`); gating uses `trust_stored` | ADR-0001 ✅ |
 | TR-DLG-004 | 8-state `DialogueManager` state machine | ADR-0001 ✅ |
 | TR-DLG-005 | `npc_consistency` noise computed at session entry and cached for the session | ADR-0001 ✅ |
 | TR-DLG-006 | Lock condition types: `flag_required`, `flag_forbidden`, `stat_threshold`, `composite` | ADR-0001 ✅ |
@@ -60,15 +60,18 @@ All 7 requirements are covered by an Accepted ADR. No untraced requirements.
 
 **Not covered here (Presentation layer):** GDD ACs 47–64 (panel layout, input handling), 71–75 (portrait cross-fade, choice rendering), 76–95 (audio) belong to the future Dialogue Screen epic (ADR-0009).
 
-## Open Amendments (decision 2026-10-22: GDD wins over ADR-0001)
+## Amendments (decision 2026-10-22: GDD wins over ADR-0001)
 
-The stories follow the Approved GDD where it disagrees with the older ADR text. These documents still need a short amendment pass:
-- **TL choices are invisible**, with no `lock_reason` (GDD Rule 2.3) — ADR-0001 (DialogueScreen branching, JSON `visible` / `lock_reason`), `TR-DLG-003`, the control manifest and this epic's Overview still describe greyed buttons.
-- **Gating uses `trust_stored`** (GDD Formula 3, AC 30); `trust_effective` is portrait-only — ADR-0001 constraint and validation criteria say otherwise.
-- **`has_flag` takes one dot-notation key**; GDD 7.1 and ADR-0001 describe a two-argument form. `DialogueMemory` must not expose `get_world_state()` (GDD 7.4).
-- **Rotation indices are per band** (NPC/Character GDD) vs. one index in GDD Formula 6.
-- Code lives in `src/dialogue/` (ADR-0001) while Foundation code is in `src/core/`; confirm the convention when amending.
-- GDD gap to record: release behaviour for beats with 5+ choices is unspecified (Story 008 assumes "show first 4, log").
+**Resolved 2026-10-22** — ADR-0001 (Amendment History), `TR-DLG-003` / `TR-DLG-006` in `tr-registry.yaml`, the control manifest and this epic's Overview now agree with the Approved GDD:
+- TL choices are invisible (no greyed button, no `lock_reason`); PEL and TL are rendered identically.
+- Gating uses `trust_stored`; `trust_effective` is portrait-only.
+- `DialogueMemory` does not own `world_state`; world flags use the `SceneActManager` single-key API.
+
+**Still open (GDD text, not ADRs):**
+- GDD 7.1 still describes the two-argument `has_flag(event, entity)`; the implemented API takes one dot-notation key.
+- Rotation indices are per band (NPC/Character GDD) vs. one `interstitial_rotation_index` in GDD Formula 6.
+- Release behaviour for beats with 5+ choices is unspecified (Story 008 assumes "show first 4, log").
+- Folder convention: ADR-0001 keeps dialogue code in `src/dialogue/` (Foundation code is in `src/core/`); confirmed as intentional per the ADR.
 
 ## Prerequisites
 

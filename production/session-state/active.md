@@ -314,3 +314,7 @@ Report: `production/gate-checks/2026-05-29-technical-setup-to-pre-production-PAS
 - UI/visual/audio Dialogue ACs 47–95 and Location travel-screen ACs deliberately not in these stories — need Presentation (Dialogue Screen / UI) epics.
 - Sequencing: `scene-act-system` Story-002 (transition handshake) gates Location 003/005. Suggested start: scene-act Story-002, Dialogue 001–003, Location 001–002.
 - Uncommitted: 15 story files + EPIC/index edits. Next: amendment pass for ADR/manifest/epics (optional), then UX specs + entity inventory (gate punch list item 4), then /sprint-plan new.
+
+## Session Extract — ADR amendment pass 2026-10-22
+- Amended (uncommitted): ADR-0001 (Amendment History; TL invisible, trust_stored gating, no get_world_state/lock_reason, condition type table, 4.7/GdUnit4, Alternative A re-worded — decision unchanged), ADR-0006 (Amendment History; SceneContainer swap, GameScene.on_scene_loaded, no change_scene_to_file), tr-registry TR-DLG-003/006 text, control-manifest Dialogue lock/gating rules + nathanhoad rationale, both epics' amendment sections.
+- Still open (GDD text, not ADRs): dialogue-system.md 7.1 two-arg has_flag, Formula 6 rotation index per band, 5+ choices release behaviour; location-navigation.md Rule 6 step 5 / act_boundary_entered / two-arg has_flag / current_location_id table / duplicate AC-L8.

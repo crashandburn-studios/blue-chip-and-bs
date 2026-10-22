@@ -6,6 +6,10 @@ Accepted
 ## Date
 2026-05-25
 
+## Amendment History
+
+- **2026-10-22 — aligned with ADR-0009 and the implemented `SceneActManager`.** The scene swap is performed by `GameCoordinator` inside `SceneContainer` (`load()` + `instantiate()` + `add_child()`), never `change_scene_to_file()`; `on_scene_loaded()` is called from `GameScene._ready()` (ADR-0009), not by `GameCoordinator`. `SceneActManager.request_transition(location_id: String)` resolves the scene path from `SceneDefinition`. The act-change signal is `act_advanced(old_act, new_act)`. Decision unchanged.
+
 ## Engine Compatibility
 
 | Field | Value |
@@ -195,7 +199,7 @@ ADR-0003 `SceneActManager` requires these additions (additive — no existing be
 # New private state (SceneActManager internal)
 var _pending_location_id: StringName = &""
 
-# New public methods — called by GameCoordinator only
+# New public methods — on_scene_loaded() is called from GameScene._ready() (ADR-0009)
 func on_scene_loaded() -> void
     # emits scene_transition_complete(_pending_location_id)
     # clears _pending_location_id
@@ -226,9 +230,8 @@ LocationManager.travel_to(destination_id: StringName)
        ├─ _pending_location_id = destination_id
        └─ emit scene_transition_requested(scene_path) → GameCoordinator
             ├─ await SaveSystem.save_game()
-            ├─ await get_tree().change_scene_to_file(scene_path)
-            ├─ await get_tree().process_frame   ← scene _ready() propagates
-            └─ SceneActManager.on_scene_loaded()
+            ├─ swap the SceneContainer child (load + instantiate + add_child; queue_free the old scene)
+            └─ the new scene extends GameScene, whose _ready() calls SceneActManager.on_scene_loaded()
                  └─ emit scene_transition_complete(_pending_location_id)
                       └─ LocationManager._on_scene_transition_complete(location_id)
                            ├─ _current_location_id = location_id
@@ -276,7 +279,7 @@ LocationManager.travel_to(destination_id: StringName)
 - **`DirAccess.get_files_at()` in exported builds**: Verify this returns `.tres` files when the project is exported (not just in the editor). Export packs `res://` paths — should work. Flag for verification before content authoring begins. (MEDIUM risk)
 - **`@export var location_id: StringName` Inspector display**: StringName exports should show as string text fields in 4.7 Inspector. Verify before authoring begins. (LOW risk)
 - **`suppress_nameplate_on_return` session tracking**: Requires a `_visited_this_session: Dictionary[StringName, bool] = {}` cleared on game load (not persisted). Must not be confused with `"location.visited."` world_state flag (permanent). Implement as a private reset in `_deserialize()`.
-- **ADR-0003 `on_scene_loaded()` timing**: GameCoordinator must `await get_tree().process_frame` after `change_scene_to_file()` before calling `on_scene_loaded()` — ensures the new scene's `_ready()` tree has fully propagated before `location_arrived` fires.
+- **ADR-0003 `on_scene_loaded()` timing**: `GameScene._ready()` calls `on_scene_loaded()`, so `location_arrived` fires only after the new scene's own `_ready()` has run (ADR-0009). Every game scene must extend `GameScene`.
 - **`_make_loc_key()` convention mirrors ADR-0003 `_make_key()`**: Both use the same dot-notation format. If ADR-0003's key format changes, `_make_loc_key()` must be updated. Mitigated by documentation in this ADR.
 - **`get_location() -> LocationDefinition` nullable return (engine specialist WARN)**: GDScript's static type checker may warn when `get_location()` returns `null` since the declared return type is non-nullable `LocationDefinition`. Document in implementation that the return is intentionally nullable; callers must null-check. If the type checker treats this as an error, use `-> Variant` or add `@warning_ignore` annotation.
 - **`_deserialize()` save data type safety (engine specialist WARN)**: `StringName(data.get("current_location_id", String(LOFT_ID)))` should be `StringName(String(data.get("current_location_id", String(LOFT_ID))))` — the explicit `String()` intermediate cast defends against corrupted save data where `current_location_id` is a non-string Variant (e.g., JSON number coercion). Without it, `StringName(0)` produces `&"0"` which silently fails to match any registry entry.

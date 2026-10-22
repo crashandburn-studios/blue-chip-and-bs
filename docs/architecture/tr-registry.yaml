@@ -50,7 +50,7 @@ requirements:
   - id: TR-DLG-003
     system: dialogue
     gdd: design/gdd/dialogue-system.md
-    requirement: "PEL choices not rendered; TL choices rendered greyed with lock_reason"
+    requirement: "PEL and TL choices are both not rendered while unmet (no lock_reason); gating uses trust_stored — amended 2026-10-22 to match GDD Rules 2.2/2.3 and Formula 3"
     covered_by: ADR-0001
     created: 2026-05-25
     status: active
@@ -71,7 +71,7 @@ requirements:
   - id: TR-DLG-006
     system: dialogue
     gdd: design/gdd/dialogue-system.md
-    requirement: "Lock condition types: flag_required, flag_forbidden, stat_threshold, composite"
+    requirement: "Lock condition types: flag / world_flag (set or not set), trust / prior_trust threshold, prior_outcome, composite — amended 2026-10-22 to the ADR-0001 type table"
     covered_by: ADR-0001
     created: 2026-05-25
     status: active
