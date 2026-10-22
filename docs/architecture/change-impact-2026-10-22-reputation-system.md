@@ -37,9 +37,9 @@ No ADR was superseded.
 ### New ADR
 - **ADR-0010 Reputation System architecture** (`/architecture-decision`): class placement (autoload order — after `DialogueManager`), serializer registration, weights-file loading (`assets/data/reputation/npc_weights.json`), injected-dependency seam for tests (`trust_reader`, `met_checker`, `weights`, flag-writer, `act_provider`), recompute re-entrancy guard.
 
-### Derived documents that are now stale
-- `docs/architecture/architecture.md`: Show Outcome "Consumes" row (~l.182), the stubs note (~l.592), the Autoload Load Order list (~l.74), and a new ReputationSystem module section.
-- `docs/architecture/control-manifest.md`: EC-SAVE-10 rule (l.31) and the Economy/Reputation stub rule (l.152). Regenerate with `/create-control-manifest` after ADR-0010 (new Manifest Version).
+### Derived documents
+- ✅ `docs/architecture/architecture.md` (v3, updated 2026-10-22): layer map and rationale, Autoload #8, ReputationSystem module section, GameCoordinator and Show Outcome rows, dependency diagram, init order, 5-step load path, API boundary block, ADR audit / required-ADR rows, OQ-6 and OQ-7.
+- ✅ `docs/architecture/control-manifest.md` (Manifest Version 2026-10-22): Accepted-ADR amendments applied (EC-SAVE-10 step 5, stub rule now Economy-only, `show_resolved` ordering rule). ADR-0010's rules sit in a **Provisional** block under Core Layer, because the ADR is still Proposed. Targeted edit, not a full re-extraction; do a full `/create-control-manifest update` once ADR-0010 is Accepted.
 - `docs/architecture/tr-registry.yaml`: no Reputation requirements are registered; add them via `/architecture-review`.
 - `GameCoordinator` story/code (`src/core/game_coordinator.gd`): wiring for the four triggers and the act checkpoint; a fifth EC-SAVE-10 step stub in `_on_load_completed()`.
 

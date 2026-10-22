@@ -2,11 +2,11 @@
 
 ## Document Status
 
-- **Version**: 2 (post-architecture-review-2026-05-26)
-- **Last Updated**: 2026-05-26
-- **Engine**: Godot 4.7 (target, ~June 2026 release)
-- **GDDs Covered**: Dialogue, Artwork, NPC/Character, Scene/Act, Location/Navigation, Loft/Wall, Show Outcome, Save/Load, UI System (all 9 MVP GDDs)
-- **ADRs Referenced**: ADR-0001 (Dialogue), ADR-0002 (Save/Load), ADR-0003 (Scene/Act), ADR-0004 (NPC/Character), ADR-0005 (Artwork), ADR-0006 (Location/Navigation), ADR-0007 (Loft/Wall), ADR-0008 (Show Outcome), ADR-0009 (UI System) — all Accepted
+- **Version**: 3 (post-architecture-review-2026-05-26; ReputationSystem / ADR-0010 added 2026-10-22 — not yet re-reviewed)
+- **Last Updated**: 2026-10-22
+- **Engine**: Godot 4.7 (final)
+- **GDDs Covered**: Dialogue, Artwork, NPC/Character, Scene/Act, Location/Navigation, Loft/Wall, Show Outcome, Save/Load, UI System (all 9 MVP GDDs) + Reputation System (Vertical Slice tier; revised 2026-10-21, In Review)
+- **ADRs Referenced**: ADR-0001 (Dialogue), ADR-0002 (Save/Load), ADR-0003 (Scene/Act), ADR-0004 (NPC/Character), ADR-0005 (Artwork), ADR-0006 (Location/Navigation), ADR-0007 (Loft/Wall), ADR-0008 (Show Outcome), ADR-0009 (UI System) — all Accepted; ADR-0010 (Reputation System) — Proposed
 - **Technical Director Sign-Off**: 2026-05-24 — APPROVED WITH CONDITIONS; all three conditions resolved by 2026-05-26:
   - ✅ Condition 1: ADR-0003, ADR-0004, ADR-0005 written and Accepted
   - ✅ Condition 2: ADR-0001 + ADR-0002 engine version stamp updated to 4.7
@@ -43,6 +43,7 @@
 │  CORE LAYER                                                │
 │  Dialogue System                                           │
 │  Location / Navigation System                              │
+│  Reputation System            (derived standing, VS)       │
 ├────────────────────────────────────────────────────────────┤
 │  FOUNDATION LAYER                                          │
 │  Scene / Act System          (world_state owner)           │
@@ -67,6 +68,7 @@
 | GameCoordinator | Foundation | Root scene node; mediates all Autoload signal connections |
 | Dialogue System | Core | Depends on NPC/Character (IDs), Save/Load (DialogueMemory) |
 | Location / Navigation | Core | Depends on Scene/Act (transitions), NPC/Character (availability) |
+| Reputation System | Core (Vertical Slice tier) | Derived value: reads Dialogue trust, writes only its own `reputation.tier.*` flags; no system writes it. Same-layer one-way read of Dialogue, matching `systems-index.md` (ADR-0010) |
 | Loft / Wall Arrangement | Feature | Depends on Artwork (ownership), NPC/Character (loft reactions) |
 | Show Outcome System | Feature | Depends on Dialogue (world_state, trust), Loft/Wall (WallSnapshot), Scene/Act |
 | UI System | Presentation | Surfaces all systems; consumes from every layer |
@@ -82,6 +84,7 @@
 5. `LocationManager` — registers `location_manager` serializer
 6. `ShowOutcomeManager` — registers `show_outcome` + `show_interest_state` serializers (two keys)
 7. `WallArrangementManager` — registers `wall_arrangement` serializer (slot layout)
+8. `ReputationSystem` — registers `reputation` serializer (history, last tier, checkpoint); receives ALL its dependencies from `GameCoordinator.configure(...)` after NpcSystem discovery — it does not touch `NpcSystem` in `_ready()` (ADR-0010; Vertical Slice tier)
 
 **NpcSystem** and **GameCoordinator** are scene nodes in the root game scene (not Autoloads). NpcSystem registers the `npc_state` serializer in its `_ready()`, which runs after all Autoloads are ready and after GameCoordinator has connected signals.
 
@@ -135,7 +138,7 @@
 |---|---|
 | **Owns** | Signal connection wiring between all Autoloads and UIManager; show-active guard logic; `_pending_scene_path: String`; two-condition transition gate (`_blot_mid_hold_reached`, `_save_complete_for_transition`); `_scene_container: Node` reference; UIManager persistent reference |
 | **Exposes** | `game_initialized(is_new_game: bool)` signal; `set_settings_paused(paused: bool)` (wraps `get_tree().paused`); transition coordination via signal handlers (`_on_transition_requested`, `_on_blot_mid_hold`, `_on_save_completed`, `_on_save_failed`, `_on_scene_transition_complete`) |
-| **Consumes** | SaveSystem (`save_completed`, `save_failed`), SceneActManager (`scene_transition_requested`, `scene_transition_complete`), DialogueManager (`session_completed`), ShowOutcomeManager (`act_show_completed`), WallArrangementManager (`arrangement_changed`), UIManager (`blot_mid_hold`) |
+| **Consumes** | SaveSystem (`save_completed`, `save_failed`), SceneActManager (`scene_transition_requested`, `scene_transition_complete`), DialogueManager (`session_completed`), ShowOutcomeManager (`act_show_completed`), WallArrangementManager (`arrangement_changed`), UIManager (`blot_mid_hold`). **Reputation wiring (ADR-0010)**: calls `ReputationSystem.configure(...)` after NpcSystem discovery; handler methods (never `Callable.bind()`) map `DialogueManager.trust_changed` → `mark_dirty()`, `session_completed` → `recompute(&"session")` (before `save_game()`), `ShowOutcomeManager.show_resolved` → `recompute(&"show")` (before `act_show_completed()`), `game_initialized(true)` → `recompute(&"init")`, act advance → `set_act_checkpoint()`, and `load_completed` → `recompute(&"load")` as EC-SAVE-10 step 5 |
 | **Engine APIs** | `load(path).instantiate() + add_child()` (SceneContainer pattern — `change_scene_to_file()` is NOT used; would destroy main.tscn including GameCoordinator and UIManager); `queue_free()` on previous scene; `CONNECT_ONE_SHOT` flag for one-time lambda connections |
 
 ---
@@ -160,6 +163,15 @@
 | **Consumes** | SceneActManager (availability checks via `has_flag`, `get_current_act`, `request_transition`; listens to `scene_transition_complete` / `scene_transition_failed`); NpcSystem (`get_characters_at_location` for travel card NPC hints) |
 | **Engine APIs** | `Resource` (LocationDefinition extends Resource, authored as `.tres`), `DirAccess.get_files_at()` for catalog scan (export preset must include `assets/data/locations/*.tres`) |
 
+#### ReputationSystem (Autoload #8 — Vertical Slice tier; ADR-0010, Proposed)
+
+| | |
+|---|---|
+| **Owns** | `_weights: Dictionary[String, float]` (from `assets/data/reputation/npc_weights.json`); cached `_score: float` (never exposed, never saved); `_tier: StringName`; `_checkpoint_score`; `_history: Array[ReputationEntry]` (persisted); `_dirty`, `_recomputing`, `_configured` flags; the `reputation.tier.*` world_state flag family (exactly one present) |
+| **Exposes** | `configure(trust_reader, met_checker, id_validator, act_provider, flag_setter, flag_clearer, weights_override)` (idempotent), `mark_dirty()`, `recompute(reason: StringName)`, `set_act_checkpoint()`, `get_reputation_tier() -> StringName` (`dismissed` / `unknown` / `respected` / `renowned`), `get_reputation_trend() -> StringName` (`rising` / `steady` / `falling`). No method returns the raw score |
+| **Consumes** | Nothing directly: every dependency is an injected `Callable` bound by GameCoordinator — `DialogueMemory.get_trust`, `SceneActManager.has_flag("npc.introduced.<id>")`, `get_current_act()`, `set_flag` / `clear_flag`, `NpcSystem.is_valid_npc_id` (used once, inside `configure()`); SaveSystem (registers the `reputation` serializer in `_ready()`) |
+| **Engine APIs** | `JSON.parse_string()` + `FileAccess` (weights file; all JSON numbers parse as float), `Callable.call()` / `is_valid()`, `RefCounted` (`ReputationEntry`), `roundi()` for integer-milli tier comparison. No `class_name` (Autoload name constraint). Export preset must include `assets/data/reputation/*.json` |
+
 ---
 
 ### Feature Layer
@@ -179,7 +191,7 @@
 |---|---|
 | **Owns** | `_show_state: ShowState` (INACTIVE, HOSTING, RESOLVING, COMPLETED); active `ShowDefinition`; `_fired_once_reactions: Dictionary[StringName, bool]` (persisted); `_last_show_artwork_ids: Dictionary[StringName, int]` (persisted); `_last_show_had_controversy: bool` (defaults true — one free safe show per GDD Rule 12); `_show_hosted_this_act: bool`; `_show_interest_metadata: Dictionary[String, Dictionary]` (per-flag `created_act` for expiry cleanup) |
 | **Exposes** | `can_host_show() -> bool`, `is_hosted_this_act() -> bool`, `get_invite_list() -> Array[StringName]`, `begin_show()` (INACTIVE → HOSTING), `get_show_state() -> ShowState`, `set_show_interest(npc_id, artwork_id, snapshot_market_value)`, `clear_show_interest(npc_id, artwork_id)`; signals: `show_night_started(show_type_id, ambient_state)`, `featured_beat_started(npc_id, dialogue_session_id)`, `show_resolved(outcome_quality, show_type_id)` |
-| **Consumes** | WallArrangementManager (`build_snapshot()`); SceneActManager (reads world_state, calls `act_show_completed()` after resolution, `get_current_act`, `has_flag`, `set_flag`); ArtworkCatalog (curse state, artwork metadata, `mark_artwork_sold()` for SOLD transitions); NpcSystem (`get_character(npc_id).show_reactions`, `.trust_band_barks`, `.decline_trust_threshold`); LocationManager (`current_location_id` for `can_host_show()` loft precondition); EconomySystem stub (`add_cash`, `deduct_cash`, `apply_show_multiplier`); ReputationSystem stub (`add_reputation_delta`) |
+| **Consumes** | WallArrangementManager (`build_snapshot()`); SceneActManager (reads world_state, calls `act_show_completed()` after resolution, `get_current_act`, `has_flag`, `set_flag`); ArtworkCatalog (curse state, artwork metadata, `mark_artwork_sold()` for SOLD transitions); NpcSystem (`get_character(npc_id).show_reactions`, `.trust_band_barks`, `.decline_trust_threshold`); LocationManager (`current_location_id` for `can_host_show()` loft precondition); EconomySystem stub (`add_cash`, `deduct_cash`, `apply_show_multiplier`); DialogueMemory (`set_trust` — the only way a show moves reputation). **No ReputationSystem interface** (stub and `add_reputation_delta` removed 2026-10-22, ADR-0008/0010): `show_resolved` must be emitted after the last show-night `set_trust` and before `act_show_completed()` so GameCoordinator's `recompute(&"show")` runs first |
 | **Engine APIs** | `Resource` (ShowDefinition, WalkInEntry, ShowCrasherEntry — authored as `.tres`), `RefCounted` (ShowReaction, ShowReactionCondition, TrustBandBark, ShowResult — JSON-loaded inside CharacterDefinition or ephemeral), `roundi()` (4.4+) for SO-S5 tier classification, `clampi()` for boundary clamps |
 
 ---
@@ -212,6 +224,9 @@ FOUNDATION
 CORE
   DialogueManager ←── NpcSystem, SceneActManager, SaveSystem
   LocationManager ←── SceneActManager, NpcSystem
+  ReputationSystem ←── (all dependencies injected by GameCoordinator:
+                         DialogueMemory trust, SceneActManager flags/act, NpcSystem id check);
+                         SaveSystem serializer
     ↑
 FEATURE
   WallArrangementManager ←── ArtworkCatalog, NpcSystem, SceneActManager
@@ -303,11 +318,12 @@ Game start → SaveSystem.load_game()
   → JSON.parse_string() → version check
   → deserialize each key → systems restore runtime state
   → load_completed.emit()
-  → GameCoordinator._on_load_completed() — 4-step cleanup (EC-SAVE-10):
+  → GameCoordinator._on_load_completed() — 5-step cleanup (EC-SAVE-10):
       1. SceneActManager.cleanup_expired_show_flags()
       2. WallArrangementManager.validate_slot_ids()
       3. DialogueManager.clamp_rotation_indices()
       4. WallArrangementManager.clear_sold_artwork_flags()
+      5. ReputationSystem.recompute(&"load")   [after Dialogue/NPC restore; score is derived, not saved]
   → systems transition to IDLE
 ```
 
@@ -325,14 +341,17 @@ Game start → SaveSystem.load_game()
    LocationManager     → registers "location_manager" serializer
    ShowOutcomeManager  → registers "show_outcome" + "show_interest_state" serializers
    WallArrangementManager → registers "wall_arrangement" serializer
+   ReputationSystem    → registers "reputation" serializer; inert until configure() [Vertical Slice]
 
 2. Root game scene:
    GameCoordinator     → wires all save triggers and cleanup connections
    NpcSystem           → loads character JSON; registers "npc_state" serializer
+   GameCoordinator     → discovers NpcSystem, then ReputationSystem.configure(...)
+                         (loads + validates npc_weights.json; idempotent)
 
 3. GameCoordinator fires game_initialized(is_new_game: bool):
-   new game path  → SaveSystem.save_game() [initial save before first input]
-   load path      → SaveSystem.load_game() → deserialization + cleanup
+   new game path  → ReputationSystem.recompute(&"init") → SaveSystem.save_game() [initial save before first input]
+   load path      → SaveSystem.load_game() → deserialization + cleanup (5 steps)
 
 4. First scene renders; UISystem connects its signal listeners
 ```
@@ -502,6 +521,31 @@ signal featured_beat_started(npc_id: StringName, dialogue_session_id: StringName
 signal show_resolved(outcome_quality: StringName, show_type_id: StringName)
 # Invariant: show_resolved fires exactly once per show, after ALL state writes complete.
 # Invariant: SceneActManager.act_show_completed() is called via the resolve pipeline.
+# Invariant (ADR-0010): show_resolved is emitted after the LAST show-night DialogueMemory.set_trust call
+#   and BEFORE SceneActManager.act_show_completed(); GameCoordinator's recompute(&"show") listens to it.
+# Invariant: ShowOutcomeManager has NO ReputationSystem interface (stub + add_reputation_delta removed).
+```
+
+### ReputationSystem → readers (Vertical Slice tier; ADR-0010)
+
+```gdscript
+# Read surface — the ONLY way to observe reputation. No method returns the raw score.
+ReputationSystem.get_reputation_tier() -> StringName     # &"dismissed" | &"unknown" | &"respected" | &"renowned"
+ReputationSystem.get_reputation_trend() -> StringName    # &"rising" | &"steady" | &"falling"
+# World_state flags (readable via SceneActManager.has_flag): reputation.tier.dismissed | .unknown | .respected | .renowned
+#   exactly one present; set via set_flag, removed via clear_flag, NEVER set to false (has_flag is presence-based).
+
+# Mutators — called by GameCoordinator ONLY (handler methods, never Callable.bind())
+ReputationSystem.configure(trust_reader, met_checker, id_validator, act_provider,
+        flag_setter, flag_clearer, weights_override: Dictionary[String, float] = {}) -> void   # idempotent
+ReputationSystem.mark_dirty() -> void                    # DialogueManager.trust_changed
+ReputationSystem.recompute(reason: StringName) -> void   # &"session" (skipped when clean) | &"show" | &"load" | &"init" | &"trust_event"
+ReputationSystem.set_act_checkpoint() -> void            # act-advance signal; after the show recompute
+
+# Invariants:
+#   recompute() before configure() is a push_error + no-op; a nested recompute() is dropped (wrapper/impl guard).
+#   Persisted under serializer key "reputation": history, last_tier, checkpoint_score. The score is recomputed after load.
+#   JSON numbers read back as float — deserializers accept TYPE_INT and TYPE_FLOAT.
 ```
 
 ### UIManager → all systems (read-only — driven by signals)
@@ -537,21 +581,22 @@ signal state_changed(new_state: UIManager.UIState)
 
 ## ADR Audit
 
-### Quality Check (all 9 ADRs Accepted as of 2026-05-26)
+### Quality Check (ADR-0001–0009 Accepted as of 2026-05-26; ADR-0010 Proposed 2026-10-22, not yet reviewed)
 
 | ADR | Engine Compat | Version Stamped | GDD Linkage | Conflicts | Valid for 4.7 |
 |---|---|---|---|---|---|
 | ADR-0001: Dialogue System | ✅ | 4.7 | ✅ (7 GDD requirements mapped) | None | ✅ |
-| ADR-0002: Save/Load System | ✅ | 4.7 | ✅ (10 GDD requirements mapped + 8 serializer keys) | None | ✅ |
+| ADR-0002: Save/Load System | ✅ | 4.7 | ✅ (10 GDD requirements mapped + 9 serializer keys; `reputation` key + EC-SAVE-10 step 5 added 2026-10-22) | None | ✅ |
 | ADR-0003: Scene/Act System | ✅ | 4.7 | ✅ (9 GDD requirements mapped; 5 additive APIs for ADR-0006/0009 added 2026-05-25) | None | ✅ |
 | ADR-0004: NPC/Character System | ✅ | 4.7 | ✅ (10 GDD requirements mapped) | None | ✅ |
 | ADR-0005: Artwork System | ✅ | 4.7 | ✅ (10 GDD requirements mapped; `mark_artwork_sold` + typed `arrangement_clue` added 2026-05-26) | None | ✅ |
 | ADR-0006: Location/Navigation System | ✅ | 4.7 | ✅ (11 GDD requirements mapped) | None | ✅ |
 | ADR-0007: Loft/Wall Arrangement System | ✅ | 4.7 | ✅ (14 GDD requirements mapped; method name reconciled 2026-05-26) | None | ✅ |
-| ADR-0008: Show Outcome System | ✅ | 4.7 | ✅ (22 GDD requirements mapped; ADR-0007 dependency reconciled 2026-05-26) | None | ✅ |
-| ADR-0009: UI System Architecture | ✅ | 4.7 | ✅ (12 GDD requirements mapped; SceneContainer pattern adopted 2026-05-26) | None | ✅ |
+| ADR-0008: Show Outcome System | ✅ | 4.7 | ✅ (22 GDD requirements mapped; ADR-0007 dependency reconciled 2026-05-26; Reputation stub removed + `show_resolved` ordering contract added 2026-10-22) | None | ✅ |
+| ADR-0009: UI System Architecture | ✅ | 4.7 | ✅ (12 GDD requirements mapped; SceneContainer pattern adopted 2026-05-26; Reputation wiring added 2026-10-22) | None | ✅ |
+| ADR-0010: Reputation System | ✅ (Core/Scripting, MEDIUM risk) | 4.7 | ✅ (11 rows mapped in ADR; **no TR-IDs registered yet**) | None known — registered `dialogue_trust_changed` contract reconciled via `mark_dirty()` | ⏳ Proposed; engine-specialist reviewed 2026-10-22, awaiting independent `/architecture-review` |
 
-**Circular dependency check**: No cycles. Topological order is 0001 → 0002 → 0003 → (0004 ‖ 0005) → 0006 → (0007 ‖ 0008) → 0009. Confirmed by `/architecture-review consistency` runs on 2026-05-25 and 2026-05-26.
+**Circular dependency check**: No cycles. Topological order is 0001 → 0002 → 0003 → (0004 ‖ 0005) → 0006 → (0007 ‖ 0008) → 0009. Confirmed by `/architecture-review consistency` runs on 2026-05-25 and 2026-05-26. ADR-0010 depends on 0001/0002/0003/0004/0009 and nothing depends on it, so it adds no cycle (not yet independently verified).
 
 ### Traceability Coverage
 
@@ -586,10 +631,11 @@ All MVP-scope ADRs are written and Accepted. See §"ADR Audit" §"Quality Check"
 | ADR-0007: Loft/Wall Arrangement System | ✅ Accepted | 2026-05-25; updated 2026-05-26 (method name) | CONFLICT-3 |
 | ADR-0008: Show Outcome System | ✅ Accepted | 2026-05-25; updated 2026-05-26 (ADR-0007 dependency) | CONFLICT-3 |
 | ADR-0009: UI System Architecture | ✅ Accepted | 2026-05-25; updated 2026-05-26 (SceneContainer pattern) | CONFLICT-5 |
+| ADR-0010: Reputation System | ⏳ Proposed | 2026-10-22 (Vertical Slice tier; pending `/architecture-review`) | — |
 
 ### Deferred (post-MVP)
 
-- **Economy System ADR** (TR-SO-007) — deferred until Economy GDD authored (Vertical Slice priority). Show Outcome ships against stubs at `src/economy/economy_system.gd` and `src/reputation/reputation_system.gd` (defined in ADR-0008 §"Provisional Stub Interfaces").
+- **Economy System ADR** (TR-SO-007) — deferred until Economy GDD authored (Vertical Slice priority). Show Outcome ships against a stub at `src/economy/economy_system.gd` (defined in ADR-0008 §"Provisional Stub Interfaces"). There is no Reputation stub: ADR-0010 removed that interface.
 
 ---
 
@@ -611,7 +657,7 @@ Derived from the game concept, GDDs, and technical preferences. These govern all
 
 ## Open Questions
 
-All MVP-blocking open questions resolved by 2026-05-26. Historical record retained below.
+All MVP-blocking open questions resolved by 2026-05-26. Historical record retained below. OQ-6 and OQ-7 were opened 2026-10-22 and are not MVP-blocking.
 
 | # | Question | Layer | Status |
 |---|---|---|---|
@@ -620,3 +666,5 @@ All MVP-blocking open questions resolved by 2026-05-26. Historical record retain
 | OQ-3 | ArtworkItem: RefCounted vs Resource? | Foundation | ✅ Resolved 2026-05-25 (ADR-0005) — RefCounted; JSON-loaded; Layer A+B immutable after load |
 | OQ-4 | NpcSystem root-scene reinit path? | Foundation | ✅ Resolved 2026-05-25 (ADR-0004) — root scene is never replaced during a session; SceneContainer pattern in ADR-0009 confirms this (only the SceneContainer child swaps, not main.tscn) |
 | OQ-5 | EC-UI-02: GameCoordinator guard against duplicate `scene_transition_requested` during save? | Foundation | ✅ Resolved 2026-05-26 (ADR-0009 §Validation Criteria) — two-condition gate (`_blot_mid_hold_reached` ∧ `_save_complete_for_transition`); duplicate `scene_transition_requested` during transition is handled by GameCoordinator pending-path override |
+| OQ-6 | `act_show_completed`: ADR-0002 connects it as a `ShowOutcomeManager` signal; ADR-0008 / ADR-0003 define it as a `SceneActManager` method (and `show_resolved` as the `ShowOutcomeManager` signal). Which is canonical for the save trigger? | Foundation | ⏳ Open (noted 2026-10-22 while amending ADR-0002 for ADR-0010; reconcile at next ADR-0002 revision) |
+| OQ-7 | Reputation tier thresholds (35 / 60 / 85) were fitted to the abandoned show-delta model; under a trust average `renowned` probably needs lowering. Simulate trust distributions before Vertical Slice content lock. | Core (Vertical Slice) | ⏳ Open (Reputation GDD OQ-REP-2) |

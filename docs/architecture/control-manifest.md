@@ -1,10 +1,11 @@
 # Control Manifest
 
 > **Engine**: Godot 4.7 (final)
-> **Last Updated**: 2026-07-06
-> **Manifest Version**: 2026-07-06
-> **ADRs Covered**: ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0009
+> **Last Updated**: 2026-10-22
+> **Manifest Version**: 2026-10-22
+> **ADRs Covered**: ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0009 (Accepted) — plus **ADR-0010 (Proposed)** in the clearly marked *Provisional* block of the Core Layer; those rules are not binding until ADR-0010 is Accepted
 > **Status**: Active — regenerate with `/create-control-manifest update` when ADRs change
+> **Change 2026-10-22**: ADR-0002/0003/0008/0009 amended for the Reputation System revision (EC-SAVE-10 step 5, `show_resolved` ordering contract, Reputation stub removed); ADR-0010 provisional rules added. Stories written against the 2026-07-06 manifest should be re-checked by `/story-readiness`.
 
 This manifest is a programmer's quick-reference extracted from all Accepted ADRs,
 technical preferences, and engine reference docs. For the reasoning behind each
@@ -19,7 +20,7 @@ rule, see the referenced ADR.
 
 ### Required Patterns
 
-- **Autoloads must be ordered exactly**: SaveSystem(1) → SceneActManager(2) → ArtworkCatalog(3) → DialogueManager(4) → LocationManager(5) → ShowOutcomeManager(6) → WallArrangementManager(7) — source: ADR-0005, ADR-0006, ADR-0007, ADR-0008
+- **Autoloads must be ordered exactly**: SaveSystem(1) → SceneActManager(2) → ArtworkCatalog(3) → DialogueManager(4) → LocationManager(5) → ShowOutcomeManager(6) → WallArrangementManager(7) → *ReputationSystem(8) — Vertical Slice tier, provisional, see ADR-0010 block* — source: ADR-0005, ADR-0006, ADR-0007, ADR-0008
 - **`SaveSystem` must use a registration-based serializer pattern**: systems call `SaveSystem.register_serializer(key, serialize_fn, deserialize_fn)` in `_ready()`; `SaveSystem` must never hold direct references to game systems — source: ADR-0002
 - **Save file must be JSON at `user://save/game.json`**, human-readable, version-controlled diff-friendly — source: ADR-0002
 - **Writes must be atomic**: write to `game.json.tmp`, then delete existing `game.json` (if present), then rename `.tmp` over it — required for Windows compatibility (`DirAccess.rename()` fails with `ERROR_ALREADY_EXISTS` on Windows if destination exists) — source: ADR-0002
@@ -28,7 +29,7 @@ rule, see the referenced ADR.
 - **Saves must occur at exactly five triggers**: NPC session exit (`session_completed`), location transition (before scene change), show resolution (`act_show_completed`), loft arrangement change (`arrangement_changed`), new-game initialization (`game_initialized(true)`) — never mid-session — source: ADR-0002
 - **`session_completed` and `arrangement_changed` save triggers must be suppressed** while `ShowOutcomeManager` is in `HOSTING` or `RESOLVING` state; defers to `act_show_completed` — source: ADR-0002
 - **Scene transitions must block on save**: sequence is `scene_transition_requested` → `save_game()` → `save_completed` → scene change; `change_scene_to_file()` (or SceneContainer swap) must not fire until `save_completed` — source: ADR-0002, ADR-0009
-- **`GameCoordinator` must perform post-load cleanup (EC-SAVE-10) in fixed order**: (1) `SceneActManager.cleanup_expired_show_flags()`, (2) `WallArrangementManager.validate_slot_ids()`, (3) `DialogueManager.clamp_rotation_indices()`, (4) `WallArrangementManager.clear_sold_artwork_flags()` — before any system transitions to IDLE — source: ADR-0002
+- **`GameCoordinator` must perform post-load cleanup (EC-SAVE-10) in fixed order**: (1) `SceneActManager.cleanup_expired_show_flags()`, (2) `WallArrangementManager.validate_slot_ids()`, (3) `DialogueManager.clamp_rotation_indices()`, (4) `WallArrangementManager.clear_sold_artwork_flags()`, (5) `ReputationSystem.recompute(&"load")` — before any system transitions to IDLE. Step 5 was added by the 2026-10-22 ADR-0002 amendment; Reputation is Vertical Slice tier, so until `ReputationSystem` exists step 5 is a `TODO(Reputation)` stub — source: ADR-0002 (amended)
 - **Duplicate `register_serializer()` key must assert in debug builds** — silent overwrite would cause data loss — source: ADR-0002
 - **`SceneActManager` must own `world_state: Dictionary[String, Variant]` exclusively** — all reads/writes go through its public API; no direct dictionary access from outside — source: ADR-0003
 - **`world_state` keys must always be `String`, never `StringName`** — composite/dot-notation keys built via `_make_key()` must always return `String` — source: ADR-0003
@@ -115,6 +116,33 @@ rule, see the referenced ADR.
 - **Location availability**: `_is_available()` ≈ 4 comparisons + ≤2 flag lookups per location; ~90 ops for 15 locations — negligible — source: ADR-0006
 - **Location load**: `DirAccess` scan + ~15 `ResourceLoader.load()` calls estimated 5–20 ms; not on critical load path — source: ADR-0006
 
+### Provisional — Reputation System (ADR-0010, **Proposed**, Vertical Slice tier)
+
+*These rules come from a Proposed ADR and are NOT binding until ADR-0010 is Accepted (stories referencing a Proposed ADR are blocked). They are listed so nothing built now contradicts them.*
+
+**Required Patterns**
+- **`ReputationSystem` is Autoload #8 with no `class_name`** (an Autoload cannot reuse its own name as `class_name`); it registers the `"reputation"` serializer in `_ready()` — source: ADR-0010
+- **All dependencies are injected by `GameCoordinator` through an idempotent `configure(trust_reader, met_checker, id_validator, act_provider, flag_setter, flag_clearer, weights_override)` using `Callable`s**, called after NpcSystem discovery and before `game_initialized`; `recompute()` before `configure()` is a `push_error` + no-op; every Callable is checked with `is_valid()` — source: ADR-0010
+- **`GameCoordinator` wires all triggers with handler methods that take the signal's full argument list**: `trust_changed` → `mark_dirty()`; `session_completed` → `recompute(&"session")` before `save_game()`; `show_resolved` → `recompute(&"show")`; `load_completed` → `recompute(&"load")` (EC-SAVE-10 step 5); `game_initialized(true)` → `recompute(&"init")`; act advance → `set_act_checkpoint()` — source: ADR-0010
+- **Only the `&"session"` reason honours the dirty flag**; `show`, `load`, `init`, `trust_event` always run — source: ADR-0010
+- **The re-entrancy guard is a wrapper around an implementation function** (GDScript has no `try/finally`); a dropped nested request sets `_dirty`; `_score` and `_tier` are assigned before any flag write — source: ADR-0010
+- **Tier flags `reputation.tier.<tier>` are plain `String` keys; set the new flag first, then `clear_flag` the old one**, so an observer never sees zero — source: ADR-0010, ADR-0003
+- **Tier classification compares integer thousandths** (`roundi(score * 1000.0)`), not raw floats — source: ADR-0010
+- **Reads use `trust_stored` via `DialogueMemory.get_trust(npc_id)`** (never `trust_effective`); "met" means the `npc.introduced.<npc_id>` flag; weights come from `assets/data/reputation/npc_weights.json`, validated once in `configure()` — source: ADR-0010
+- **Persist only `history`, `last_tier`, `checkpoint_score`** (never the score); deserialize defensively — accept `TYPE_INT` and `TYPE_FLOAT`, reject non-finite values, drop malformed entries, clamp the checkpoint — source: ADR-0010
+- **`assets/data/reputation/*.json` must be included in the export preset resource filter** — source: ADR-0010
+
+**Forbidden Approaches**
+- **Never expose the raw reputation score** (no public method, signal, UI or flag returns it); read `get_reputation_tier()`, `get_reputation_trend()` or the tier flags — source: ADR-0010
+- **Never set a world_state flag to `false` to turn it off** — `has_flag` is presence-based; use `clear_flag` — source: ADR-0010, ADR-0003
+- **Never use `Callable.bind()` to add a constant argument to a signal connection** (bound arguments are appended after the signal's own) — source: ADR-0010
+- **Never let `ReputationSystem` subscribe to other systems' signals itself**, and never recompute on every `trust_changed` — source: ADR-0010, ADR-0009
+- **Never validate data from `JSON.parse_string` with `is int` / `TYPE_INT` alone** — every JSON number parses as float — source: ADR-0010
+- **Show Outcome never writes the Reputation System** (no `add_reputation_delta`) — it influences reputation only through `DialogueMemory.set_trust` — source: ADR-0008 (amended), ADR-0010
+
+**Performance Guardrails**
+- **`recompute()`**: O(weighted NPCs ≈ 5–8) `Callable` calls, < 0.1 ms; event-driven, ~100–200 calls per playthrough, never per frame; history ~8–20 KB of the 50 KB save budget — source: ADR-0010
+
 ---
 
 ## Feature Layer Rules
@@ -149,7 +177,8 @@ rule, see the referenced ADR.
 - **`dialogue_session_id` values must be globally unique across all CharacterDefinition JSON files** (namespaced per NPC, e.g. `"marcus_act1_hostile_arrival"`) — `_fired_once_reactions` keys on this — source: ADR-0008
 - **`roundi()` tie-breaking behavior must be verified against SO-S5 boundary thresholds** before any tuning-constant change ships — source: ADR-0008
 - **`show_hosted_this_act` reset must also occur in `_deserialize_show_outcome()`**, not only via the `act_boundary_entered` signal — source: ADR-0008
-- **Economy and Reputation stub interfaces must exist before any Show Outcome story is implemented (AC-83)**: `src/economy/economy_system.gd` (`add_cash`, `deduct_cash`, `apply_show_multiplier`), `src/reputation/reputation_system.gd` (`add_reputation_delta`) — source: ADR-0008
+- **The Economy stub interface must exist before any Show Outcome story is implemented (AC-83)**: `src/economy/economy_system.gd` (`add_cash`, `deduct_cash`, `apply_show_multiplier`). There is **no Reputation stub** — `src/reputation/reputation_system.gd` and `add_reputation_delta` were removed from ADR-0008 on 2026-10-22; Show Outcome has no Reputation interface — source: ADR-0008 (amended)
+- **`ShowOutcomeManager` must emit `show_resolved` after the last show-night `DialogueMemory.set_trust` call and before it calls `SceneActManager.act_show_completed()`** — GameCoordinator's reputation recompute listens to `show_resolved` and must finish before the act advances (signals are synchronous) — source: ADR-0008 (amended 2026-10-22), ADR-0010
 - **`assets/data/loft/*.tres` and `assets/data/show/*.tres` must be included in the export preset resource filter** — source: ADR-0007, ADR-0008
 
 ### Forbidden Approaches
@@ -271,3 +300,5 @@ None found — `docs/engine-reference/godot/VERSION.md` reports the full breakin
 - No system may bypass its designated Autoload's public read/write API to touch another system's internal state directly (`world_state`, `_catalog`, `_slots`, etc.) — enforced by code review across every ADR
 - Every Autoload/system that registers a `SaveSystem` serializer must do so in `_ready()`, honoring the fixed Autoload load order — never assume ordering is safe outside the documented sequence
 - No system may surface numeric scores, reputation deltas, or financial totals directly to the player (Pillar constraint) — feedback must route through NPC dialogue/bark content only
+- Every deserializer or JSON data loader must treat JSON numbers as floats (accept `TYPE_INT` and `TYPE_FLOAT`, then convert; reject `NaN`/`INF`) — a saved `2` returns as `2.0` — source: ADR-0010 (provisional; applies to all serializers regardless)
+- `SceneActManager.has_flag(key)` is presence-based: remove flags with `clear_flag`, never `set_flag(key, false)` — source: ADR-0003, ADR-0010
