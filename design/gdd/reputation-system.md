@@ -3,6 +3,7 @@
 > **Status**: In Revision (`/design-review` 2026-10-21 → NEEDS REVISION; see `design/gdd/reviews/reputation-system-review-log.md`)
 > **Author**: user + agents
 > **Last Updated**: 2026-10-21
+> **Architecture**: ADR-0010 (Proposed)
 > **Scope Tier**: Vertical Slice (not MVP — `game-concept.md` lists reputation tracking as "placeholder reaction only" in MVP)
 > **Implements Pillar**: Pillar 1 (Everyone Has an Angle), Pillar 2 (The Loft Tells Your Story), Pillar 4 (Flow Over Friction)
 
@@ -25,13 +26,13 @@ Beneath that felt layer sits a single derived value the player never sees, touch
 1. **Derived value.** `score` is a float in [0, 100] computed by Formula R-F1 from current NPC trust. No system writes it directly. There is no `add_reputation_delta` interface: Show Outcome influences reputation only through the per-NPC trust deltas it already applies via `DialogueMemory.set_trust`.
 2. **Contributing NPCs.** Only characters listed in the authored weights file `assets/data/reputation/npc_weights.json` (`npc_id → weight`) contribute. Unlisted characters are ignored. Weights are positive floats (see Tuning Knobs); mentor-role characters are authored with higher weights. Weights are owned by this system (per `npc-character.md` §"owned elsewhere"), not stored on `CharacterDefinition`.
 3. **Per-NPC input.** If the player has met the NPC (the `npc.introduced.<npc_id>` flag is set in `world_state`), the input is `DialogueMemory.get_trust(npc_id)` — `trust_stored`, never `trust_effective`. Otherwise the input is `UNMET_TRUST`. A permanently departed NPC keeps contributing their last trust (the scene remembers them).
-4. **Recompute events.** `recompute(reason)` runs (a) after every dialogue session completes (`&"session"`), (b) after every show resolves, after Show Outcome has applied its trust deltas (`&"show"`), (c) after a save has been loaded and Dialogue/NPC state is restored (`&"load"`), and (d) when a future system that writes trust outside a session or show asks for it (`&"trust_event"`). Never per frame, never per read. `GameCoordinator` wires every trigger (ADR-0009: the single place where cross-system signals are connected); the Reputation System subscribes to no other system's signals.
+4. **Recompute events.** `recompute(reason)` runs (a) after every dialogue session completes (`&"session"`), (b) after every show resolves, after Show Outcome has applied its trust deltas (`&"show"`), (c) after a save has been loaded and Dialogue/NPC state is restored (`&"load"`), (d) when a future system that writes trust outside a session or show asks for it (`&"trust_event"`), and (e) once when a new game starts (`&"init"`). `DialogueManager.trust_changed` only *marks the score dirty* (`mark_dirty()`); a `&"session"` recompute is skipped when no trust has changed since the last recompute, while every other reason always runs. Never per frame, never per read. `GameCoordinator` wires every trigger and injects the system's dependencies through `configure(...)` (ADR-0009, ADR-0010: the single place where cross-system signals are connected); the Reputation System subscribes to no other system's signals.
 5. **Show ordering.** `recompute(&"show")` must run before the act advances, so the history entry records the act in which the show took place.
-6. **Tier flags.** Exactly one `world_state` flag is true at any time after the first recompute: `reputation.tier.dismissed`, `reputation.tier.unknown`, `reputation.tier.respected`, or `reputation.tier.renowned`. On a tier change the old flag is cleared and the new one set; if the tier is unchanged no flag is touched. Authored dialogue and show content branch on these through the existing `world_state_flag` condition — no new condition type. Flags only *add* content; nothing is ever gated off by them (Pillar 4).
+6. **Tier flags.** Exactly one `world_state` flag is true at any time after the first recompute: `reputation.tier.dismissed`, `reputation.tier.unknown`, `reputation.tier.respected`, or `reputation.tier.renowned`. On a tier change the new flag is set first and then the old one cleared, so an observer never sees zero tier flags. Flags are set with `set_flag` and removed with `clear_flag` — **never set to `false`**, because `has_flag` is presence-based. If the tier is unchanged no flag is touched (a `&"load"` or `&"init"` recompute additionally reconciles the flags). Authored dialogue and show content branch on these through the existing `world_state_flag` condition — no new condition type. Flags only *add* content; nothing is ever gated off by them (Pillar 4).
 7. **Reads.** `get_reputation_tier() -> StringName` returns a tier per Formula R-F2. `get_reputation_trend() -> StringName` returns a direction per Formula R-F3.
 8. **No raw score.** No public method returns the score. The score is materialized only inside this system, in history entries, and in the serializer.
 9. **No decay.** The score has no time component. Trust evolves in the Dialogue System under Dialogue's own rules.
-10. **History.** Every recompute appends one entry `{act: int, reason: StringName, score: float, tier_before: StringName, tier_after: StringName}`. Append-only, never pruned; at roughly 100–200 entries per playthrough this is negligible (revisit if it exceeds 500). `act` is `SceneActManager.get_current_act()` at call time.
+10. **History.** Every recompute that runs (a `&"session"` recompute skipped as clean appends nothing) appends one entry `{act: int, reason: StringName, score: float, tier_before: StringName, tier_after: StringName}`. Append-only, never pruned; at roughly 100–200 entries per playthrough this is negligible (revisit if it exceeds 500). `act` is `SceneActManager.get_current_act()` at call time.
 11. **Trend checkpoint.** On each act advance, `GameCoordinator` calls `set_act_checkpoint()`, which stores the current score as `checkpoint_score`. The trend compares the current score to that checkpoint ("how has standing moved this act"). Initial checkpoint = the first computed score.
 12. **Dialogue baseline offset — resolved: none.** The Dialogue GDD (Formula 1 note, OQ-2) left open whether Reputation offsets `npc_baseline_trust` at first encounter. This design does **not**: reputation derives from trust, so offsetting trust from reputation would create a feedback loop. Dialogue's Formula 1 stands as written.
 
@@ -43,7 +44,7 @@ This system has no state machine. It holds three cached values — `score`, the 
 
 | System | Direction | Interface |
 |---|---|---|
-| Dialogue System | Read | `DialogueMemory.get_trust(npc_id) -> int` (`trust_stored`) for each weighted, met NPC. The `session_completed` event triggers `recompute(&"session")`, wired by `GameCoordinator`. |
+| Dialogue System | Read | `DialogueMemory.get_trust(npc_id) -> int` (`trust_stored`) for each weighted, met NPC. `trust_changed` triggers `mark_dirty()` and `session_completed` triggers `recompute(&"session")`, both wired by `GameCoordinator`. |
 | NPC/Character | Read | `is_valid_npc_id(npc_id)` to validate the weights file at load. Roles are not read — weights are authored explicitly. |
 | Scene/Act | Read + Write | Reads the `npc.introduced.<npc_id>` flag and `get_current_act()`. Writes the `reputation.tier.*` flags (set/clear). The act-advance signal triggers `set_act_checkpoint()` via `GameCoordinator`. Call syntax follows the Scene/Act API; the GDD/ADR signature divergence for `set_flag` is tracked separately. |
 | Show Outcome | None (trigger only) | Show Outcome no longer calls Reputation. Shows move reputation through the trust deltas Show Outcome applies to attendees; `GameCoordinator` then triggers `recompute(&"show")`. |
@@ -72,7 +73,7 @@ The score formula is defined as:
 
 ### Formula R-F2 — Tier Classification
 
-Tiers are evaluated on the unrounded float score:
+Tiers are evaluated on the float score at 0.001 resolution (compared as integer thousandths, so float noise cannot flip a tier at an exact boundary such as 60.0):
 
 | Tier (`StringName`) | Score range | Narrative meaning |
 |---|---|---|
@@ -104,8 +105,10 @@ The thresholds are **provisional**: they were fitted to a show-delta accumulator
 - **If a weighted NPC has never been met**: contributes `UNMET_TRUST`. Meeting them replaces that with their `trust_stored`, which can move the score in either direction by `(trust − UNMET_TRUST) × s`.
 - **If a weighted NPC is permanently departed**: keeps contributing their last `trust_stored`.
 - **If an NPC not in the weights file has extreme trust (0 or 100)**: no effect on the score.
-- **If `recompute()` is called while a recompute is already running**: the nested call is dropped; no second history entry.
-- **If `recompute()` runs and nothing changed**: a history entry is still appended (it records the recompute); no flag is touched.
+- **If `recompute()` is called while a recompute is already running**: the nested call is dropped; no second history entry, and the score stays marked dirty so the next `&"session"` recompute runs.
+- **If a `&"session"` recompute fires with no trust change since the last recompute**: it is skipped (no history entry, no flag touched).
+- **If a `&"show"`, `&"load"`, `&"init"` or `&"trust_event"` recompute runs and nothing changed**: a history entry is still appended (it records the recompute); no flag is touched.
+- **If `recompute()` is called before `configure()`**: `push_error` and no state change; `get_reputation_tier()` returns `&"unknown"` with a one-time warning. Calling `configure()` again is safe — it re-reads the weights and never clears history, tier or checkpoint.
 - **If a save is loaded and the restored `world_state` holds a `reputation.tier.*` flag that disagrees with the recomputed tier**: `recompute(&"load")` clears all four tier flags and sets the correct one, so exactly one is always true.
 - **If the `"reputation"` serializer payload is missing entirely** (a save from before this system existed): history empty, `last_tier = null`, `checkpoint_score` = the first computed score; `recompute(&"load")` sets exactly one tier flag and logs the first entry.
 - **If the payload is corrupt**: history entries with missing or mistyped fields are dropped; `checkpoint_score` is clamped to [0, 100]; an unknown `last_tier` is treated as `null`.
@@ -157,7 +160,7 @@ None, by design. See Visual/Audio Requirements above.
 
 ## Acceptance Criteria
 
-**Test seam.** `ReputationSystem` is constructed with injected dependencies — a `trust_reader: Callable(npc_id) -> int`, a `met_checker: Callable(npc_id) -> bool`, a `weights: Dictionary[String, float]`, a flag-writer (the real `SceneActManager` or a test double), and an `act_provider: Callable() -> int`. Tests build instances with `.new()` and inject; no engine boot is needed.
+**Test seam** (ADR-0010). `ReputationSystem` is an Autoload, so tests build it with `.new()` and call `configure(trust_reader, met_checker, id_validator, act_provider, flag_setter, flag_clearer, weights_override)` with `Callable` doubles — `trust_reader: (npc_id) -> int`, `met_checker: (npc_id) -> bool`, `id_validator: (npc_id) -> bool`, `act_provider: () -> int`, `flag_setter` / `flag_clearer: (key: String)` — and a typed `Dictionary[String, float]` weights override. No engine boot is needed. In the criteria below, "`recompute`" means a recompute that actually runs; `&"session"` is skipped when clean.
 
 1. **GIVEN** weights `{a: 1.0, b: 1.0}` and both NPCs unmet, **WHEN** `recompute(&"load")` runs, **THEN** `score == 50.0` and the tier is `&"unknown"`.
 2. **GIVEN** weights `{a: 1.0, b: 1.0, m: 2.0}`, all met, trust `a=70, b=40, m=80`, **WHEN** `recompute` runs, **THEN** `score == 67.5` and the tier is `&"respected"`. (R-F1)
@@ -180,6 +183,11 @@ None, by design. See Visual/Audio Requirements above.
 19. **Load reconciliation**: **GIVEN** restored `world_state` has `reputation.tier.unknown` true but the recomputed tier is `respected`, **WHEN** `recompute(&"load")` runs, **THEN** only `reputation.tier.respected` is true.
 20. **API surface (automated reflection test)**: **GIVEN** the `ReputationSystem` script, **THEN** every public (non-underscore) method returns `void`, `StringName`, or `bool`, none returns `int` or `float`, and the serializer methods are underscore-prefixed.
 
+21. **Dirty skip**: **GIVEN** a recompute has just run and no `mark_dirty()` has been called since, **WHEN** `recompute(&"session")` is called, **THEN** no history entry is appended, no flag-setter / flag-clearer call is recorded, and the score is unchanged. **WHEN** `mark_dirty()` is then called and `recompute(&"session")` runs, **THEN** one entry is appended. `recompute(&"show")` with no `mark_dirty()` still appends one entry.
+22. **Configure guard and idempotence**: **GIVEN** an unconfigured instance, **WHEN** `recompute(&"init")` is called, **THEN** state is unchanged and an error is logged. **GIVEN** a configured instance with 3 history entries, **WHEN** `configure(...)` is called a second time, **THEN** the 3 entries, the tier and the checkpoint are unchanged.
+23. **JSON round trip**: **GIVEN** a history entry with `act = 2`, **WHEN** the payload goes through `JSON.stringify` → `JSON.parse_string` → `_deserialize` (where `2` returns as `2.0`), **THEN** the entry is restored with `act == 2` and re-serializes identically; a payload containing `NaN` or a non-finite checkpoint is rejected (checkpoint treated as absent).
+24. **Tier flags are removed, not falsified**: **GIVEN** a tier change from `unknown` to `respected`, **THEN** the flag-clearer was called for `reputation.tier.unknown`, the flag-setter was never called with a `false` value, and no flag-setter call for `reputation.tier.respected` occurred after the flag-clearer call (new flag set first).
+
 **Testability note**: ACs 15–17 and 19 need the Scene/Act serializer (Story-002, currently a stub) and the `GameCoordinator` post-load step for full integration coverage; unit coverage uses doubles for both.
 
 ## Open Questions
@@ -192,7 +200,8 @@ None, by design. See Visual/Audio Requirements above.
   - ✅ **Show Outcome GDD**: reputation write and "assumed interface" removed; SO-F2 retained as the result-tier driver; `ghost_show_trust_penalty` (default −5, up to 2 highest-trust invitees) added so a ghost show registers in reputation; AC-13/AC-53 respied; new AC-86; OQ-SO-3 updated.
   - ✅ **ADR-0008**: Reputation stub removed. ✅ **ADR-0002**: ninth serializer key and EC-SAVE-10 step 5. ✅ **ADR-0009**: GameCoordinator wiring. ✅ **ADR-0003**: tier-flag row.
   - ✅ **Dialogue GDD**: OQ-2 closed (no offset, Core Rule 12); wording aligned. ✅ **NPC/Character GDD**: weights ownership confirmed; OQ-4 closed (Core Rule 3). ✅ **Save/Load GDD**, **Scene/Act GDD**, **systems-index**.
-  - ⏳ **Still open**: new **ADR-0010** (class placement — autoload after `DialogueManager`, serializer, weights-file loading, test seam); `architecture.md` and `control-manifest.md` regeneration; `tr-registry.yaml` entries; `GameCoordinator` code/story wiring.
+  - ✅ **ADR-0010** (Reputation System architecture) written 2026-10-22, status Proposed: Autoload #8, `configure()` injection, `trust_changed` → `mark_dirty()`, wiring contract, serializer, weights file.
+  - ⏳ **Still open**: amend ADR-0002's handler sketch (show recompute belongs in a `show_resolved` handler) and ADR-0008 (`show_resolved` emitted before `act_show_completed()`); registry entries; `architecture.md` and `control-manifest.md` regeneration; `tr-registry.yaml` entries; `GameCoordinator` code/story wiring.
 - **OQ-REP-6**: Scope. With Show Outcome no longer calling Reputation, the MVP needs no reputation stub at all — confirm when ADR-0008 is amended.
 
 ## Design Change Log

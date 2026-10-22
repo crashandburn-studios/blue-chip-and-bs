@@ -234,6 +234,10 @@ func clear_show_interest(npc_id: StringName, artwork_id: StringName) -> void
 signal show_night_started(show_type_id: StringName, ambient_state: StringName)
 signal featured_beat_started(npc_id: StringName, dialogue_session_id: StringName)
 signal show_resolved(outcome_quality: StringName, show_type_id: StringName)
+# ORDERING CONTRACT (ADR-0010): emit show_resolved after EVERY show-night DialogueMemory.set_trust call
+# (featured beats, crashers, interstitials, ghost-show penalty) and BEFORE calling
+# SceneActManager.act_show_completed(). GameCoordinator runs ReputationSystem.recompute(&"show") from
+# this signal; signals are synchronous, so the recompute finishes before the act advances.
 ```
 
 ### Formula Functions
@@ -530,6 +534,7 @@ No existing Show Outcome code. New implementation in `src/core/`.
 - `set_show_interest()` writes both `world_state` flag AND `_show_interest_metadata` entry in the same call (dual-write contract, Rule 12)
 - `assets/data/show/*.tres` included in export preset — `ShowOutcomeManager._load_definitions()` returns non-empty result in exported build (export smoke check)
 - The Economy stub exists at `src/economy/economy_system.gd` with its three required method signatures (AC-83); no Reputation stub exists or is required
+- `show_resolved` is emitted after the last show-night `DialogueMemory.set_trust` call and before `SceneActManager.act_show_completed()` is called (ADR-0010 ordering contract; integration test = Reputation GDD AC-15)
 
 ## Related Decisions
 - ADR-0001 — DialogueManager for all show-night dialogue sessions (crasher, negotiation, ghost show call)
@@ -540,5 +545,5 @@ No existing Show Outcome code. New implementation in `src/core/`.
 - ADR-0006 — LocationManager: `current_location_id` used in `can_host_show()` precondition
 - ADR-0007 — WallArrangementManager: `build_snapshot() -> WallSnapshot`; `WallSnapshot` / `SnapshotEntry` schema defined there; correct NPC-arrival method is `evaluate_loft_reactions(npc_id)` (not `evaluate_arrangement_unlocks`) — called by NPC arrival handler, not by this system
 - ADR-0009 — UI System will consume `show_night_started`, `featured_beat_started`, `show_resolved` signals
-- ADR-0010 (pending) — Reputation System: derived from NPC trust; `GameCoordinator` calls `recompute(&"show")` after show resolution and before `act_show_completed()` advances the act
+- ADR-0010 (Proposed) — Reputation System: derived from NPC trust; `GameCoordinator` calls `recompute(&"show")` from `show_resolved`, which must be emitted before `act_show_completed()` advances the act (ordering contract in the Signals block above)
 - `design/gdd/show-outcome.md` — full system specification; **GDD sync required**: Rule 9/10/AC-27a: "Writes ownership_state: SOLD" → "Calls ArtworkCatalog.mark_artwork_sold(artwork_id)"

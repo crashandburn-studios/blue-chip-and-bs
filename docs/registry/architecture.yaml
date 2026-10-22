@@ -30,7 +30,7 @@
 #   Superseded entries:     Grep pattern="status: superseded"
 
 version: 1
-last_updated: "2026-05-25"  # updated by ADR-0009
+last_updated: "2026-10-22"  # updated by ADR-0010
 
 # ─── STATE OWNERSHIP ─────────────────────────────────────────────────────────
 # Who is the authoritative owner of each piece of shared game state.
@@ -52,6 +52,7 @@ state_ownership:
     write_access: dialogue-system-only
     referenced_by:
       - docs/architecture/adr-0001-dialogue-system-implementation.md
+      - docs/architecture/adr-0010-reputation-system.md   # reads get_trust(npc_id) via an injected Callable
     added: 2026-04-24
     revised: ""
 
@@ -64,6 +65,7 @@ state_ownership:
     referenced_by:
       - docs/architecture/adr-0001-dialogue-system-implementation.md
       - docs/architecture/adr-0003-scene-act-system.md
+      - docs/architecture/adr-0010-reputation-system.md   # writes reputation.tier.* via set_flag / clear_flag
     added: 2026-04-24
     revised: "2026-05-24 — ADR-0001 placeholder replaced by ADR-0003 (actual owner); interface updated to reflect public API"
 
@@ -193,6 +195,30 @@ state_ownership:
     revised: ""
     notes: "UIManager is NOT an Autoload — it is a persistent scene child of GameCoordinator. GameCoordinator is the root node of res://main.tscn."
 
+  - state: reputation_state
+    status: active
+    owner_system: reputation-system
+    adr: docs/architecture/adr-0010-reputation-system.md
+    interface: "ReputationSystem (Autoload #8, no class_name). Read via get_reputation_tier() -> StringName (dismissed | unknown | respected | renowned) and get_reputation_trend() -> StringName (rising | steady | falling). Mutated only by configure() / mark_dirty() / recompute(reason) / set_act_checkpoint(), all called by GameCoordinator. The raw score is never exposed."
+    write_access: reputation-system-only
+    referenced_by:
+      - docs/architecture/adr-0010-reputation-system.md
+    added: 2026-10-22
+    revised: ""
+    notes: "Score is derived from DialogueMemory trust (weighted NPCs from assets/data/reputation/npc_weights.json) and is not saved; history / last_tier / checkpoint_score persist under serializer key 'reputation'."
+
+  - state: reputation_tier_flags
+    status: active
+    owner_system: reputation-system
+    adr: docs/architecture/adr-0010-reputation-system.md
+    interface: "world_state keys reputation.tier.dismissed / .unknown / .respected / .renowned — exactly one present at a time. Written only by ReputationSystem through SceneActManager.set_flag() and removed through clear_flag(); readable by any system via has_flag(). Never set to false (has_flag is presence-based)."
+    write_access: reputation-system-only
+    referenced_by:
+      - docs/architecture/adr-0010-reputation-system.md
+    added: 2026-10-22
+    revised: ""
+    notes: "Authored dialogue and show content branch on these through the existing world_state_flag condition; no new condition type."
+
 # Example:
 #
 # state_ownership:
@@ -232,6 +258,7 @@ interfaces:
     notes: "Downstream systems must connect to this signal; they must not poll DialogueMemory directly for session completion state."
     referenced_by:
       - docs/architecture/adr-0001-dialogue-system-implementation.md
+      - docs/architecture/adr-0010-reputation-system.md   # GameCoordinator -> recompute(session)
     added: 2026-04-24
     revised: ""
 
@@ -244,11 +271,12 @@ interfaces:
       - reputation-system
     adr: docs/architecture/adr-0001-dialogue-system-implementation.md
     signal_signature: "trust_changed(npc_id: String, old_value: int, new_value: int)"
-    notes: "UI and Reputation must respond to trust changes via this signal; they must not read trust directly from DialogueMemory per-frame."
+    notes: "UI and Reputation must respond to trust changes via this signal; they must not read trust directly from DialogueMemory per-frame. (ADR-0010 clarification: Reputation consumes it through GameCoordinator -> ReputationSystem.mark_dirty(); the recompute itself happens at session / show / load, not per trust change.)"
     referenced_by:
       - docs/architecture/adr-0001-dialogue-system-implementation.md
+      - docs/architecture/adr-0010-reputation-system.md
     added: 2026-04-24
-    revised: ""
+    revised: "2026-10-22 — ADR-0010 clarified how Reputation consumes the signal (dirty-mark, not immediate recompute)"
 
   - contract: save_system_events
     status: active
@@ -504,6 +532,37 @@ interfaces:
     added: 2026-05-25
     revised: ""
 
+  - contract: reputation_recompute_triggers
+    status: active
+    pattern: direct_call
+    producer: game-coordinator
+    consumers:
+      - reputation-system
+    adr: docs/architecture/adr-0010-reputation-system.md
+    signal_signature: "configure(trust_reader, met_checker, id_validator, act_provider, flag_setter, flag_clearer, weights_override) / mark_dirty() / recompute(reason: StringName) / set_act_checkpoint()"
+    notes: "GameCoordinator handler methods (never Callable.bind()) translate: trust_changed -> mark_dirty(); session_completed -> recompute(session) before save_game(); show_resolved -> recompute(show) before act_show_completed(); load_completed -> recompute(load) as EC-SAVE-10 step 5; game_initialized(true) -> recompute(init); act advance -> set_act_checkpoint(). ReputationSystem subscribes to no other system's signals. Only the session reason honours the dirty flag."
+    referenced_by:
+      - docs/architecture/adr-0010-reputation-system.md
+    added: 2026-10-22
+    revised: ""
+
+  - contract: reputation_read_surface
+    status: active
+    pattern: direct_call
+    producer: reputation-system
+    consumers:
+      - social-events-system
+      - art-critics-system
+      - rival-curator-system
+      - show-outcome-system   # Vertical Slice attendance modifier (OQ-SO-3)
+    adr: docs/architecture/adr-0010-reputation-system.md
+    signal_signature: "get_reputation_tier() -> StringName / get_reputation_trend() -> StringName / world_state flags reputation.tier.*"
+    notes: "The only way to observe reputation. Authored dialogue and show content branch through the existing world_state_flag condition. No method returns the raw score."
+    referenced_by:
+      - docs/architecture/adr-0010-reputation-system.md
+    added: 2026-10-22
+    revised: ""
+
 # Example:
 #
 # interfaces:
@@ -531,7 +590,16 @@ interfaces:
 # Register a budget when an ADR explicitly claims a frame time allocation.
 # The registry lets /architecture-review verify the total doesn't exceed the target.
 
-performance_budgets: []
+performance_budgets:
+  - system: reputation-system
+    status: active
+    budget_ms: 0.1
+    adr: docs/architecture/adr-0010-reputation-system.md
+    notes: "Per recompute() call: O(weighted NPCs), about 5-8 Callable calls. Event-driven, roughly 100-200 calls per playthrough; never per frame."
+    referenced_by:
+      - docs/architecture/adr-0010-reputation-system.md
+    added: 2026-10-22
+    revised: ""
 
 # Example:
 #
@@ -763,6 +831,39 @@ api_decisions:
     added: 2026-05-25
     revised: ""
 
+  - purpose: json_deserialization_number_types
+    status: active
+    api: "Treat every JSON number as float on read: accept TYPE_INT and TYPE_FLOAT, then convert with int() / float(); reject non-finite values with is_finite()."
+    not: "Validating data from JSON.parse_string with 'is int' or typeof == TYPE_INT."
+    adr: docs/architecture/adr-0010-reputation-system.md
+    reason: "JSON.parse_string returns every number as float (a saved 2 comes back as 2.0). An int check silently drops valid saved data; NaN / INF would poison later comparisons. Applies to every serializer, deserializer and JSON data loader."
+    referenced_by:
+      - docs/architecture/adr-0010-reputation-system.md
+    added: 2026-10-22
+    revised: ""
+
+  - purpose: signal_to_method_connection_with_extra_args
+    status: active
+    api: "GameCoordinator handler methods that accept the signal's full argument list and then call the target."
+    not: "Callable.bind() to add a constant argument to a signal connection."
+    adr: docs/architecture/adr-0010-reputation-system.md
+    reason: "bind() appends bound arguments AFTER the signal's own arguments, so a constant intended as the first parameter arrives in the wrong position; a zero-argument target connected to a multi-argument signal fails at emit."
+    referenced_by:
+      - docs/architecture/adr-0010-reputation-system.md
+    added: 2026-10-22
+    revised: ""
+
+  - purpose: world_state_flag_removal
+    status: active
+    api: "SceneActManager.clear_flag(key) to remove a flag. has_flag(key) is presence-based."
+    not: "set_flag(key, false) to 'turn off' a flag."
+    adr: docs/architecture/adr-0010-reputation-system.md
+    reason: "has_flag returns true for any stored value, including false, so a flag set to false still reads as present. Mutually exclusive flag families (e.g. reputation.tier.*) must set the new flag and clear the old one."
+    referenced_by:
+      - docs/architecture/adr-0010-reputation-system.md
+    added: 2026-10-22
+    revised: ""
+
 # Example:
 #
 # api_decisions:
@@ -864,6 +965,13 @@ forbidden_patterns:
     why: "CanvasLayer.mouse_filter does not exist — code that attempts to set it will either fail to compile, throw a type error, or be silently ignored depending on GDScript static typing mode. This was a BLOCK-1 finding from ADR-0009 engine specialist validation."
     adr: docs/architecture/adr-0009-ui-system-architecture.md
     added: 2026-05-25
+
+  - pattern: reputation_score_exposure
+    status: active
+    description: "No public method, signal, UI element, or world_state flag may expose the raw reputation score. Consumers read get_reputation_tier(), get_reputation_trend() or the reputation.tier.* flags. Only ReputationSystem internals, its history entries and its serializer touch the score."
+    why: "Pillar 2 / Reputation GDD Player Fantasy: a visible or derivable number turns reputation into an optimization target. Enforced by a reflection test over the script's public methods."
+    adr: docs/architecture/adr-0010-reputation-system.md
+    added: 2026-10-22
 
 # Example:
 #

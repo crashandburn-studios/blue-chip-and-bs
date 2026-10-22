@@ -6,7 +6,8 @@ Accepted
 ## Date
 2026-05-24 (updated from Proposed; GDD approved same date — reflects game_initialized signal, all 5 save triggers, GameCoordinator post-load cleanup, full serializer key set; engine stamp updated 4.6 → 4.7 same date — 4.7 is backward-compatible, no API changes)
 Updated: 2026-05-25 — Serializer key set corrected to 8 keys matching the per-ADR ownership model. Old 6-key set (`navigation`, `artwork_state`, single `show_interest_state`) replaced with: `location_manager` (ADR-0006), `artwork_catalog` (ADR-0005), `wall_arrangement` (ADR-0007), `show_outcome` + `show_interest_state` (ADR-0008). Resolves CONFLICT-1 from architecture-review-2026-05-25.
-Updated: 2026-10-22 — Reputation System GDD revised (`/design-review` 2026-10-21): added a ninth serializer key `reputation` and a fifth EC-SAVE-10 step, `ReputationSystem.recompute(&"load")`, run after Dialogue/NPC state is restored (the reputation score is derived from NPC trust and is not saved). Propagated via `/propagate-design-change`; architecture details pending ADR-0010.
+Updated: 2026-10-22 — Reputation System GDD revised (`/design-review` 2026-10-21): added a ninth serializer key `reputation` and a fifth EC-SAVE-10 step, `ReputationSystem.recompute(&"load")`, run after Dialogue/NPC state is restored (the reputation score is derived from NPC trust and is not saved). Propagated via `/propagate-design-change`; architecture details in ADR-0010.
+Updated: 2026-10-22 (ADR-0010) — handler sketch: the show recompute moved out of `_on_act_show_completed` into a new `_on_show_resolved` handler (the recompute must precede the act advance); added `_on_trust_changed` (`mark_dirty`), `_on_act_boundary_entered` (`set_act_checkpoint`) and the `&"init"` recompute on new game. *Pre-existing inconsistency, not fixed here:* this sketch connects `ShowOutcomeManager.act_show_completed`, while ADR-0008 defines `show_resolved` as ShowOutcomeManager's signal and `act_show_completed()` as a SceneActManager method — reconcile when ADR-0002 is next revised.
 
 ## Engine Compatibility
 
@@ -175,6 +176,11 @@ func _ready() -> void:
     WallArrangementManager.arrangement_changed.connect(_on_arrangement_changed)
     game_initialized.connect(_on_game_initialized)
     SaveSystem.load_completed.connect(_on_load_completed)
+    # Reputation wiring (ADR-0010). ReputationSystem.configure(...) runs earlier in _ready(),
+    # after NpcSystem discovery. Handlers take the signal's full argument list — never Callable.bind().
+    DialogueManager.trust_changed.connect(_on_trust_changed)
+    ShowOutcomeManager.show_resolved.connect(_on_show_resolved)
+    SceneActManager.act_boundary_entered.connect(_on_act_boundary_entered)
 
 func _on_session_completed(_npc_id: String, _session_id: String, _result: Dictionary) -> void:
     # Reputation is derived from trust, which this session may have changed — recompute
@@ -193,10 +199,20 @@ func _on_scene_transition_requested(scene_path: String) -> void:
     SaveSystem.save_game()
 
 func _on_act_show_completed() -> void:
-    # Show Outcome's trust deltas are applied; recompute before saving and before the act
-    # advances so the history entry carries the act the show took place in (Reputation GDD Rule 5)
-    ReputationSystem.recompute(&"show")
     SaveSystem.save_game()
+
+func _on_show_resolved(_outcome_quality: StringName, _show_type_id: StringName) -> void:
+    # Show Outcome's trust deltas are applied. ShowOutcomeManager emits show_resolved BEFORE it calls
+    # SceneActManager.act_show_completed() (ADR-0008 ordering contract), so this recompute completes
+    # before the act advances and the history entry carries the act the show took place in
+    # (Reputation GDD Rule 5). The save that follows on act_show_completed persists it.
+    ReputationSystem.recompute(&"show")
+
+func _on_trust_changed(_npc_id: String, _old_value: int, _new_value: int) -> void:
+    ReputationSystem.mark_dirty()            # no recompute mid-session (ADR-0010)
+
+func _on_act_boundary_entered(_act_id: int) -> void:
+    ReputationSystem.set_act_checkpoint()    # runs after the show recompute, so the checkpoint is post-show
 
 func _on_arrangement_changed() -> void:
     # Suppressed during active show (loft rearrangement blocked by show flow anyway)
@@ -205,6 +221,7 @@ func _on_arrangement_changed() -> void:
 
 func _on_game_initialized(is_new_game: bool) -> void:
     if is_new_game:
+        ReputationSystem.recompute(&"init")  # first computation + tier flag, before the initial save (ADR-0010)
         SaveSystem.save_game()
 
 func _on_load_completed() -> void:
@@ -214,7 +231,7 @@ func _on_load_completed() -> void:
     DialogueManager.clamp_rotation_indices()
     WallArrangementManager.clear_sold_artwork_flags()
     # Step 5 — Reputation is derived from restored Dialogue/NPC state and is not saved;
-    # must run after DialogueMemory and NpcSystem have deserialized (ADR-0010 pending)
+    # must run after DialogueMemory and NpcSystem have deserialized (ADR-0010)
     ReputationSystem.recompute(&"load")
 
 func _show_is_active() -> bool:

@@ -66,6 +66,7 @@
 - ADR-0007: Loft/Wall Arrangement System Architecture (Accepted)
 - ADR-0008: Show Outcome System Architecture (Accepted)
 - ADR-0009: UI System Architecture (Accepted)
+- ADR-0010: Reputation System Architecture (Proposed)
 
 ## Engine Specialists
 
