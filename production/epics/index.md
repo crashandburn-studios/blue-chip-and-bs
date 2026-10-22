@@ -1,8 +1,8 @@
 # Epics Index
 
-**Last Updated**: 2026-05-29
+**Last Updated**: 2026-10-22
 **Engine**: Godot 4.7 (target)
-**Stage**: Pre-Production — Foundation layer
+**Stage**: Pre-Production — Foundation implemented; Core epics defined
 
 ---
 
@@ -20,9 +20,14 @@
 
 ## Core Layer
 
-*(Not yet created — run `/create-epics layer: core` after Foundation implementation is complete)*
+| Epic | Slug | GDD | Architecture Module | Stories | Status |
+|------|------|-----|---------------------|---------|--------|
+| Dialogue System | `dialogue-system` | `design/gdd/dialogue-system.md` | `DialogueManager` (Autoload #4) | Not yet created | Ready |
+| Location/Navigation System | `location-navigation` | `design/gdd/location-navigation.md` | `LocationManager` (Autoload #5) | Not yet created | Ready — needs `scene-act-system` Story-002 for the travel sequence |
 
-Anticipated systems: Dialogue System, Location/Navigation System
+**Deferred Core-tier systems (no epic yet):**
+- **Reputation System** — GDD in revision (awaiting fresh-session re-review), ADR-0010 still Proposed, no `TR-REP-*` entries in the registry. Create the epic after the re-review and `/architecture-review` accept ADR-0010.
+- **Economy System** — no GDD and no ADR (Not Started). Design in Vertical Slice; Show Outcome stubs its interface (ADR-0008).
 
 ---
 
@@ -44,7 +49,14 @@ Anticipated systems: UI System (UIManager, screen specs)
 
 ## Next Steps
 
-For each Foundation epic, run `/create-stories [epic-slug]` to generate implementable story files:
+Foundation stories exist. For each Core epic, run `/create-stories [epic-slug]`:
+
+```
+/create-stories dialogue-system
+/create-stories location-navigation
+```
+
+Original Foundation commands, for reference:
 
 ```
 /create-stories artwork-system
