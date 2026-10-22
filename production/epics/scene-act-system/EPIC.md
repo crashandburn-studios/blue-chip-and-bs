@@ -50,7 +50,7 @@ Five signals consumed by other Foundation/Core systems — must all be wired:
 | `scene_transition_complete(location_id)` | LocationManager | Scene has loaded; update current location |
 | `scene_transition_failed` | LocationManager | Scene load failed; restore previous location |
 | `bark_triggered(npc_id, text, duration)` | UIManager → BarkCardContainer | Display bark card |
-| `act_advanced(old_act, new_act)` | (consumers TBD at Feature layer) | Act boundary crossed |
+| `act_boundary_entered(act_id: int)` | (consumers TBD at Feature layer) | Act boundary crossed |
 
 ## Definition of Done
 

@@ -50,7 +50,7 @@
 - Files under `src/dialogue/`: `dialogue_session.gd`, `dialogue_beat.gd` (`class_name DialogueBeat`), `dialogue_choice.gd` (`class_name DialogueChoice`), plus a typed condition class used by Story 003. A `DialogueSessionLoader` (static or injected) owns file reading so tests can feed it strings.
 - Session fields: `id`, `session_type` (`normal` | `s3`), `unlock_after`, `prerequisite_flags`, `interstitial` (legacy hint; GDD uses `CharacterDefinition.interstitial_lines`), `opener_block`, `beats`; S3 sessions carry a ranked `outcome_table` instead of choices.
 - `trust_delta` bounds are a hard cap (`trust_delta_cap`, ±20); the per-choice composed cap is applied again at runtime (Story 001).
-- TL choices carry **no `lock_reason`** (GDD Rule 2.3). If a legacy `lock_reason` / `visible` key is present, ignore it and log a deprecation warning (ADR-0001's JSON example predates the GDD change — amendment pending).
+- TL choices carry **no `lock_reason`** (GDD Rule 2.3). If a legacy `lock_reason` / `visible` key is present, ignore it and log a deprecation warning (ADR-0001 was amended 2026-10-22; old content may still carry them).
 - Do not parse at startup; load on first access and free after the session ends.
 - Optional follow-up (not required here): `tools/validate_dialogue.gd` that runs this loader over all content.
 

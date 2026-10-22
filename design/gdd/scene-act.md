@@ -116,7 +116,7 @@ class_name ActDefinition extends Resource
 
 - **Trigger**: Artwork System calls `try_advance_act()` at show resolution.
 - **Condition check**: `current_act < 5` AND all keys in `required_story_flags` of the *next* `ActDefinition` are truthy in `_world_state`. Internal evaluation: `_world_state.has(String(flag)) and _world_state[String(flag)]` — `StringName`-to-`String` conversion is required because `_world_state` is typed `Dictionary[String, Variant]`. No API call overhead; evaluation is internal to `SceneActManager`.
-- **If conditions met**: call `set_flag()` for each entry in `flags_set_on_enter` (using `FlagAssignment.event`, `.entity`, `.value`), increment `current_act`, reset `_advancement_ready_fired` to `false`, emit `act_boundary_entered(act_id)` (GDScript signals are synchronous — all connected listeners execute inline before the emit call returns).
+- **If conditions met**: call `set_flag()` for each entry in `flags_set_on_enter` (using `FlagAssignment.event`, `.entity`, `.value`), increment `current_act`, reset `_advancement_ready_fired` to `false`, emit `act_boundary_entered(act_id)` where `act_id` is the new `current_act` (GDScript signals are synchronous — all connected listeners execute inline before the emit call returns).
 - **If conditions not met**: return silently. `_advancement_ready_fired` is **not** reset — the nudge has already fired and the player has been prompted. `_advancement_ready_fired` resets only when an act successfully advances.
 - **One advancement per resolution**: re-entrant `try_advance_act()` calls received during `ADVANCING` state are **dropped** (not queued). The next call fires only at the next show resolution.
 - **act_advancement_ready signal**: On every `set_flag()` call, after storing the value, call `_check_act_advancement_ready()`. This checks: `current_act < 5` AND all `required_story_flags` of the next act are satisfied AND `_advancement_ready_fired == false`. If all true: emit `act_advancement_ready(next_act_id)` and set `_advancement_ready_fired = true`. This fires once per act-pair, giving the Dialogue System and bark system a hook to surface NPC nudge content toward hosting a show.
@@ -128,7 +128,7 @@ class_name ActDefinition extends Resource
 
 | Signal | Signature | Fires when | Listeners |
 |---|---|---|---|
-| `act_boundary_entered` | `(act_id: StringName)` | Act advances (show resolved + gates met) | NPC/Character System, Market System (future) |
+| `act_boundary_entered` | `(act_id: int)` | Act advances (show resolved + gates met); `act_id` is the new `current_act` (2–5) | NPC/Character System, Market System (future) |
 | `scene_transition_requested` | `(location_id: StringName)` | Player navigates to a new location | Save/Load System (auto-save before scene change) |
 | `act_advancement_ready` | `(act_id: StringName)` | All `required_story_flags` for the next act are first satisfied; fires once per act-pair before show is hosted | Dialogue System (unlock nudge interstitials), bark system (surface "host a show" pressure lines) |
 
@@ -374,7 +374,7 @@ Thresholds are identical to Dialogue System Formula 3. The warm threshold is `WA
 
 **Act Advancement — Unit/Integration Tests**
 
-- AC 12: Fixture: `current_act = 1`; next act requires `[&"npc.introduced.marco"]`; `set_flag(&"npc.introduced", &"marco")` called. Call `try_advance_act()`. Assert: `act_boundary_entered` fires with `act_id` == next act's `act_id`; `current_act == 2`.
+- AC 12: Fixture: `current_act = 1`; next act requires `[&"npc.introduced.marco"]`; `set_flag(&"npc.introduced", &"marco")` called. Call `try_advance_act()`. Assert: `act_boundary_entered` fires with `act_id == 2` (the new `current_act`); `current_act == 2`.
 - AC 13: Fixture: `current_act = 1`; next act requires `[&"npc.introduced.marco", &"artwork.sold.painting_017"]`; only `npc.introduced.marco` is set. Call `try_advance_act()`. Assert: `act_boundary_entered` does not fire; `current_act == 1`. (All-but-one-flag boundary.)
 - AC 14: Fixture: `current_act = 5` (last act). Call `try_advance_act()`. Assert: `act_boundary_entered` does not fire; no push_error; `current_act == 5`.
 - AC 15: Fixture: `current_act = 1`; advancement conditions met. Call `try_advance_act()` twice consecutively without any intermediate `await`. Assert: `act_boundary_entered` fires exactly once; `current_act == 2`. (Verifies the `ADVANCING` re-entrancy guard drops the second call.)

@@ -8,7 +8,7 @@ Accepted
 
 ## Amendment History
 
-- **2026-10-22 — aligned with ADR-0009 and the implemented `SceneActManager`.** The scene swap is performed by `GameCoordinator` inside `SceneContainer` (`load()` + `instantiate()` + `add_child()`), never `change_scene_to_file()`; `on_scene_loaded()` is called from `GameScene._ready()` (ADR-0009), not by `GameCoordinator`. `SceneActManager.request_transition(location_id: String)` resolves the scene path from `SceneDefinition`. The act-change signal is `act_advanced(old_act, new_act)`. Decision unchanged.
+- **2026-10-22 — aligned with ADR-0009 and the implemented `SceneActManager`.** The scene swap is performed by `GameCoordinator` inside `SceneContainer` (`load()` + `instantiate()` + `add_child()`), never `change_scene_to_file()`; `on_scene_loaded()` is called from `GameScene._ready()` (ADR-0009), not by `GameCoordinator`. `SceneActManager.request_transition(location_id: String)` resolves the scene path from `SceneDefinition`. The act-change signal is `act_boundary_entered(act_id: int)` (ADR-0003 amended 2026-10-22). Decision unchanged.
 
 ## Engine Compatibility
 

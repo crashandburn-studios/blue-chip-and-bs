@@ -69,10 +69,11 @@ defined in NPC/Character System GDD Layer A; see that document for the full sche
 the `warm` interstitial threshold (60 = `WARM_MAINTAIN`) is intentionally below
 `WARM_ENTER` (65) — a character who peaked warm and fell to 60–64 still serves warm
 interstitials while no longer triggering the warm portrait state. The Dialogue System owns
-and persists the per-NPC rotation index in `DialogueMemory`; it cycles through entries in
-authoring order, returning to index 0 after the last entry. When a character's definition
+and persists the per-NPC, per-band rotation indices in `DialogueMemory` (one cursor each for
+`low`, `neutral` and `warm`); it cycles through the selected band's entries in authoring
+order, returning to index 0 after that band's last entry. When a character's definition
 is reloaded at an act boundary (including permanent departure), the Dialogue System resets
-the rotation index to 0 for that `npc_id` before serving the next line.
+all of that `npc_id`'s band indices to 0 before serving the next line.
 
 1.6 All NPC state (flags, trust, session results) and the world-state dictionary are
 written to disk on session exit, not incrementally. Sessions must be short enough that
@@ -188,11 +189,13 @@ alongside per-NPC state. It persists for the full playthrough. Values are either
 (`true`) for presence flags or `float` for quantified flags (e.g., debt amounts). The
 Dialogue System does **not** read world_state directly — it calls the Scene/Act System API:
 
-- `SceneActManager.has_flag(event: StringName, entity: StringName = &"") -> bool`
-- `SceneActManager.get_flag_value(event: StringName, entity: StringName = &"") -> float`
+- `SceneActManager.has_flag(key: String) -> bool`
+- `SceneActManager.get_flag_value(key: String) -> Variant`   (`bool` for presence flags, `float` for quantified flags)
+
+`key` is the composed dot-notation string `domain.event_name[.entity_id]` (e.g. `"npc.introduced.marco"`); the Dialogue System composes it itself. Keys are plain `String`, never `StringName`.
 
 Direct dictionary access (`world_state[key]`) is **forbidden** in dialogue scripts —
-the two-parameter API is the only sanctioned read path.
+the key-based API is the only sanctioned read path.
 
 7.2 World-state flags are written by: game events (act/scene transitions setting market
 or story flags), or choice effects explicitly marked as world-event effects.
@@ -208,11 +211,11 @@ or story flags), or choice effects explicitly marked as world-event effects.
 
 | Domain | Use | Example |
 |---|---|---|
-| `npc` | NPC relationship events | `set_flag(&"npc.introduced", &"marco")` → key `"npc.introduced.marco"` |
-| `market` | Art market conditions | `set_flag(&"market.neo_exp_hot")` → key `"market.neo_exp_hot"` |
-| `story` | Story/act triggers | `set_flag(&"story.act2_started")` → key `"story.act2_started"` |
-| `economy` | Economy events (may carry a value) | `set_flag(&"economy.debt.incurred", &"", 500.0)` → key `"economy.debt.incurred"` |
-| `player` | Player-state flags | `set_flag(&"player.in_debt")` → key `"player.in_debt"` |
+| `npc` | NPC relationship events | `set_flag("npc.introduced.marco")` → key `"npc.introduced.marco"` |
+| `market` | Art market conditions | `set_flag("market.neo_exp_hot")` → key `"market.neo_exp_hot"` |
+| `story` | Story/act triggers | `set_flag("story.act2_started")` → key `"story.act2_started"` |
+| `economy` | Economy events (may carry a value) | `set_flag("economy.debt.incurred", 500.0)` → key `"economy.debt.incurred"` |
+| `player` | Player-state flags | `set_flag("player.in_debt")` → key `"player.in_debt"` |
 
 **Old prefixes (do not use):** `npc_*`, `market_*`, `scene_*`, `player_*`
 
@@ -468,7 +471,7 @@ trust_effective = clamp(trust_stored + randi_range(-trust_noise, +trust_noise), 
 | Field | GDScript type | Description |
 |---|---|---|
 | `trust_stored` | `int` | Persisted trust value |
-| `interstitial_rotation_index` | `int` | Current position in the interstitial array |
+| `interstitial_rotation` | `Dictionary[StringName, int]` | Current position per interstitial band (`low` / `neutral` / `warm`); a missing band means 0 |
 | `flag_dict` | `Dictionary` | `{ StringName: bool }` — StringName keys for efficient comparison |
 | `session_results` | `Array[SessionResult]` | Ordered list of completed session records |
 
@@ -488,6 +491,11 @@ trust_effective = clamp(trust_stored + randi_range(-trust_noise, +trust_noise), 
   Violates Rule 2.4. In debug: assert and crash with beat ID logged. In release:
   display the beat's narration text with no choices, auto-advance after 3 seconds,
   exit the session, and log the violation for the author.
+
+- **If a beat is authored with more than 4 choices (authoring error):** In debug: assert and
+  crash with the beat ID logged, at session load. In release: after PEL/TL filtering, render the
+  first 4 *available* choices in authoring order, drop the rest, and log the violation with the
+  beat ID. Locked choices never use up a slot, so a valid path is not cut.
 
 - **If the S3 fallback outcome is missing (authoring error):** In debug: assert and
   crash with session ID. In release: return a hardcoded error outcome ("Something came
@@ -728,7 +736,7 @@ The `ClickArea` is only active during `NARRATING` state — it catches any click
 | Constraint | Value | Source |
 |---|---|---|
 | Text field minimum vertical height | ≥ 70% of viewport height | Design Rule 5 (prototype finding) |
-| Maximum choices per beat | 4 | Authoring cap; enforced at session load with assert |
+| Maximum choices per beat | 4 | Authoring cap; enforced at session load with assert (debug). In release the cap is applied at render time, after lock filtering — see Edge Cases |
 | Dialogue text | No scroll — text panel auto-expands upward if needed | Design Rule 5 |
 | Choice list | No scroll — all choices must fit within the text field at minimum font sizes | Enforced by 4-choice cap |
 | Portrait horizontal bleed into text field | ~15% of text field width | Visual/Audio Requirements |
@@ -808,7 +816,7 @@ The minimum supported resolution is 1280 × 720 (720p). At 720p, font sizes scal
 ### Sessions and State Persistence
 
 1. Verify that initiating dialogue with an NPC whose session has not been started launches that session from its opener beat.
-2. Verify that initiating dialogue with an NPC whose current session is complete but next session not yet unlocked displays the next entry from that NPC's `interstitial_lines` rotation (per NPC/Character System GDD Rule 1.5) and does not start any session. Verify the rotation index increments, and wraps to 0 after the last entry.
+2. Verify that initiating dialogue with an NPC whose current session is complete but next session not yet unlocked displays the next entry from that NPC's `interstitial_lines` rotation (per NPC/Character System GDD Rule 1.5) and does not start any session. Verify the selected band's rotation index increments, and wraps to 0 after that band's last entry.
 3. Verify that Session N+1 cannot be initiated until Session N has reached normal completion — with N incomplete, initiating dialogue presents N again.
 4. Given a player who completes a session normally, confirm that the session result record (session ID, outcome, trust at exit, flags set) is accessible to the next session's opener evaluation.
 5. Given a player who quits mid-session then reloads, confirm the session replays from its opener — no choices from the incomplete session are reflected, no flags are present, and trust is unchanged from pre-session value.
@@ -873,7 +881,7 @@ The minimum supported resolution is 1280 × 720 (720p). At 720p, font sizes scal
 49. Verify the dialogue text panel has no scrollbar and does not scroll — all body text for a single beat is simultaneously visible.
 50. Confirm a beat with 4 choices renders all 4 within the text panel without scrolling or overflow.
 51. Given a debug build with a beat authored with 5+ choices, confirm the game asserts, crashes, and logs the beat ID.
-52. Given a release build with a beat with 5+ choices, confirm the game does not crash.
+52. Given a release build with a beat authored with 5+ choices, confirm the game does not crash, renders at most 4 choices (the first 4 available in authoring order), and writes a violation to the log with the beat ID.
 53. Confirm all dialogue interactions can be completed with mouse input alone.
 54. Confirm all dialogue interactions can be completed with keyboard alone.
 55. Confirm all dialogue interactions can be completed with gamepad alone.

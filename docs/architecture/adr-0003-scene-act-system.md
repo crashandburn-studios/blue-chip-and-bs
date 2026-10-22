@@ -8,6 +8,8 @@ Accepted
 Updated: 2026-05-25 — Amended to include five additive APIs required by ADR-0006 (Location/Navigation) and ADR-0009 (UI System): `on_scene_loaded()`, `on_scene_load_failed()`, `scene_transition_complete`, `scene_transition_failed`, `bark_triggered`. Resolves CONFLICT-2 from architecture-review-2026-05-25. No existing behavior changed.
 Updated: 2026-10-22 — Added the `reputation.tier.*` flag family to the GDD Requirements table (written by ReputationSystem, read by authored dialogue/show content via `has_flag()`). Documentation only; no interface changed. Propagated via `/propagate-design-change`.
 
+Updated: 2026-10-22 — Act-change signal renamed `act_advanced(old_act, new_act)` → `act_boundary_entered(act_id: int)` to match the Scene/Act GDD and ADR-0002/0007/0008/0009/0010, which already consume that name. `act_id` is the new `current_act`. The implementation and its unit test still use `act_advanced` until scene-act Story-002 lands (see `docs/tech-debt-register.md`).
+
 ## Engine Compatibility
 
 | Field | Value |
@@ -167,7 +169,7 @@ func deserialize(data: Dictionary) -> void
 signal scene_transition_requested(scene_path: String)              # consumed by GameCoordinator
 signal scene_transition_complete(location_id: StringName)          # consumed by LocationManager (ADR-0006); emitted by on_scene_loaded()
 signal scene_transition_failed()                                    # consumed by LocationManager (EC-L3); emitted by on_scene_load_failed()
-signal act_advanced(old_act: int, new_act: int)
+signal act_boundary_entered(act_id: int)                          # emitted synchronously when current_act advances; act_id = the new current_act (replaces act_advanced, 2026-10-22)
 signal flag_changed(key: String, value: Variant)
 signal bark_triggered(npc_id: StringName, text: String, duration: float)  # consumed by UIManager BarkCardContainer (ADR-0009)
 ```

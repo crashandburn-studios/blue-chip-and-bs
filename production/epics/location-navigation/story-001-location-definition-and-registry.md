@@ -10,7 +10,7 @@
 
 ## Context
 
-**GDD**: `design/gdd/location-navigation.md` (Rule 1; Schema LOC-S1; Formula LOC-2; AC-L8 distance)
+**GDD**: `design/gdd/location-navigation.md` (Rule 1; Schema LOC-S1; Formula LOC-2; AC-L11 distance)
 **Requirement**: `TR-LOC-001`, `TR-LOC-003`
 *(Requirement text lives in `docs/architecture/tr-registry.yaml` — read fresh at review time)*
 
@@ -35,7 +35,7 @@
 
 - [ ] `LocationDefinition` exposes all four layers of LOC-S1: Identity (`location_id`, `display_name`, `symbol`, `scene_file_path`, `location_type`, `neighborhood`, `borough`, `map_position`), Availability (`act_min`, `act_max`, required / blocked flag event + entity), UI metadata (`short_description`, `map_icon_type`, `travel_screen_sort_order`, `suppress_nameplate_on_return`) and Cross-System (`scene_definition_path`)
 - [ ] `LocationManager` (Autoload) loads every `.tres` in `assets/data/locations/` into the registry at startup; `get_location(id)` returns the definition or `null`; `is_valid_location_id(id)` is `true` only for registered ids
-- [ ] `get_distance(a, b)` equals `(a.map_position − b.map_position).length()` within float precision and returns `-1.0` if either id is invalid (AC-L8)
+- [ ] `get_distance(a, b)` equals `(a.map_position − b.map_position).length()` within float precision and returns `-1.0` if either id is invalid (AC-L11)
 - [ ] Load-time validation logs an error for: duplicate `location_id`, `act_max < act_min`, a missing/invalid `scene_file_path`, and a registry with no loft entry
 - [ ] An empty registry logs a loud, specific error (so a missing export-filter entry is obvious) and `LocationManager` still initialises without crashing
 - [ ] Definitions are treated as immutable after load (no mutation API; getters return the shared instance)

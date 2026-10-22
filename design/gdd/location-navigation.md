@@ -61,20 +61,20 @@ When the player selects a destination:
 2. LocationManager checks LOC-1; if false → returns false, travel aborted, travel screen refreshes
 3. State transitions to TRANSITIONING; `current_location_id` holds the departing location
 4. LocationManager fires `location_travel_started(destination_id: StringName)`
-5. LocationManager calls `SceneActManager.request_transition(destination.scene_file_path)`
-6. SceneActManager loads the scene; fires `scene_transition_complete` when done
+5. LocationManager calls `SceneActManager.request_transition(String(destination_id))`; SceneActManager resolves the scene path from that location's `SceneDefinition`
+6. GameCoordinator saves and swaps the scene; the new scene's `GameScene._ready()` calls `on_scene_loaded()`, and SceneActManager then fires `scene_transition_complete(location_id)`
 7. LocationManager receives `scene_transition_complete`: updates `current_location_id`; state returns to IDLE_AT_LOCATION
 8. LocationManager fires `location_arrived(location_id: StringName)`
-9. If first visit: LocationManager calls `SceneActManager.set_flag(&"location.visited", location_id)` and fires `first_location_visit(location_id: StringName)`
+9. If first visit: LocationManager calls `SceneActManager.set_flag("location.visited." + String(location_id))` and fires `first_location_visit(location_id: StringName)`
 
 **Rule 7 — NPC Presence Hints**
 On travel-screen-open, LocationManager calls `NPCSystem.get_characters_at_location(location_id, current_act)` for each available location. The returned `Array[StringName]` of NPC IDs is passed to the UI System for travel card presence hints. Empty array = no hint shown.
 
 **Rule 8 — Serendipity Cue**
-A travel card shows a "something is different" ambient cue when `SceneActManager.has_flag(&"location.new", location_id)` returns true. This flag is set by authored content (a new NPC availability window, a flag-gated interactable, a one-time narrative beat). The cue persists until the player finds the new thing during a visit — the authored discovery path (dialogue completing, interactable triggering) clears the `location.new` flag. LocationManager reads this flag; it never sets or clears it.
+A travel card shows a "something is different" ambient cue when `SceneActManager.has_flag("location.new." + String(location_id))` returns true. This flag is set by authored content (a new NPC availability window, a flag-gated interactable, a one-time narrative beat). The cue persists until the player finds the new thing during a visit — the authored discovery path (dialogue completing, interactable triggering) clears the `location.new` flag. LocationManager reads this flag; it never sets or clears it.
 
 **Rule 9 — Visited Flag**
-LocationManager writes `SceneActManager.set_flag(&"location.visited", location_id)` on every first arrival (step 9 of Rule 6). This flag is set exactly once per location per save. Other systems may read it; LocationManager owns the write. **Authors must not set `location.visited` flags directly in scene or dialogue content** — doing so bypasses `first_location_visit` signal dispatch and will break signal-dependent systems.
+LocationManager writes `SceneActManager.set_flag("location.visited." + String(location_id))` on every first arrival (step 9 of Rule 6). This flag is set exactly once per location per save. Other systems may read it; LocationManager owns the write. **Authors must not set `location.visited` flags directly in scene or dialogue content** — doing so bypasses `first_location_visit` signal dispatch and will break signal-dependent systems.
 
 **Rule 10 — `available_location_ids` is Authoring-Reference Only**
 `ActDefinition.available_location_ids` in the Scene/Act GDD is a designer convenience list — not evaluated at runtime. LocationDefinition's own `act_min`, `act_max`, and flag rules are the sole runtime availability source. Authors must keep `available_location_ids` consistent with LocationDefinition data as documentation, but discrepancies have no gameplay effect.
@@ -114,9 +114,9 @@ LocationManager does not own travel screen layout or visual presentation.
 *Cross-GDD update applied (2026-05-07):* `get_characters_at_location(location_id, act)` and `get_character_location(npc_id, act)` take no `world_state` parameter — they call `SceneActManager.has_flag()` internally per NPC Rule 5.7. The `npc-character.md` API table has been corrected (X-LOC-1).
 
 **→ Scene / Act System (coordinator)**
-- LocationManager calls `SceneActManager.has_flag(event, entity)` for all flag-based availability checks
-- LocationManager calls `SceneActManager.set_flag(&"location.visited", location_id)` on first arrival
-- LocationManager calls `SceneActManager.request_transition(scene_file_path)` to initiate scene loads
+- LocationManager calls `SceneActManager.has_flag(key)` (`key` = `"event"` or `"event.entity"`, a plain `String`) for all flag-based availability checks
+- LocationManager calls `SceneActManager.set_flag("location.visited." + String(location_id))` on first arrival
+- LocationManager calls `SceneActManager.request_transition(location_id)` to initiate scene loads
 - LocationManager listens to `scene_transition_complete` to finalize `current_location_id` update
 - LocationManager reads `SceneActManager.current_act` for availability checks
 - LocationManager listens to `act_boundary_entered` to refresh the available location list
@@ -140,7 +140,7 @@ Artwork items carry a `location_id` field for record-keeping. No runtime depende
 | `location_id` | `StringName` | Unique, `snake_case` | Canonical identifier used in world_state flags and API calls |
 | `display_name` | `String` | 1–60 chars | Player-facing name on travel cards and HUD |
 | `symbol` | `String` | 1 character (unicode / symbol font glyph) | Thematic icon representing this location's character. Used on travel cards and in narrative references. E.g. `⚒` for a raw studio, `◆` for a gallery, `🔨` for an auction house. |
-| `scene_file_path` | `String` | Valid `res://` path to `.tscn` | Scene loaded when player travels here |
+| `scene_file_path` | `String` | Valid `res://` path to `.tscn` | Scene loaded when player travels here. Must equal `SceneDefinition.scene_file` for this location; validated (warning) at registry load. SceneActManager resolves the path from the `SceneDefinition`, so this field is an authoring/validation mirror, not the runtime source |
 | `location_type` | `String` (`@export_enum`) | `studio` / `gallery` / `loft` / `venue` / `street` / `diner` / `other` | Functional category for map pin rendering and programmatic grouping. In GDScript: `@export_enum("studio","gallery","loft","venue","street","diner","other")`. |
 | `neighborhood` | `String` | 1–40 chars | Named area (e.g., `"Mott Haven"`, `"Chelsea"`, `"Williamsburg"`) |
 | `borough` | `String` (`@export_enum`) | `manhattan` / `bronx` / `brooklyn` / `queens` / `other` | Borough-level grouping for coarse distance classification and story arc conditions. In GDScript: `@export_enum("manhattan","bronx","brooklyn","queens","other")`. |
@@ -199,17 +199,17 @@ is_available(L, act):
      if act > L.act_max → return false
 
   3. if L.required_flag_event ≠ &"":
-       if NOT SceneActManager.has_flag(L.required_flag_event, L.required_flag_entity)
+       if NOT SceneActManager.has_flag(make_key(L.required_flag_event, L.required_flag_entity))
          → return false
 
   4. if L.blocked_by_flag_event ≠ &"":
-       if SceneActManager.has_flag(L.blocked_by_flag_event, L.blocked_by_flag_entity)
+       if SceneActManager.has_flag(make_key(L.blocked_by_flag_event, L.blocked_by_flag_entity))
          → return false
 
   5. return true
 ```
 
-`LocationManager.LOFT_ID` is the registered constant `&"players_loft"`. All conditions are AND-joined. A single LocationDefinition cannot express OR-logic — locations with OR requirements use a discovery flag authored upstream.
+`make_key(event, entity)` returns `String(event)` when `entity` is `&""`, otherwise `String(event) + "." + String(entity)` — a plain `String`, matching the `SceneActManager` single-key API. `LocationManager.LOFT_ID` is the registered constant `&"players_loft"`. All conditions are AND-joined. A single LocationDefinition cannot express OR-logic — locations with OR requirements use a discovery flag authored upstream.
 
 **Example A — Loft:**
 `L.location_id == &"players_loft"` → **return true** at step 1. Result: **AVAILABLE** in all acts.
@@ -222,7 +222,7 @@ Step 1: loft check fails. Step 2: act range passes. Step 3: flag check passes. S
 **Example C — Auction house (blocked during show):**
 `act_min = 2`, `act_max = 4`, no `required_flag`, `blocked_by_flag_event = &"show.in_progress"`.
 Current: act 3, `show.in_progress` set.
-Step 1: fails. Step 2: pass. Step 3: no required flag. Step 4: `has_flag("show.in_progress", "")` = true → **return false**. Result: **UNAVAILABLE**.
+Step 1: fails. Step 2: pass. Step 3: no required flag. Step 4: `has_flag("show.in_progress")` = true → **return false**. Result: **UNAVAILABLE**.
 
 **Example D — Act-locked (too early):**
 `act_min = 3`. Current: act 1.
@@ -287,13 +287,13 @@ Intended uses: travel card neighborhood/borough display; story arc conditions (e
 | `is_valid_location_id` | `(id: StringName) -> bool` | `true` if id exists in registry | Used by NPC System at load time |
 | `get_current_location` | `() -> LocationDefinition` | Current location, or `null` during TRANSITIONING | — |
 | `get_distance` | `(id_a: StringName, id_b: StringName) -> float` | LOC-2 result, or `-1.0` if either id invalid | Convenience wrapper around LOC-2 |
-| `is_serendipity_active` | `(id: StringName) -> bool` | `true` if `location.new` flag is set for this location | Encapsulates the `SceneActManager.has_flag(&"location.new", id)` call — UI should use this rather than querying SceneActManager directly |
+| `is_serendipity_active` | `(id: StringName) -> bool` | `true` if `location.new` flag is set for this location | Encapsulates the `SceneActManager.has_flag("location.new." + String(id))` call — UI should use this rather than querying SceneActManager directly |
 
 **State:**
 
 | Property | Type | Access | Description |
 |---|---|---|---|
-| `current_location_id` | `StringName` | Read-only | `&""` during TRANSITIONING; valid at all other times |
+| `current_location_id` | `StringName` | Read-only | Always valid: the current location when `IDLE_AT_LOCATION`, the departing location while `TRANSITIONING` (updated only on `scene_transition_complete`). It is the value that is saved |
 
 **Travel:**
 
@@ -341,9 +341,9 @@ TRANSITIONING is ephemeral state — it is not persisted in the save file. On re
 
 **Scene / Act System** (`design/gdd/scene-act.md`)
 - Reads `SceneActManager.current_act` for availability checks
-- Calls `SceneActManager.has_flag(event, entity)` for all flag-based LOC-1 evaluations
-- Calls `SceneActManager.set_flag(&"location.visited", location_id)` on first arrival
-- Calls `SceneActManager.request_transition(scene_file_path)` to initiate scene loads
+- Calls `SceneActManager.has_flag(key)` (`key` = `"event"` or `"event.entity"`, a plain `String`) for all flag-based LOC-1 evaluations
+- Calls `SceneActManager.set_flag("location.visited." + String(location_id))` on first arrival
+- Calls `SceneActManager.request_transition(location_id)` to initiate scene loads
 - Listens to `SceneActManager.scene_transition_complete` and `scene_transition_failed`
 - Listens to `SceneActManager.act_boundary_entered` to refresh available locations
 
@@ -416,7 +416,7 @@ Effect: Controls list order on the travel screen. Lower = higher on the list. Th
   3. `neighborhood`, `borough` — secondary line
   4. `short_description` — flavor text
   5. NPC presence hint — shown if `get_characters_at_location()` returns ≥1 NPC; wording authored per location or generic fallback ("someone you know is here")
-  6. Serendipity cue indicator — shown if `SceneActManager.has_flag(&"location.new", location_id)` is true
+  6. Serendipity cue indicator — shown if `SceneActManager.has_flag("location.new." + String(location_id))` is true
 - The current location is visually distinguished in the list (marked, dimmed, or inert — not a valid travel target).
 - Travel screen is disabled (no input) during TRANSITIONING.
 - Unavailable locations are hidden entirely — no greyed-out entries, no count of hidden locations.
@@ -474,7 +474,7 @@ Then: the nameplate does NOT fire on the return visit.
 Given: a `LocationDefinition` with `suppress_nameplate_on_return = false` (default).
 Then: the nameplate fires on every visit including returns.
 
-**AC-L8 — Distance calculation is correct**
+**AC-L11 — Distance calculation is correct**
 Given: two locations with known `map_position` values.
 When: `get_distance(id_a, id_b)` is called.
 Then: the return value equals `(L_a.map_position - L_b.map_position).length()` within float precision.
@@ -492,8 +492,8 @@ Then: that location is not in the returned array.
 
 ## Open Questions
 
-**OQ-LOC-1 — SceneActManager transition API contract (resolve before implementation)**
-This GDD assumes `SceneActManager.request_transition(scene_file_path)` exists as a method, and that SceneActManager fires `scene_transition_complete` and `scene_transition_failed` signals. These contracts are not yet verified against the Scene/Act GDD. If the API differs, Rules 6/EC-L3 and the Dependencies section must be updated before implementation begins.
+**OQ-LOC-1 — SceneActManager transition API contract — RESOLVED 2026-10-22**
+Resolved by ADR-0003: `request_transition(location_id: String)`, `on_scene_loaded()` (called from `GameScene._ready()`), `scene_transition_complete(location_id)` and `scene_transition_failed()`. Original question, kept for history: this GDD assumed `SceneActManager.request_transition(scene_file_path)` exists as a method, and that SceneActManager fires `scene_transition_complete` and `scene_transition_failed` signals. These contracts are not yet verified against the Scene/Act GDD. If the API differs, Rules 6/EC-L3 and the Dependencies section must be updated before implementation begins.
 
 **OQ-LOC-2 — Map coordinate system agreement with art direction (resolve before content authoring)**
 The `map_position` coordinate reference table assumes a 1000×1000 map canvas. Actual map asset dimensions (or a normalized coordinate scheme) must be agreed with art direction before any `LocationDefinition` resources are authored. If the map asset is a different size, all authored `map_position` values must be rescaled and the LOC-2 output range updated accordingly.

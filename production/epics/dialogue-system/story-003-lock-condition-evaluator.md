@@ -26,7 +26,7 @@
 - Forbidden: direct `world_state[...]` access in dialogue scripts
 - Guardrail: conditions are evaluated on beat load only, never per frame
 
-> **Conflict note (decision 2026-10-22: GDD wins).** ADR-0001, `TR-DLG-003` and the control manifest still say TL choices render greyed with a reason and gate on `trust_effective`. Follow the GDD (Rules 2.2/2.3, Formula 3, AC 30). Those documents are queued for amendment.
+> **Resolved 2026-10-22 (GDD wins).** ADR-0001, `TR-DLG-003` and the control manifest were amended to match the GDD: TL choices are invisible and choices gate on `trust_stored` (Rules 2.2/2.3, Formula 3, AC 30).
 
 ---
 

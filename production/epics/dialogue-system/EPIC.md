@@ -62,16 +62,13 @@ All 7 requirements are covered by an Accepted ADR. No untraced requirements.
 
 ## Amendments (decision 2026-10-22: GDD wins over ADR-0001)
 
-**Resolved 2026-10-22** — ADR-0001 (Amendment History), `TR-DLG-003` / `TR-DLG-006` in `tr-registry.yaml`, the control manifest and this epic's Overview now agree with the Approved GDD:
-- TL choices are invisible (no greyed button, no `lock_reason`); PEL and TL are rendered identically.
-- Gating uses `trust_stored`; `trust_effective` is portrait-only.
-- `DialogueMemory` does not own `world_state`; world flags use the `SceneActManager` single-key API.
+**Resolved 2026-10-22** — ADR-0001 (Amendment History), `TR-DLG-003` / `TR-DLG-006`, the control manifest, this epic and the Dialogue GDD now agree:
+- Threshold-locked choices are invisible (no greyed button, no `lock_reason`); gating uses `trust_stored`; `trust_effective` is portrait-only.
+- `DialogueMemory` does not own `world_state`; flag calls use the single-key `SceneActManager` API (GDD §7.1/7.3 updated).
+- Interstitial rotation is per band (GDD Rule 1.5, Formula 6 schema and AC 2 updated).
+- Release behaviour for 5+ authored choices: cap to the first 4 available after lock filtering, log the beat ID (GDD Edge Cases and AC 52 added/updated; Story 008 aligned).
 
-**Still open (GDD text, not ADRs):**
-- GDD 7.1 still describes the two-argument `has_flag(event, entity)`; the implemented API takes one dot-notation key.
-- Rotation indices are per band (NPC/Character GDD) vs. one `interstitial_rotation_index` in GDD Formula 6.
-- Release behaviour for beats with 5+ choices is unspecified (Story 008 assumes "show first 4, log").
-- Folder convention: ADR-0001 keeps dialogue code in `src/dialogue/` (Foundation code is in `src/core/`); confirmed as intentional per the ADR.
+**Still open:** folder convention — ADR-0001 keeps dialogue code in `src/dialogue/` while Foundation code is in `src/core/` (intentional per the ADR).
 
 ## Prerequisites
 

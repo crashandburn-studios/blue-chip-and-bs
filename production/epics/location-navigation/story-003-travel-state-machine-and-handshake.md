@@ -42,7 +42,7 @@
 - [ ] On `scene_transition_complete(id)`: `current_location_id == id`, state `IDLE_AT_LOCATION`, `location_arrived(id)` fires exactly once (AC-L2)
 - [ ] On first arrival the flag `location.visited.<id>` is set and `first_location_visit(id)` fires exactly once; a second arrival does neither (AC-L3)
 - [ ] On `scene_transition_failed`: state returns to `IDLE_AT_LOCATION`, `current_location_id` is the departing location, no visited flag, no `location_arrived`, and an error is logged (EC-L3)
-- [ ] An act change (`act_advanced`) during `TRANSITIONING` is noted and the available list is re-evaluated only after the transition completes; the player is never ejected from the current location (EC-L5, AC-L10)
+- [ ] An act change (`act_boundary_entered`) during `TRANSITIONING` is noted and the available list is re-evaluated only after the transition completes; the player is never ejected from the current location (EC-L5, AC-L10)
 - [ ] `get_current_location()` returns `null` during `TRANSITIONING`; `current_location_id` keeps the departing id (so the save and the failure path stay correct)
 
 ---
@@ -51,8 +51,8 @@
 
 *Derived from ADR-0006 and ADR-0003:*
 
-- `request_transition` takes the **location id** (a `String`); `SceneActManager` maps it to the scene via `SceneDefinition`. GDD Rule 6 step 5 says to pass `destination.scene_file_path` — that predates ADR-0003 and is on the amendment list. Follow ADR-0003.
-- The act-change signal is `SceneActManager.act_advanced(old_act, new_act)`. The GDD calls it `act_boundary_entered`; the implemented and ADR-documented name is `act_advanced`.
+- `request_transition` takes the **location id** (a `String`); `SceneActManager` maps it to the scene via `SceneDefinition`. (GDD Rule 6 step 5 was corrected to this location-id form on 2026-10-22; follow ADR-0003.)
+- The act-change signal is `SceneActManager.act_boundary_entered(act_id: int)` (canonical per ADR-0003 as amended 2026-10-22). The current code still emits `act_advanced(old, new)` until `scene-act-system` Story-002 renames it — connect to the canonical name and let that story land first, or stub it in the unit tests.
 - ADR-0006's Rule 6 diagram still shows `change_scene_to_file()`; the real path is `GameCoordinator` swapping inside `SceneContainer` (see ADR-0009 and the existing `GameCoordinator`).
 - Visited flag: compose `"location.visited." + String(id)`; check `has_flag` first so the write and the signal stay once-only.
 - Inject `SceneActManager` as a dependency (object or Callables) so the unit tests use a fake with controllable signals.
@@ -76,7 +76,7 @@
 - **AC-5 (arrival)**: fake emits `scene_transition_complete(&"chelsea_gallery")` → current id updated, `location_arrived` once, `first_location_visit` once, flag set.
 - **AC-6 (revisit)**: arrive at the same location again → arrival signal, no second first-visit, flag unchanged.
 - **AC-7 (failure)**: fake emits `scene_transition_failed` → back to previous location, no flag, error logged.
-- **AC-8 (act change)**: emit `act_advanced` mid-transition → no re-evaluation until complete; after complete the new list reflects the act; `current_location_id` unchanged.
+- **AC-8 (act change)**: emit `act_boundary_entered` mid-transition → no re-evaluation until complete; after complete the new list reflects the act; `current_location_id` unchanged.
 - **Integration**: once scene-act Story-002 is done, run the same flow against the real `SceneActManager` (covered by Story 005's round trip).
 
 ---

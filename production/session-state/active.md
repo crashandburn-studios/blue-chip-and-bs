@@ -318,3 +318,9 @@ Report: `production/gate-checks/2026-05-29-technical-setup-to-pre-production-PAS
 ## Session Extract — ADR amendment pass 2026-10-22
 - Amended (uncommitted): ADR-0001 (Amendment History; TL invisible, trust_stored gating, no get_world_state/lock_reason, condition type table, 4.7/GdUnit4, Alternative A re-worded — decision unchanged), ADR-0006 (Amendment History; SceneContainer swap, GameScene.on_scene_loaded, no change_scene_to_file), tr-registry TR-DLG-003/006 text, control-manifest Dialogue lock/gating rules + nathanhoad rationale, both epics' amendment sections.
 - Still open (GDD text, not ADRs): dialogue-system.md 7.1 two-arg has_flag, Formula 6 rotation index per band, 5+ choices release behaviour; location-navigation.md Rule 6 step 5 / act_boundary_entered / two-arg has_flag / current_location_id table / duplicate AC-L8.
+
+## Session Extract — GDD fixes 2026-10-22 (8 of 8 addressed, uncommitted)
+- dialogue-system.md: §7.1/7.3 single-key flag API; per-band interstitial rotation (Rule 1.5, Formula 6 schema, AC 2); 5+ authored choices → cap to first 4 available after lock filtering (Edge Cases, UI table, AC 52). Story 008 + epic aligned.
+- location-navigation.md: request_transition(location_id) + scene_file_path as validated mirror + OQ-LOC-1 resolved; single-key flag calls + make_key helper; current_location_id holds departing location while TRANSITIONING; duplicate AC-L8 -> distance AC is now AC-L11 (Story 001 updated).
+- Cross-document finding resolved by decision: canonical act-change signal is `act_boundary_entered(act_id: int)`. Amended ADR-0003, scene-act.md payload (StringName -> int), ADR-0006, ADR-0010, architecture.md, scene-act EPIC, Location Story 003/EPIC. Code still emits `act_advanced`; rename carried by scene-act Story-002 AC + tech-debt register entry.
+- Epic amendment sections for Dialogue and Location now list only residual items (src/dialogue vs src/core convention; GameScene missing until Location Story 005).

@@ -39,6 +39,7 @@
 - [ ] **TR-ACT-008**: `cleanup_expired_show_flags()` is callable post-load as EC-SAVE-10 step 1; removes past-act show interest keys without crash (also covered in Story 001 unit test — integration here verifies it survives a full round-trip)
 - [ ] **TR-ACT-009**: Show interest flag dot-notation keys (`"show.interested.[npc_id].[artwork_id]"`) survive the serialize → deserialize round-trip intact
 - [ ] After `SceneActManager._ready()`, `SaveSystem.has_serializer("scene_act")` returns `true`
+- [ ] **Act-change signal rename (ADR-0003, amended 2026-10-22):** `act_advanced(old_act, new_act)` is replaced by `act_boundary_entered(act_id: int)`, emitted synchronously with `act_id` = the new `current_act`; the existing unit test (`test_act_advanced_signal_emitted_on_act_show_completed`) is renamed and asserts `act_boundary_entered` with `[2]`; the signal doc comments in `scene_act_manager.gd` are updated
 
 ---
 

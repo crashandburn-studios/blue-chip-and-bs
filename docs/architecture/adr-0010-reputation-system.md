@@ -224,7 +224,7 @@ Loaded in `configure()` with `FileAccess.file_exists` → `FileAccess.get_file_a
 | `DialogueManager.session_completed(npc_id, session_id, result)` | `_on_session_completed(...)` → `recompute(&"session")` **before** `SaveSystem.save_game()` | History is saved with this recompute |
 | `ShowOutcomeManager.show_resolved(outcome_quality, show_type_id)` | `_on_show_resolved(...)` → `recompute(&"show")` | Must run before `act_show_completed()` — cross-ADR requirement below |
 | `SaveSystem.load_completed` | `_on_load_completed()` → `recompute(&"load")` as EC-SAVE-10 step 5 | After the four cleanup steps |
-| Act-advance signal | `_on_act_advanced(...)` → `set_act_checkpoint()` | Runs after the `show` recompute, so the checkpoint equals the post-show score |
+| Act-advance signal | `_on_act_boundary_entered(...)` → `set_act_checkpoint()` | Runs after the `show` recompute, so the checkpoint equals the post-show score |
 
 **Cross-ADR ordering requirement (ADR-0008):** `ShowOutcomeManager` must emit `show_resolved` after every show-night `DialogueMemory.set_trust` call and before it calls `SceneActManager.act_show_completed()`. Signals are synchronous, so the `recompute(&"show")` listener completes before the act advances. If violated, the history entry's `act` is off by one and the trend checkpoint is wrong.
 

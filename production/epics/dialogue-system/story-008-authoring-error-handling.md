@@ -32,7 +32,7 @@
 
 - [ ] **No available choice** (all locked): debug build asserts and logs the beat ID (AC 96); release build does not crash, shows the beat's narration, auto-advances after 3 seconds, exits the session cleanly (AC 97) and logs the violation with the beat ID (AC 98)
 - [ ] **S3 without fallback**: debug asserts and logs the session ID (AC 99); release shows a hardcoded outcome ("Something came up — come back later"), exits cleanly (AC 100) and logs the violation with the session ID (AC 101)
-- [ ] **Beat with 5 or more choices**: debug asserts and logs the beat ID (AC 51); release does not crash (AC 52)
+- [ ] **Beat with 5 or more authored choices**: debug asserts at session load and logs the beat ID (AC 51); release does not crash, renders at most the first 4 *available* choices in authoring order (cap applied after lock filtering) and logs the beat ID (AC 52)
 - [ ] Every violation is written to the log with the offending beat / session ID
 - [ ] The release auto-advance delay is a named constant (`AUTO_ADVANCE_SEC = 3.0`), not a magic number
 
@@ -41,9 +41,9 @@
 ## Implementation Notes
 
 - One entry point, e.g. `AuthoringErrors.report(kind: StringName, id: String, debug_mode := OS.is_debug_build())`, so tests can exercise the release path and verify the debug path without crashing the runner (assert the *decision*, not the crash).
-- Release behaviour for 5+ choices is **not specified by the GDD** (it only requires no crash). Implement "show the first 4 available choices, log the rest" and add a GDD open-question entry so design can confirm.
+- Release behaviour for 5+ choices is specified in the GDD (Edge Cases, AC 52, amended 2026-10-22): show the first 4 available choices after lock filtering, log the violation. The debug assert runs at session load.
 - The auto-advance uses a one-shot `SceneTreeTimer` (or a `Timer` child created by the manager) — no polling in `_process`.
-- Detection hooks: no-available-choice comes from Story 003's authoring-error result; missing fallback from Story 002's `missing_fallback` flag; choice-count check runs at beat load.
+- Detection hooks: no-available-choice comes from Story 003's authoring-error result; missing fallback from Story 002's `missing_fallback` flag; choice-count check runs at session load (debug assert) and again after filtering at render time (release cap).
 
 ---
 
@@ -60,7 +60,7 @@
 - **AC-1 (no choice, release)**: Given `debug_mode = false` → When a beat resolves to zero available choices → Then narration shown, timer started with 3.0 s, session exits after it fires, log contains the beat ID.
 - **AC-2 (no choice, debug)**: Given `debug_mode = true` → Then the reporter chooses "assert" and logs the beat ID (test the decision via a seam).
 - **AC-3 (S3 fallback)**: release → hardcoded outcome text shown, clean exit, log has the session ID; debug → assert decision.
-- **AC-4 (5 choices)**: release with 5 available → first 4 shown, no crash, log has beat ID; debug → assert decision.
+- **AC-4 (5 choices)**: release with 5 available → first 4 shown, no crash, log has beat ID; release with 5 authored but 2 locked → the 3 available shown (locks don't use slots); debug → assert decision at load.
 - **Manual (debug crash)**: One manual check on a debug build that an assert actually halts — evidence in `production/qa/evidence/dialogue-authoring-errors-evidence.md`.
 
 ---

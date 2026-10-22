@@ -50,7 +50,7 @@
 
 - Logic lives in `src/dialogue/session_selector.gd` (`RefCounted`, dependencies injected: memory, session catalog, character lookup, flag reader). `DialogueManager` (Story 006) calls it.
 - Supported opener condition types: `prior_trust_gte`, `prior_trust_lte`, `prior_flag_set`, `prior_outcome`, `world_state_flag`. `world_state_flag` can read the `reputation.tier.*` flags for standing-aware openers (Reputation GDD).
-- Rotation indices: the NPC/Character GDD makes them **per band**; GDD Formula 6 lists a single `interstitial_rotation_index`. Implement per-band indices and note the Formula 6 discrepancy for the GDD amendment list. Persisted by Story 009.
+- Rotation indices: the NPC/Character GDD makes them **per band**; GDD Formula 6 lists a single `interstitial_rotation_index`. Implement per-band indices (GDD Rule 1.5 and the Formula 6 schema were updated to per-band on 2026-10-22). Persisted by Story 009.
 - The "You came back." lint (AC 33) is a content test over `assets/data/dialogue/**`; it exercises Story 010's fixtures.
 
 ---

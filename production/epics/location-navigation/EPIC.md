@@ -56,15 +56,14 @@ All 7 requirements are covered by an Accepted ADR. No untraced requirements.
 
 ## Amendments
 
-**Resolved 2026-10-22** — ADR-0006 (Amendment History) now matches ADR-0009 and the implemented API: the scene swap is the `GameCoordinator` `SceneContainer` swap (no `change_scene_to_file()`), `on_scene_loaded()` is called from `GameScene._ready()`, `request_transition` takes a location id, and the act-change signal is `act_advanced`.
+**Resolved 2026-10-22** — ADR-0006 (Amendment History) matches ADR-0009 and the implemented API (SceneContainer swap, `GameScene._ready()` → `on_scene_loaded()`, `request_transition(location_id)`), and the Location GDD was synced:
+- `request_transition` takes a location id; `LocationDefinition.scene_file_path` is a validated mirror of `SceneDefinition.scene_file` (not the runtime source); OQ-LOC-1 resolved.
+- Flag calls use the single-key `SceneActManager` API (`location.visited.<id>`, `location.new.<id>`, `make_key(event, entity)`).
+- `current_location_id` holds the departing location while TRANSITIONING.
+- Duplicate AC-L8 resolved (distance check is now AC-L11).
+- Act-change signal is `act_boundary_entered(act_id: int)` (ADR-0003 amended); the code rename is carried by `scene-act-system` Story-002 and tracked in `docs/tech-debt-register.md`.
 
-**Still open (GDD text, not ADRs):**
-- GDD Rule 6 step 5 passes `destination.scene_file_path` to `request_transition`; it should pass the location id. `LocationDefinition.scene_file_path` and `SceneDefinition.scene_file` both name the scene — pick one source of truth (Story 001 warns on mismatch).
-- GDD names the act-change signal `act_boundary_entered` (Rule 6 / States, EC-L5); the implemented name is `act_advanced(old, new)`.
-- GDD uses the two-argument `has_flag(event, entity)`; the implemented API takes one dot-notation key.
-- GDD API table says `current_location_id` is `&""` during TRANSITIONING, while its State table and EC-L8 say it holds the departing location (stories follow the latter).
-- GDD numbering: two ACs are labelled AC-L8.
-- `GameScene` (ADR-0009) is specified but does not exist in `src/` yet — created in Story 005.
+**Still open:** `GameScene` (ADR-0009) does not exist in `src/` yet — created in Story 005.
 
 ## Prerequisites
 

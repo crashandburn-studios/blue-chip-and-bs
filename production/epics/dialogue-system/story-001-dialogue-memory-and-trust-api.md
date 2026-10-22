@@ -50,7 +50,7 @@
 - New files under `src/dialogue/`: `dialogue_memory.gd` (`class_name DialogueMemory extends Resource`), `npc_state.gd` (`class_name NpcState extends Resource`), `session_result.gd` (`class_name SessionResult`).
 - `NpcState` fields (GDD Formula 6 schema): `trust_stored: int`, `interstitial_rotation` (see Story 005), `flag_dict` keyed by `StringName` → `bool`, `session_results: Array[SessionResult]`. `DialogueMemory` maps `npc_id → NpcState` and exposes the ADR API.
 - Trust helpers: `trust_init = clamp(baseline, 0, 100)`; `trust_new = clamp(current + delta, 0, 100)`; `delta_composed = clamp(sum(delta_i), -20, +20)`.
-- World flag API: do **not** implement the ADR's `get_world_state()`. GDD 7.4 says Dialogue does not own `world_state`; `set_world_flag` / reads call `SceneActManager`. The actual API takes one dot-notation key (`has_flag(key)`, `set_flag(...)`) — compose `event` / `event.entity` keys exactly as `NpcSystem._check_flag` does. (GDD 7.1 and ADR-0001 still describe the older two-argument form; both are on the amendment list.)
+- World flag API: do **not** implement the ADR's `get_world_state()`. GDD 7.4 says Dialogue does not own `world_state`; `set_world_flag` / reads call `SceneActManager`. The actual API takes one dot-notation key (`has_flag(key)`, `set_flag(...)`) — compose `event` / `event.entity` keys exactly as `NpcSystem._check_flag` does. (GDD §7.1 and ADR-0001 were aligned to the single-key form on 2026-10-22.)
 - Keep the public methods unit-testable without an engine boot (dependency injection of the `SceneActManager` reader).
 - `serialize()` / `deserialize()` are Story 009.
 
