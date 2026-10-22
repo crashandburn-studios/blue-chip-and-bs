@@ -4,7 +4,7 @@
 > **GDD**: `design/gdd/location-navigation.md`
 > **Architecture Module**: `LocationManager` (Autoload #5)
 > **Status**: Ready
-> **Stories**: Not yet created — run `/create-stories location-navigation`
+> **Stories**: 5 stories — see table below
 
 ## Overview
 
@@ -41,6 +41,29 @@ All 7 requirements are covered by an Accepted ADR. No untraced requirements.
 - Availability is evaluated on demand (about 4 comparisons plus at most 2 flag lookups per location) — no per-frame work and no cache needed at 15 locations.
 - Do not add a separate `scene_ready` signal from GameCoordinator; location transitions route through `SceneActManager` only, keeping LocationManager's external surface to one system.
 - `get_characters_at_location()` on NpcSystem is O(N×M) and must not be called per frame; LocationManager owns the caching contract for travel-card NPC hints (NPC-4).
+
+## Stories
+
+| # | Story | Type | Status | ADR |
+|---|-------|------|--------|-----|
+| 001 | LocationDefinition resource, registry load and distance | Logic | Ready | ADR-0006 |
+| 002 | Availability (LOC-1), queries, serendipity and presence hints | Logic | Ready | ADR-0006 |
+| 003 | Travel sequence, state machine and transition handshake | Integration | Ready (needs scene-act Story-002 for the integration run) | ADR-0006, ADR-0003 |
+| 004 | `location_manager` serializer | Integration | Ready | ADR-0006, ADR-0002 |
+| 005 | `GameScene` base class, placeholder scenes and travel round trip | Integration | Ready (needs scene-act Story-002) | ADR-0006, ADR-0009 |
+
+**Not covered here (Presentation layer):** the travel screen, travel cards, nameplates, serendipity cue and presence-hint rendering (AC-L7, AC-L8 manual, AC-L9 UI side) belong to the UI System epic (ADR-0009).
+
+## Open Amendments (documents that disagree with the implemented API)
+
+The stories follow ADR-0003 and the code as implemented. These still need a short amendment pass:
+- **`request_transition` takes a `location_id`**, not a scene path — GDD Rule 6 step 5 passes `destination.scene_file_path`. `LocationDefinition.scene_file_path` and `SceneDefinition.scene_file` both name the scene; pick one source of truth (Story 001 warns on mismatch).
+- **Act-change signal is `act_advanced(old, new)`**, not `act_boundary_entered` (GDD Rule 6 / States, EC-L5).
+- **`has_flag` takes one dot-notation key**; the GDD's `has_flag(event, entity)` is the old two-argument form.
+- ADR-0006's Rule 6 sequence still shows `change_scene_to_file()`; the real path is the `GameCoordinator` `SceneContainer` swap (ADR-0009).
+- GDD API table says `current_location_id` is `&""` during TRANSITIONING, while its State table and EC-L8 say it holds the departing location. Stories follow the latter (ADR-0006 serializer logic depends on it).
+- GDD numbering: two ACs are labelled AC-L8 (nameplate suppression and distance).
+- `GameScene` (ADR-0009) is specified but does not exist in `src/` yet — created in Story 005.
 
 ## Prerequisites
 

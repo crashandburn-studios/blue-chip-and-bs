@@ -307,3 +307,10 @@ Report: `production/gate-checks/2026-05-29-technical-setup-to-pre-production-PAS
 - Deferred by user decision: Reputation epic (GDD In Revision, ADR-0010 Proposed, no TR-REP entries) — create after fresh-session GDD re-review + /architecture-review. Economy has no GDD/ADR (cannot epic).
 - Sequencing constraint: Location epic needs `scene-act-system` Story-002 (request_transition / on_scene_loaded are stubs, `TODO(Story-002)`).
 - Gate punch list: item 3 epics DONE; stories not yet created. Remaining: `/create-stories dialogue-system`, `/create-stories location-navigation`, then UX specs + entity inventory. Uncommitted.
+
+## Session Extract — /create-stories dialogue-system + location-navigation 2026-10-22
+- Dialogue: 10 stories written (8 Logic, 1 Integration, 1 Config/Data); Location: 5 stories (2 Logic, 3 Integration). EPIC.md + index updated for both. QL-STORY-READY skipped (lean); test specs derived from GDD ACs.
+- Decision: **GDD wins over ADR-0001** where they conflict (TL choices invisible, gating on trust_stored, one-argument has_flag). Epics carry an "Open Amendments" list; ADR-0001, TR-DLG-003, control manifest and epic overview text still to be amended, plus Location-side drift (request_transition takes location_id, act_advanced not act_boundary_entered, GameScene missing in src/).
+- UI/visual/audio Dialogue ACs 47–95 and Location travel-screen ACs deliberately not in these stories — need Presentation (Dialogue Screen / UI) epics.
+- Sequencing: `scene-act-system` Story-002 (transition handshake) gates Location 003/005. Suggested start: scene-act Story-002, Dialogue 001–003, Location 001–002.
+- Uncommitted: 15 story files + EPIC/index edits. Next: amendment pass for ADR/manifest/epics (optional), then UX specs + entity inventory (gate punch list item 4), then /sprint-plan new.

@@ -4,7 +4,7 @@
 > **GDD**: `design/gdd/dialogue-system.md`
 > **Architecture Module**: `DialogueManager` (Autoload #4)
 > **Status**: Ready
-> **Stories**: Not yet created — run `/create-stories dialogue-system`
+> **Stories**: 10 stories — see table below
 
 ## Overview
 
@@ -42,6 +42,33 @@ All 7 requirements are covered by an Accepted ADR. No untraced requirements.
 - Signals consumed by other systems: `session_started`, `session_completed`, `beat_changed`, `choice_resolved`, `trust_changed`. Reputation (ADR-0010) depends on `trust_changed` and `get_trust`; keep their signatures stable.
 - Autoload order is fixed (SaveSystem → SceneActManager → ArtworkCatalog → **DialogueManager** → LocationManager → …). `NpcSystem` is a scene node and is not available in Autoload `_ready()`.
 - The dialogue *screen* (choice buttons, lock-class rendering) belongs to the Presentation-layer UI epic (ADR-0009); this epic delivers the logic and data, not the screen.
+
+## Stories
+
+| # | Story | Type | Status | ADR |
+|---|-------|------|--------|-----|
+| 001 | DialogueMemory, NpcState and trust API | Logic | Ready | ADR-0001 |
+| 002 | Session content model and JSON loader | Logic | Ready | ADR-0001 |
+| 003 | LockCondition evaluator and choice filtering | Logic | Ready | ADR-0001 |
+| 004 | trust_effective noise and portrait state | Logic | Ready | ADR-0001 |
+| 005 | Session unlock, interstitials and openers | Logic | Ready | ADR-0001 |
+| 006 | DialogueManager Autoload — state machine and session flow | Logic | Ready | ADR-0001 |
+| 007 | S3 resolution sessions | Logic | Ready | ADR-0001 |
+| 008 | Authoring-error handling | Logic | Ready | ADR-0001 |
+| 009 | dialogue_memory serializer, rotation clamp, GameCoordinator wiring | Integration | Ready | ADR-0001, ADR-0002 |
+| 010 | Placeholder seed session content for Marco | Config/Data | Ready | ADR-0001 |
+
+**Not covered here (Presentation layer):** GDD ACs 47–64 (panel layout, input handling), 71–75 (portrait cross-fade, choice rendering), 76–95 (audio) belong to the future Dialogue Screen epic (ADR-0009).
+
+## Open Amendments (decision 2026-10-22: GDD wins over ADR-0001)
+
+The stories follow the Approved GDD where it disagrees with the older ADR text. These documents still need a short amendment pass:
+- **TL choices are invisible**, with no `lock_reason` (GDD Rule 2.3) — ADR-0001 (DialogueScreen branching, JSON `visible` / `lock_reason`), `TR-DLG-003`, the control manifest and this epic's Overview still describe greyed buttons.
+- **Gating uses `trust_stored`** (GDD Formula 3, AC 30); `trust_effective` is portrait-only — ADR-0001 constraint and validation criteria say otherwise.
+- **`has_flag` takes one dot-notation key**; GDD 7.1 and ADR-0001 describe a two-argument form. `DialogueMemory` must not expose `get_world_state()` (GDD 7.4).
+- **Rotation indices are per band** (NPC/Character GDD) vs. one index in GDD Formula 6.
+- Code lives in `src/dialogue/` (ADR-0001) while Foundation code is in `src/core/`; confirm the convention when amending.
+- GDD gap to record: release behaviour for beats with 5+ choices is unspecified (Story 008 assumes "show first 4, log").
 
 ## Prerequisites
 

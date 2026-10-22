@@ -22,8 +22,8 @@
 
 | Epic | Slug | GDD | Architecture Module | Stories | Status |
 |------|------|-----|---------------------|---------|--------|
-| Dialogue System | `dialogue-system` | `design/gdd/dialogue-system.md` | `DialogueManager` (Autoload #4) | Not yet created | Ready |
-| Location/Navigation System | `location-navigation` | `design/gdd/location-navigation.md` | `LocationManager` (Autoload #5) | Not yet created | Ready — needs `scene-act-system` Story-002 for the travel sequence |
+| Dialogue System | `dialogue-system` | `design/gdd/dialogue-system.md` | `DialogueManager` (Autoload #4) | 10 stories | Ready |
+| Location/Navigation System | `location-navigation` | `design/gdd/location-navigation.md` | `LocationManager` (Autoload #5) | 5 stories | Ready — needs `scene-act-system` Story-002 for the travel sequence |
 
 **Deferred Core-tier systems (no epic yet):**
 - **Reputation System** — GDD in revision (awaiting fresh-session re-review), ADR-0010 still Proposed, no `TR-REP-*` entries in the registry. Create the epic after the re-review and `/architecture-review` accept ADR-0010.
@@ -49,19 +49,6 @@ Anticipated systems: UI System (UIManager, screen specs)
 
 ## Next Steps
 
-Foundation stories exist. For each Core epic, run `/create-stories [epic-slug]`:
+Foundation and Core stories exist. Next: `/story-readiness` then `/dev-story` per story, planned via `/sprint-plan new`.
 
-```
-/create-stories dialogue-system
-/create-stories location-navigation
-```
-
-Original Foundation commands, for reference:
-
-```
-/create-stories artwork-system
-/create-stories npc-character-system
-/create-stories scene-act-system
-/create-stories save-load-system
-/create-stories game-coordinator
-```
+Suggested order: finish the Foundation Story-002s (notably `scene-act-system` Story-002, which unblocks Location travel), then the Dialogue data layer (stories 001–003), then Location 001–002.
