@@ -2,7 +2,7 @@
 
 **Created**: 2026-11-26
 **Engine**: Godot 4.7 stable (local binary `4.7.stable.official.5b4e0cb0f`; CI pins `4.7`)
-**Status**: Draft. Part A (Godot 4.7 adoption) is settled; Part B (roadmap to the prototype) is pending scope decisions.
+**Status**: Draft for approval. Part A (Godot 4.7 adoption) is settled; Part B (roadmap) reflects the scope decisions of 2026-11-26.
 
 ---
 
@@ -38,4 +38,54 @@ Result of the 2026-11-22 alignment check: no breaking changes touch `src/`, `tes
 
 ## Part B: Roadmap to the next prototype
 
-*Pending scope decisions. See the planning discussion; to be filled in once agreed.*
+### B1. Decisions (2026-11-26)
+
+| Question | Decision |
+|----------|----------|
+| Scope | **Dialogue + travel** on the real systems: Core epics (Dialogue, Location/Navigation) plus a minimal UI shell. Loft wall and Show Outcome stay out; the April loft prototype remains the reference for them. |
+| Distribution | **itch.io, private (password-protected) link**; Mac and Windows exports, produced by CI. |
+| Art | **Placeholder visuals with the real UI font, nine-patch panels and palette** from the Art Bible. Flat-colour rooms and figures. |
+
+### B2. What the prototype is
+
+A tester launches the build, starts in the loft, talks to Marco Ruiz through a real dialogue session (trust-gated choices, locked-choice rendering, interstitials, session unlock), travels to a second location through the travel screen with the blot transition, and returns. State persists across quit and relaunch via autosave. It answers: does listening and responding carry the game without the loft or show loop around it, and does the dialogue writing and UI feel right.
+
+**Out of scope** (cut list): Loft/Wall, Show Outcome, Reputation (ADR-0010 stays Proposed), Economy, Acquisition, inventory panel, bark cards (unless time remains), audio beyond an optional ambient loop, settings screen (fullscreen toggle key only), gamepad navigation, save/load menus.
+
+### B3. Sequencing
+
+No calendar dates: this is a side project and sprints run when time allows. Estimates are rough working days.
+
+| Sprint | Theme | Work | Est. |
+|--------|-------|------|------|
+| **2** | Core logic, data layer | `scene-act-system` Story-002 (transition handshake, `act_boundary_entered` rename, serializer); Dialogue 001-005 (memory/trust API, content model + loader, lock evaluator, trust-effective + portrait state, unlock/interstitials); Location 001-002 (definitions, availability). **In parallel, no code:** UX specs for Dialogue Screen, Travel Screen and minimal HUD (`/ux-design`), entity inventory lite (one NPC, two locations, UI kit). | ~9 |
+| **3** | Core complete | Dialogue 006-010 (state machine, S3 resolution, authoring errors, serializer + save wiring, seed content for Marco); Location 003-005 (travel state machine, serializer, `GameScene` base and round trip). Writer pass on Marco's sessions. | ~9 |
+| **4** | Presentation shell | `/create-epics layer: presentation` scoped to the prototype: minimal UIManager (CanvasLayers, DIALOGUE / MODAL / TRANSITION states), Dialogue Screen, Travel Screen, blot transition, location nameplate. Font import, nine-patch panels, placeholder loft and second location, switch `run/main_scene` to `main.tscn`. 4.7 items A2-1, 2, 5, 6 land here. | ~10 |
+| **5** | Release | Export presets (macOS, Windows), CI export job producing artifacts, build smoke check, playtest script and feedback form (`/playtest-report`), upload to itch.io private page, tester notes, retire or archive the April prototypes. | ~5 |
+
+Each sprint closes with `/smoke-check`, `/story-done` for each story, and a short retro. `/sprint-plan new` creates Sprint 2 from this table.
+
+### B4. Definition of done for the prototype release
+
+1. All 15 Core stories plus `scene-act-system` Story-002 are Complete; test suite green on CI (Godot 4.7).
+2. Manual walkthrough of loft, dialogue with Marco, travel out, travel back, quit, relaunch, resume, recorded in `production/qa/evidence/`.
+3. Nearest-neighbor scaling verified at 1x, 2x and fullscreen (Part A item 2).
+4. macOS and Windows builds exported by CI and launched on a clean machine (or clean user profile).
+5. itch.io private page live with tester notes, known issues and a feedback link.
+6. At least one tester playthrough (not the author) captured in a playtest report.
+
+### B5. Risks
+
+| Risk | Mitigation |
+|------|------------|
+| Dialogue Screen is the first real UI; ADR-0009's dual-focus and `mouse_filter` assumptions are unverified on 4.7 final | Run ADR-0009 verification items (A2-1) in the first UIManager story, before building screens on top |
+| Presentation work has no epic or stories yet (largest unknown) | Create the presentation epic and stories at the start of Sprint 3, once UX specs exist, so Sprint 4 is ready to start |
+| Marco's session content is thin for a playtest | Story 010 seeds one NPC; budget a writer pass in Sprint 3 and keep tester notes honest about length |
+| Mac export needs signing/notarization for friction-free launch | Accept right-click-open instructions for a private prototype; revisit before any public build |
+| Scope creep toward Loft/Show | Cut list in B2; `/scope-check` at each sprint close |
+
+### B6. Open items to settle early
+
+- itch.io account, page name and password (yours to create; nothing is published without your go-ahead).
+- Whether the prototype's second location is the gallery or a street scene (affects placeholder art and the Location seed data).
+- Whether to use the Reputation GDD re-review slot (fresh session) during Sprint 2-3 so Reputation is ready for the next milestone.
