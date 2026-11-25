@@ -9,80 +9,110 @@
 #   done           ↔  Complete
 #   blocked        ↔  Blocked
 
-sprint: 1
-goal: "Implement all Foundation-layer systems (ArtworkCatalog, NpcSystem, SceneActManager, SaveLoadManager) and main.tscn so Core-layer work is unblocked."
-start: "2026-06-02"
-end: "2026-06-13"
-generated: "2026-05-29"
-updated: "2026-07-05"  # F1-S07 → done; Sprint 1 fully complete
+sprint: 2
+goal: "Dialogue System core logic passes its tests on real session data, the scene-act transition handshake is in place, and Location definitions and availability resolve."
+start: "2026-11-30"
+end: "2026-12-11"
+generated: "2026-11-26"
+updated: "2026-11-26"
 
 stories:
-  - id: "F1-S01"
-    name: "ArtworkItem + ArtworkCatalog Autoload"
-    file: "production/epics/artwork-system/story-001-artwork-item-data-model.md"
+  - id: "C2-01"
+    name: "scene-act-system S002: transition handshake and serializer"
+    file: "production/epics/scene-act-system/story-002-transition-handshake-and-serializer.md"
     priority: must-have
-    status: done
+    status: ready-for-dev
     owner: ""
-    estimate_days: 1.5
+    estimate_days: 0.5
     blocker: ""
-    completed: "2026-06-05"
+    completed: ""
 
-  - id: "F1-S02"
-    name: "NpcSystem scene node + CharacterDefinition"
-    file: "production/epics/npc-character-system/story-001-character-definition-and-catalog-load.md"
+  - id: "C2-02"
+    name: "Dialogue S001: memory and trust API"
+    file: "production/epics/dialogue-system/story-001-dialogue-memory-and-trust-api.md"
     priority: must-have
-    status: done
+    status: ready-for-dev
     owner: ""
-    estimate_days: 1.5
+    estimate_days: 0.4
     blocker: ""
-    completed: "2026-06-05"
+    completed: ""
 
-  - id: "F1-S03"
-    name: "SceneActManager Autoload + world_state + transition handshake"
-    file: "production/epics/scene-act-system/story-001-world-state-act-advancement-bark-rotation.md"
+  - id: "C2-03"
+    name: "Dialogue S002: session content model and JSON loader"
+    file: "production/epics/dialogue-system/story-002-session-content-model-and-json-loader.md"
     priority: must-have
-    status: done
+    status: ready-for-dev
     owner: ""
-    estimate_days: 2.0
+    estimate_days: 0.5
     blocker: ""
-    completed: "2026-06-05"
+    completed: ""
 
-  - id: "F1-S04"
-    name: "SaveLoadManager Autoload + serializer registration"
-    file: "production/epics/save-load-system/story-001-save-system-autoload-and-serializer-pattern.md"
+  - id: "C2-04"
+    name: "Dialogue S003: lock condition evaluator"
+    file: "production/epics/dialogue-system/story-003-lock-condition-evaluator.md"
     priority: must-have
-    status: done
+    status: ready-for-dev
     owner: ""
-    estimate_days: 1.5
+    estimate_days: 0.4
     blocker: ""
-    completed: "2026-05-30"
+    completed: ""
 
-  - id: "F1-S05"
-    name: "main.tscn + GameCoordinator + SceneContainer"
-    file: "production/epics/game-coordinator/story-001-main-scene-game-coordinator-scene-container.md"
+  - id: "C2-05"
+    name: "Dialogue S004: trust-effective and portrait state"
+    file: "production/epics/dialogue-system/story-004-trust-effective-and-portrait-state.md"
     priority: must-have
-    status: done
+    status: ready-for-dev
     owner: ""
-    estimate_days: 1.0
+    estimate_days: 0.4
     blocker: ""
-    completed: "2026-07-05"
+    completed: ""
 
-  - id: "F1-S06"
-    name: "Foundation-layer epics in production/epics/"
-    file: "production/stories/foundation/f1-s06-epics.md"
+  - id: "C2-06"
+    name: "Dialogue S005: session unlock, interstitials and openers"
+    file: "production/epics/dialogue-system/story-005-session-unlock-interstitials-and-openers.md"
+    priority: must-have
+    status: ready-for-dev
+    owner: ""
+    estimate_days: 0.5
+    blocker: ""
+    completed: ""
+
+  - id: "C2-07"
+    name: "Dialogue S006: DialogueManager state machine"
+    file: "production/epics/dialogue-system/story-006-dialogue-manager-state-machine.md"
+    priority: must-have
+    status: ready-for-dev
+    owner: ""
+    estimate_days: 0.6
+    blocker: ""
+    completed: ""
+
+  - id: "C2-08"
+    name: "Dialogue S010: seed session content for Marco"
+    file: "production/epics/dialogue-system/story-010-seed-session-content-for-marco.md"
     priority: should-have
-    status: done
+    status: backlog
     owner: ""
-    estimate_days: 0.5
+    estimate_days: 0.3
     blocker: ""
-    completed: "2026-05-29"
+    completed: ""
 
-  - id: "F1-S07"
-    name: "LoftRoom.tscn placeholder scene"
-    file: "production/stories/foundation/f1-s07-loft-room.md"
-    priority: nice-to-have
-    status: done
+  - id: "C2-09"
+    name: "Location S001: definitions and registry"
+    file: "production/epics/location-navigation/story-001-location-definition-and-registry.md"
+    priority: should-have
+    status: backlog
     owner: ""
     estimate_days: 0.5
     blocker: ""
-    completed: "2026-07-05"
+    completed: ""
+
+  - id: "C2-10"
+    name: "Location S002: availability and queries"
+    file: "production/epics/location-navigation/story-002-availability-and-queries.md"
+    priority: should-have
+    status: backlog
+    owner: ""
+    estimate_days: 0.4
+    blocker: ""
+    completed: ""

@@ -12,7 +12,6 @@ project:
 
 modes:
   rigor: standard
-  review_mode: lean
 
 engine:
   name: "Godot"
