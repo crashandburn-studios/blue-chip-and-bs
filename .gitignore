@@ -12,14 +12,24 @@ Desktop.ini
 # === Claude Code Local ===
 .claude/settings.local.json
 CLAUDE.local.md
+project.local.yaml
 production/session-logs/
+# Ephemeral per-session checkpoint; never committed.
+production/session-state/
+.scratch/
+# Per-agent working memory written at runtime — not release material
+.claude/agent-memory/
+# Worktrees from the prototyper, isolated subagents and `claude --worktree`.
+# Each is a separate checkout; staging everything would add it as an embedded
+# repository.
+.claude/worktrees/
 
-# === Internal Planning (not for public) ===
 
-expansions/
-
-# === GdUnit4 Test Reports ===
-reports/
+# === Local sandboxes and scratch work ===
+examples/
+sandbox/
+sandboxes/
+tests/sandboxes/
 
 # === Runtime Artifacts (auto-generated, start empty on fresh clone) ===
 # Created on first use by /consistency-check and /architecture-review
@@ -29,6 +39,9 @@ docs/consistency-failures.md
 build/
 builds/
 bin/
+# ...but not an addon's own scripts: gdUnit4's test runner lives in
+# addons/gdUnit4/bin/, and without it neither /smoke-check nor CI can run tests.
+!addons/gdUnit4/bin/
 obj/
 out/
 dist/
@@ -39,7 +52,19 @@ dist/
 *.app
 
 # === Engine: Godot ===
-.godot/
+# Two subtleties:
+#  1. A pattern with an internal `/` is anchored to THIS directory, so `.godot/*`
+#     would only match a top-level `.godot` and miss `examples/<game>/.godot`.
+#     `**/` makes it match at any depth.
+#  2. Git cannot re-include a file whose PARENT DIRECTORY is excluded, so
+#     `**/.godot/` plus a `!` negation is inert. Exclude the CONTENTS instead.
+**/.godot/*
+# ...except the script class registry. `class_name` declarations resolve from this
+# one file, so on a FRESH CLONE every script referencing a class_name fails to
+# parse — while `godot --headless --path . --quit` still exits 0, so no CI check
+# catches it. Fresh clones hit this trap reliably.
+# Keep this un-ignore, or run `godot --headless --import` once after cloning.
+!**/.godot/global_script_class_cache.cfg
 *.translation
 export_presets.cfg
 # Uncomment if using Godot:
@@ -142,3 +167,9 @@ $RECYCLE.BIN/
 *.msm
 *.msp
 *.lnk
+
+# === Test Output ===
+# gdUnit4 writes reports/ and Unity's -testResults writes test-results/, both at
+# the project root. Anchored so a reports/ folder elsewhere stays tracked.
+/reports/
+/test-results/

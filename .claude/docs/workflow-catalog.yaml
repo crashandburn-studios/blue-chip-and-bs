@@ -1,18 +1,79 @@
 # Workflow Catalog
-# Used by /help to determine where a user is and what comes next.
+# Used by /next-step to determine where a user is and what comes next.
 #
 # Artifact checks:
 #   glob: file glob pattern — complete if ≥1 file matches (or min_count)
 #   pattern: text pattern that must appear in the file (checked after glob)
 #   min_count: minimum matching files required (default: 1)
 #   note: human-readable fallback when completion can't be auto-detected
+#   any_of: list of alternative {glob, pattern} specs — the step is complete if
+#           ANY one of them matches. Use when a setting has migrated and may
+#           legitimately live in either the new or the legacy location.
 #
 # required: true → blocks progression to next phase (shown as REQUIRED)
 # required: false → optional enhancement (shown as OPTIONAL)
 # repeatable: true → runs multiple times (one per system, story, etc.)
 #
-# Phase gates (/gate-check): verdicts are ADVISORY — they guide the decision
-# but never hard-block advancement. The user always decides whether to proceed.
+# Phase gates (/gate-check): a FAIL or NOT ASSESSED never advances the stage.
+# Otherwise the verdict is advice: the user decides whether to proceed.
+
+# Tier paths: a tier whose route is not the phase ladder. At `workflow: minimal`
+# nothing on the path runs /gate-check, so project.stage never leaves Concept —
+# and walking the Concept phase names the concept doc, art bible and systems map
+# (all REQUIRED there) as blockers on a project that already has stories.
+# /next-step reads paths.minimal instead of the ladder at that tier. Same step schema
+# as phases; artifact-check.sh reports a path only when asked with --path <id>.
+
+paths:
+
+  minimal:
+    label: "Minimal path"
+    description: "Engine, one-page brief, stories, then build — the brief's build order is the plan"
+    steps:
+      - id: engine-setup
+        name: "Engine Setup"
+        command: /setup-engine
+        required: true
+        # Same alternatives as concept.engine-setup — see the notes there.
+        artifact:
+          any_of:
+            - glob: "project.yaml"
+              pattern: 'name:[[:space:]]*"?(Godot|Unity|Unreal|Web)'
+            - glob: ".claude/docs/technical-preferences.md"
+              pattern: '\*\*Engine\*\*: [^[]'
+        description: "Configure the engine and pin its version"
+
+      - id: game-brief
+        name: "Game Brief"
+        command: /brainstorm
+        required: true
+        artifact:
+          glob: "design/game-brief.md"
+        description: "One page: pitch, features, build order. Replaces the concept doc, art bible, systems map and GDDs at this tier"
+
+      - id: create-stories
+        name: "Stories"
+        command: /create-stories
+        required: true
+        artifact:
+          glob: "production/epics/*/story-*.md"
+        description: "One story per feature not built yet, in build order. No /create-epics or /sprint-plan at this tier"
+
+      - id: implement
+        name: "Build the Next Story"
+        command: /dev-story
+        required: true
+        repeatable: true
+        artifact:
+          note: "Each story's Status line (Ready / In Progress / Complete) is the record — story files are numbered in build order"
+        description: "Implement the next story in build order: /dev-story [story-path]"
+
+      - id: story-done
+        name: "Close the Story"
+        command: /story-done
+        required: true
+        repeatable: true
+        description: "Verify the acceptance criteria and mark the story Complete, then build the next one"
 
 phases:
 
@@ -27,15 +88,6 @@ phases:
         required: false
         description: "Explore the game concept using MDA, verb-first, and player psychology frameworks"
 
-      - id: engine-setup
-        name: "Engine Setup"
-        command: /setup-engine
-        required: true
-        artifact:
-          glob: ".claude/docs/technical-preferences.md"
-          pattern: "Engine: [^[]"
-        description: "Configure engine, pin version, set naming conventions and performance budgets"
-
       - id: game-concept
         name: "Game Concept Document"
         command: /brainstorm
@@ -43,6 +95,30 @@ phases:
         artifact:
           glob: "design/gdd/game-concept.md"
         description: "Formalize concept with pillars, MDA analysis, and scope tiers"
+
+      - id: engine-setup
+        name: "Engine Setup"
+        command: /setup-engine
+        required: true
+        # After the concept doc: playable first, engine last. With design docs and
+        # no prototypes/*/index.html, /next-step names /prototype before this step
+        # when no engine (or web) is set.
+        # engine.name in project.yaml is the primary source; technical-
+        # preferences.md is the legacy fallback. Either one completes the step.
+        # /setup-engine writes the value quoted (`name: "Godot"`), so the quote
+        # is optional in the first alternative.
+        # Single-quoted so the `"` needs no escape — artifact-check.sh strips
+        # the outer quotes and does not unescape.
+        artifact:
+          any_of:
+            - glob: "project.yaml"
+              pattern: 'name:[[:space:]]*"?(Godot|Unity|Unreal|Web)'
+            # technical-preferences.md writes "- **Engine**: Godot 4.7", so the
+            # pattern must clear the bold markers. The [^[] guard rejects the
+            # "[TO BE CONFIGURED]" placeholder.
+            - glob: ".claude/docs/technical-preferences.md"
+              pattern: '\*\*Engine\*\*: [^[]'
+        description: "Configure engine, pin version, set naming conventions and performance budgets"
 
       - id: design-review-concept
         name: "Concept Review"
@@ -85,7 +161,7 @@ phases:
         command: /design-review
         required: true
         repeatable: true
-        description: "Validate each GDD (8 required sections, no MAJOR REVISION verdict). Run per system."
+        description: "Validate each GDD (required sections per workflow tier, no MAJOR REVISION verdict). Run per system."
 
       - id: review-all-gdds
         name: "Cross-GDD Review"
@@ -143,10 +219,27 @@ phases:
 
       - id: accessibility-doc
         name: "Accessibility Requirements"
+        command: /ux-design
         required: true
         artifact:
           glob: "design/accessibility-requirements.md"
-        description: "Commit accessibility tier (Basic/Standard/Comprehensive/Exemplary) and feature matrix. UX specs (Phase 4) reference this tier."
+        description: "Run `/ux-design accessibility`. Commit accessibility tier (Basic/Standard/Comprehensive/Exemplary) and feature matrix. UX specs (Phase 4) reference this tier."
+
+      - id: interaction-patterns
+        name: "Interaction Pattern Library"
+        command: /ux-design
+        required: true
+        artifact:
+          glob: "design/ux/interaction-patterns.md"
+        description: "Run `/ux-design patterns` to start the pattern library that UX specs reuse. The Technical Setup → Pre-Production gate requires it at `full` (recommended at `standard`)."
+
+      - id: test-setup
+        name: "Test Framework Setup"
+        command: /test-setup
+        required: true
+        artifact:
+          glob: ".github/workflows/tests.yml"
+        description: "Scaffold the test framework, the CI workflow and an example test. The Technical Setup → Pre-Production gate requires all three at `standard` and `full`. Leads to /test-helpers for fixture generation, /qa-plan per epic, and /smoke-check per sprint."
 
   pre-production:
     label: "Pre-Production"
@@ -191,8 +284,16 @@ phases:
         command: /prototype
         required: false
         artifact:
-          glob: "prototypes/*/README.md"
-          min_count: 1
+          # /prototype writes prototypes/[name]-concept/REPORT.md for an engine
+          # or paper prototype, or prototypes/<name>/REPORT.md for the engine
+          # route's browser sketch; a make-a-game one-shot writes none. /vertical-slice writes
+          # the same basename under `-vertical-slice`, so a bare
+          # `prototypes/*/REPORT.md` would let either step satisfy the other:
+          # the second alternative also needs the concept report's own title.
+          any_of:
+            - glob: "prototypes/*-concept/REPORT.md"
+            - glob: "prototypes/*/REPORT.md"
+              pattern: '^# Concept Prototype Report:'
         description: "Build a throwaway prototype to validate the core mechanic is fun before committing to full production. Recommended for first-time mechanics or high-risk design decisions. Solo devs with proven concepts may skip."
 
       - id: create-epics
@@ -211,17 +312,9 @@ phases:
         required: true
         repeatable: true
         artifact:
-          glob: "production/epics/**/*.md"
-          min_count: 2
+          glob: "production/epics/*/story-*.md"
+          min_count: 1
         description: "Break each epic into implementable story files. Run per epic: /create-stories [epic-slug]"
-
-      - id: test-setup
-        name: "Test Framework Setup"
-        command: /test-setup
-        required: false
-        artifact:
-          note: "Check tests/ directory for engine-specific test framework scaffold"
-        description: "Scaffold the test framework and CI pipeline once before the first sprint. Leads to /test-helpers for fixture generation, /qa-plan per epic, and /smoke-check per sprint."
 
       - id: sprint-plan
         name: "First Sprint Plan"
@@ -237,7 +330,11 @@ phases:
         command: /vertical-slice
         required: false
         artifact:
-          glob: "prototypes/*/REPORT.md"
+          # Scoped to `-vertical-slice`: an unscoped form would match
+          # /prototype's concept report, so running only /prototype would mark
+          # the vertical slice complete and skip the validation the
+          # Pre-Production → Production gate exists to require.
+          glob: "prototypes/*-vertical-slice/REPORT.md"
           min_count: 1
         description: "Build and playtest a vertical slice — a complete end-to-end pass through the core loop. Recommended before committing epics and stories to production. Skipping is a valid solo dev call but increases risk of late-stage design pivots. If built, must be played and documented before advancing."
 
@@ -267,7 +364,7 @@ phases:
         required: true
         repeatable: true
         artifact:
-          note: "Check src/ for active code and production/epics/**/*.md for In Progress stories"
+          note: "Check the code root (src/, Assets/ or Source/ by engine) for active code and production/epics/**/*.md for In Progress stories"
         description: "Pick the next ready story and implement it with /dev-story [story-path]. Routes to the correct programmer agent."
 
       - id: code-review
@@ -341,7 +438,7 @@ phases:
       - id: balance-check
         name: "Balance Check"
         command: /balance-check
-        required: false
+        required: true
         description: "Analyze game balance formulas and data for outliers and broken progressions"
 
       - id: asset-audit
@@ -355,7 +452,8 @@ phases:
         command: /playtest-report
         required: true
         artifact:
-          glob: "production/playtests/*.md"
+          # /playtest-report writes production/qa/playtests/, not production/playtests/.
+          glob: "production/qa/playtests/*.md"
           min_count: 3
         description: "Cover: new player experience, mid-game systems, difficulty curve"
 
@@ -365,31 +463,51 @@ phases:
         required: true
         description: "Coordinated polish pass across performance, audio, visual, and UX"
 
-  release:
-    label: "Release"
-    description: "Launch preparation, certification, and ship"
-    next_phase: null
-    steps:
+      - id: security-audit
+        name: "Security Audit"
+        command: /security-audit
+        required: true
+        artifact:
+          glob: "production/security/security-audit-*.md"
+        description: "The Polish -> Release gate reads the newest `full`-scope report (plus any later `quick` re-run) at standard and full: no open CRITICAL or HIGH finding"
+
+      - id: localize-qa
+        name: "Localization QA"
+        command: /localize
+        required: false
+        description: "Run `/localize qa` for every language you ship; at full the release gate needs PASS or PASS WITH CONDITIONS for each (recommended at standard, dropped at minimal)"
+
       - id: release-checklist
         name: "Release Checklist"
         command: /release-checklist
         required: true
-        description: "Pre-release validation across all departments: code, content, store, legal"
+        description: "Pre-release validation across all departments: code, content, store, legal. The Polish -> Release gate checks it, so it runs before /gate-check release"
+
+      - id: changelog
+        name: "Changelog"
+        command: /write-changelog
+        required: true
+        description: "Internal changelog from commits, sprints, and design docs. The release gate needs the changelog or the patch notes drafted"
 
       - id: patch-notes
         name: "Patch Notes"
         command: /patch-notes
         required: false
-        description: "Generate player-facing patch notes from git history and sprint data"
+        description: "Player-facing patch notes from git history and sprint data; /team-release finalizes them on a GO"
 
-      - id: changelog
-        name: "Changelog"
-        command: /changelog
-        required: false
-        description: "Auto-generate internal changelog from commits, sprints, and design docs"
-
+  release:
+    label: "Release"
+    description: "Launch preparation, certification, and ship"
+    next_phase: null
+    steps:
       - id: launch-checklist
         name: "Launch Checklist"
         command: /launch-checklist
         required: true
         description: "Final launch readiness — last gate before shipping to players"
+
+      - id: team-release
+        name: "Coordinated Release"
+        command: /team-release
+        required: false
+        description: "Release candidate, quality gate, go/no-go and deployment, coordinated across release, QA and DevOps"
