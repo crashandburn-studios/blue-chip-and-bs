@@ -101,7 +101,7 @@ AC-ART-010 formally deferred to Feature layer (requires NpcSystem + ShowOutcomeM
 3. Then in parallel-capable order: artwork-system/story-001 + npc-character-system/story-001 + scene-act-system/story-001
 4. Complete artwork-system/story-002 + npc-character-system/story-002 + scene-act-system/story-002
 5. Finally: game-coordinator/story-001 (blocked by all above)
-6. Update CI `godot-version` in `.github/workflows/tests.yml` when Godot 4.7 final ships (~June 2026)
+6. ~~Update CI `godot-version` for 4.7 final~~ — done (`.github/workflows/tests.yml` pins `4.7`)
 
 ## Session Extract — /architecture-review 2026-05-25
 - Verdict: **CONCERNS** — structurally complete but 4 blocking cross-ADR conflicts must be resolved before any Proposed ADR can be promoted to Accepted

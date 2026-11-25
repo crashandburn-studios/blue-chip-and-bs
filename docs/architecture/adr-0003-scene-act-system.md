@@ -19,7 +19,7 @@ Updated: 2026-10-22 — Act-change signal renamed `act_advanced(old_act, new_act
 | **Knowledge Risk** | MEDIUM — Godot 4.4–4.7 are post-LLM-cutoff |
 | **References Consulted** | `docs/engine-reference/godot/VERSION.md`, `docs/engine-reference/godot/breaking-changes.md`, `docs/engine-reference/godot/current-best-practices.md` |
 | **Post-Cutoff APIs Used** | `Dictionary[String, Variant]` typed dictionary (4.4+) — used for `world_state`; `duplicate_deep()` (4.5+) — required for nested Resource copies of `ActDefinition` |
-| **Verification Required** | (1) Test `@export var flags: Array[FlagAssignment]` renders correctly in Godot 4.7 Inspector — typed Resource arrays may show as generic Array in older inspector builds; (2) Verify `duplicate_deep()` correctly deep-copies `Array[FlagAssignment]` in 4.7 beta — shallow `duplicate()` must NOT be used at any `ActDefinition` copy site (silently shares `FlagAssignment` instances); (3) Confirm `Dictionary[String, Variant]` inspector display in Godot 4.7 editor; (4) Verify `SceneTree.change_scene_to_file()` async behavior unchanged in 4.7 |
+| **Verification Required** | (1) Test `@export var flags: Array[FlagAssignment]` renders correctly in Godot 4.7 Inspector — typed Resource arrays may show as generic Array in older inspector builds; (2) Verify `duplicate_deep()` correctly deep-copies `Array[FlagAssignment]` in 4.7 — shallow `duplicate()` must NOT be used at any `ActDefinition` copy site (silently shares `FlagAssignment` instances); (3) Confirm `Dictionary[String, Variant]` inspector display in Godot 4.7 editor; (4) Verify `SceneTree.change_scene_to_file()` async behavior unchanged in 4.7 |
 
 ## ADR Dependencies
 

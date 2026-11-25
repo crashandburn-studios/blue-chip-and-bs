@@ -289,7 +289,7 @@ None found — `docs/engine-reference/godot/VERSION.md` reports the full breakin
 - `DirAccess.get_files_at(...)` in headless/export builds — confirm it returns `.tres` files, and confirm export preset resource filters include all authored `.tres` directories (`locations/`, `loft/`, `show/`) (ADR-0006, ADR-0007, ADR-0008)
 - `roundi()` tie-breaking (`roundi(5.5) = 6`, `roundi(-4.5) = -5`, away from zero) — verify against SO-S5 boundary thresholds before committing tier classification tests (ADR-0008)
 - Nested `Array[WalkInEntry]`/`Array[ShowCrasherEntry]` Resource arrays authored in Inspector — verify serialize/deserialize correctness in 4.7 (ADR-0008)
-- `mouse_filter = MOUSE_FILTER_IGNORE` recursive GUI-dispatch suppression on a root `Control` inside a `CanvasLayer` — verify in 4.7 beta before writing input routing stories (ADR-0009)
+- `mouse_filter = MOUSE_FILTER_IGNORE` recursive GUI-dispatch suppression on a root `Control` inside a `CanvasLayer` — verify in 4.7 before writing input routing stories (ADR-0009)
 - SceneContainer pattern (`load().instantiate()` + `add_child()` swap) — verify a loft → gallery → loft round-trip leaves GameCoordinator/UIManager untouched (ADR-0009)
 
 ### Cross-Cutting Constraints

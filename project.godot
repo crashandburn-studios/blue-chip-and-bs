@@ -23,10 +23,10 @@ ArtworkCatalog="*res://src/core/artwork_catalog.gd"
 
 [display]
 
-window/size/viewport_width=800
-window/size/viewport_height=600
-window/size/window_width_override=1600
-window/size/window_height_override=1200
+window/size/viewport_width=1024
+window/size/viewport_height=768
+window/size/window_width_override=2048
+window/size/window_height_override=1536
 window/stretch/mode="canvas_items"
 window/stretch/scale_mode="viewport"
 
