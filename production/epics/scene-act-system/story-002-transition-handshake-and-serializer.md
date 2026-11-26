@@ -6,7 +6,7 @@
 > **Type**: Integration
 > **Estimate**: ~3-4 hours
 > **Manifest Version**: N/A — control manifest not yet created (pre-implementation)
-> **Last Updated**: 2026-05-29
+> **Last Updated**: 2026-11-26
 
 ## Context
 
@@ -56,6 +56,7 @@
 - **`_serialize()` payload**: `{ "world_state": world_state.duplicate(), "current_act": current_act, "bark_cursors": bark_cursors.duplicate() }`. Note: `world_state.duplicate()` produces a shallow copy — all values must be JSON-serializable primitives (bool, int, float, String). No objects or arrays of objects in `world_state`.
 - **`_deserialize(data)` order**: restore `current_act` first, then `world_state`, then `bark_cursors`. After restore, `GameCoordinator` calls `cleanup_expired_show_flags()` as EC-SAVE-10 step 1 before transitioning to IDLE.
 - **`bark_cursors` serialization**: keyed by `"{scene_id}/{npc_id}"` String. If a bark key in the payload references an NPC or scene not in the current catalog, skip the entry and log a warning — do not crash.
+- **Test data for the `"loft"` SceneDefinition (decided 2026-11-26)**: `assets/data/scenes/` is empty, so the tests **inject** a `SceneDefinition` for `"loft"` (mapping to `res://scenes/loft/LoftRoom.tscn`) directly into the manager's scene registry; they do not depend on a seed `.tres` or on the startup loader. This keeps the integration tests isolated and free of file I/O. Authored scene data is the Location epic's seed content (Location Story 001), not this story's.
 
 ---
 
