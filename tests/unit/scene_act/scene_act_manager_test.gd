@@ -10,7 +10,7 @@
 ##   - set_flag / has_flag / get_flag_value / clear_flag
 ##   - Dot-notation composite key round-trip
 ##   - act_show_completed — increment, cap at 5, flags_on_enter application
-##   - act_advanced signal emission
+##   - act_boundary_entered signal emission
 ##   - flag_changed signal emission on set and clear
 ##   - get_next_bark — sequential order, exhaustion, unknown NPC
 ##   - reset_bark_rotation — cursor resets to zero
@@ -121,7 +121,7 @@ func test_flag_changed_signal_emitted_on_set_flag() -> void:
 	# Act
 	mgr.set_flag("signal.test", true)
 	# Assert: flag_changed emitted with correct key and value
-	assert_signal(monitor).is_emitted("flag_changed", ["signal.test", true])
+	await assert_signal(monitor).is_emitted("flag_changed", ["signal.test", true])
 	mgr.free()
 
 
@@ -133,7 +133,7 @@ func test_flag_changed_signal_emitted_on_clear_flag() -> void:
 	# Act
 	mgr.clear_flag("signal.clear.test")
 	# Assert: flag_changed emitted with null value on clear
-	assert_signal(monitor).is_emitted("flag_changed", ["signal.clear.test", null])
+	await assert_signal(monitor).is_emitted("flag_changed", ["signal.clear.test", null])
 	mgr.free()
 
 
@@ -181,14 +181,14 @@ func test_act_show_completed_writes_flags_on_enter() -> void:
 	mgr.free()
 
 
-func test_act_advanced_signal_emitted_on_act_show_completed() -> void:
+func test_act_boundary_entered_emitted_on_act_show_completed() -> void:
 	# Arrange
 	var mgr := _make_manager()
 	var monitor := monitor_signals(mgr)
 	# Act
 	mgr.act_show_completed()
-	# Assert: act_advanced emitted with old=1, new=2
-	assert_signal(monitor).is_emitted("act_advanced", [1, 2])
+	# Assert: act_boundary_entered emitted with the new act (2)
+	await assert_signal(monitor).is_emitted("act_boundary_entered", [2])
 	mgr.free()
 
 

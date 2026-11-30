@@ -72,7 +72,7 @@ This epic is complete when:
 | # | Story | Type | Status | ADR |
 |---|-------|------|--------|-----|
 | 001 | [world_state Flag API + Act Advancement + Bark Rotation + ActDefinition Resource](story-001-world-state-act-advancement-bark-rotation.md) | Logic | Ready | ADR-0003 |
-| 002 | [Scene Transition Handshake + Serializer Registration + Save/Load Round-Trip](story-002-transition-handshake-and-serializer.md) | Integration | Ready | ADR-0003 + ADR-0002 + ADR-0008 |
+| 002 | [Scene Transition Handshake + Serializer Registration + Save/Load Round-Trip](story-002-transition-handshake-and-serializer.md) | Integration | Complete | ADR-0003 + ADR-0002 + ADR-0008 |
 
 ## Next Step
 

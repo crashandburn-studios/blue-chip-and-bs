@@ -14,18 +14,18 @@ goal: "Dialogue System core logic passes its tests on real session data, the sce
 start: "2026-11-30"
 end: "2026-12-11"
 generated: "2026-11-26"
-updated: "2026-11-26"
+updated: "2026-11-30"
 
 stories:
   - id: "C2-01"
     name: "scene-act-system S002: transition handshake and serializer"
     file: "production/epics/scene-act-system/story-002-transition-handshake-and-serializer.md"
     priority: must-have
-    status: ready-for-dev
+    status: done
     owner: ""
     estimate_days: 0.5
     blocker: ""
-    completed: ""
+    completed: "2026-11-30"
 
   - id: "C2-02"
     name: "Dialogue S001: memory and trust API"

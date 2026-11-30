@@ -22,8 +22,9 @@
 ## before ArtworkCatalog). See Project Settings → Autoloads.
 ##
 ## [b]Story scope:[/b] This file implements TR-ACT-001 through TR-ACT-004
-## and TR-ACT-006 (Story-001). Scene transition logic, save serialization,
-## and bark_triggered signal dispatch are Story-002 scope.
+## and TR-ACT-006 (Story-001) and the transition handshake plus the
+## [code]"scene_act"[/code] save serializer (Story-002, TR-ACT-005/007/008/009).
+## [signal bark_triggered] dispatch is not yet implemented.
 ##
 ## Usage example:
 ##   [codeblock]
@@ -57,8 +58,8 @@ extends Node
 signal scene_transition_requested(scene_path: String)
 
 ## Emitted by [method on_scene_loaded] after the incoming scene calls back.
-## [param location_id] is the [StringName] that was stored in
-## [member _pending_location_id] by [method request_transition].
+## [param location_id] is the value that was stored in
+## [member _pending_location_id] by [method request_transition], converted to [StringName].
 ## Consumed by [code]LocationManager[/code] (ADR-0006).
 ## [b]Story-002 scope[/b] — declared here per ADR-0003.
 signal scene_transition_complete(location_id: StringName)
@@ -68,11 +69,13 @@ signal scene_transition_complete(location_id: StringName)
 ## [b]Story-002 scope[/b] — declared here per ADR-0003.
 signal scene_transition_failed()
 
-## Emitted by [method act_show_completed] after [member _current_act] advances.
-## [param old_act] is the previous act number; [param new_act] is the new act number.
-## When called at act 5, the signal is suppressed (no-op cap — old_act would equal new_act).
+## Emitted synchronously by [method act_show_completed] once [member _current_act]
+## has advanced and the new act's [code]flags_on_enter[/code] are applied.
+## [param act_id] is the new [member _current_act] (ADR-0003, amended 2026-10-22;
+## replaces [code]act_advanced(old_act, new_act)[/code]).
+## When called at act 5, the signal is suppressed (no-op cap — no act was entered).
 ## Consumed by [code]GameCoordinator[/code] and any system tracking act progression.
-signal act_advanced(old_act: int, new_act: int)
+signal act_boundary_entered(act_id: int)
 
 ## Emitted after [method set_flag] or [method clear_flag] mutates [code]_world_state[/code].
 ## [param key] is the affected flag key (always [String]).
@@ -113,10 +116,11 @@ var _bark_rotation: Dictionary[String, int] = {}
 ## Populated from [SceneDefinition.interactables] at startup, or injected by tests.
 var _bark_keys: Dictionary[String, BarkKeyList] = {}
 
-## Pending location [StringName] for the in-flight scene transition.
+## Pending location id for the in-flight scene transition. Always a plain
+## [String] (never [StringName]); [code]""[/code] when no transition is in flight.
 ## Set by [method request_transition]; cleared by [method on_scene_loaded]
-## and [method on_scene_load_failed]. [b]Story-002 scope.[/b]
-var _pending_location_id: StringName = &""
+## and [method on_scene_load_failed].
+var _pending_location_id: String = ""
 
 ## [SceneDefinition] entries keyed by [member SceneDefinition.location_id].
 ## Loaded from [code]assets/data/scenes/[/code] at [method _ready].
@@ -128,7 +132,7 @@ var _scene_definitions: Dictionary[String, SceneDefinition] = {}
 func _ready() -> void:
 	_load_act_definitions()
 	_load_scene_definitions()
-	# TODO(Story-002): SaveSystem.register_serializer("scene_act", _serialize, _deserialize)
+	SaveSystem.register_serializer("scene_act", _serialize, _deserialize)
 
 
 # ── Public Flag API ───────────────────────────────────────────────────────────
@@ -222,11 +226,11 @@ func get_acts_until_departure(_npc_id: String) -> int:
 
 ## Advance [member _current_act] by 1 (capped at 5), then apply
 ## [member ActDefinition.flags_on_enter] for the new act.
-## Emits [signal act_advanced] with the old and new act numbers.
+## Emits [signal act_boundary_entered] with the new act number.
 ##
 ## Called by [code]GameCoordinator[/code] after a show night resolves.
-## Never raises an error when already at act 5 — the increment is silently
-## no-oped and [signal act_advanced] is still emitted with equal old and new values.
+## Never raises an error when already at act 5 — the call is a silent no-op:
+## no flags are re-applied and [signal act_boundary_entered] is not emitted.
 ## [member ActDefinition.flags_on_enter] flags are applied in authored array order.
 ##
 ## Usage example:
@@ -246,7 +250,7 @@ func act_show_completed() -> void:
 	if act_def != null:
 		for assignment: FlagAssignment in act_def.flags_on_enter:
 			set_flag(assignment.key, assignment.value)
-	act_advanced.emit(old_act, _current_act)
+	act_boundary_entered.emit(_current_act)
 
 
 # ── Public Bark API ───────────────────────────────────────────────────────────
@@ -331,51 +335,171 @@ func cleanup_expired_show_flags() -> void:
 		_world_state.erase(key)
 
 
-# ── Scene Transition API (Story-002 stubs) ────────────────────────────────────
+# ── Scene Transition API ──────────────────────────────────────────────────────
 
 ## Authorize a scene transition to [param location_id].
-## Stores [member _pending_location_id] and emits [signal scene_transition_requested]
-## with the scene file path from the matching [SceneDefinition].
-## [code]GameCoordinator[/code] receives the signal and performs save-then-load.
+## Looks up the matching [SceneDefinition], stores [member _pending_location_id]
+## and emits [signal scene_transition_requested] with [member SceneDefinition.scene_file].
+## [code]GameCoordinator[/code] receives the signal and performs save-then-load;
+## this method never swaps scenes itself.
+## An unknown [param location_id] calls [code]push_error()[/code], emits nothing
+## and leaves [member _pending_location_id] unchanged.
 ##
-## [b]TODO(Story-002):[/b] implement request_transition logic.
+## Usage example:
+##   [codeblock]
+##   SceneActManager.request_transition("loft")
+##   [/codeblock]
 func request_transition(location_id: String) -> void:
-	pass  # TODO(Story-002)
+	if not _scene_definitions.has(location_id):
+		push_error("SceneActManager: Unknown location_id: " + location_id)
+		return
+	_pending_location_id = location_id
+	scene_transition_requested.emit(_scene_definitions[location_id].scene_file)
 
 
 ## Called by the incoming scene's [code]_ready()[/code] to complete the
 ## transition handshake. Emits [signal scene_transition_complete] with
-## [member _pending_location_id], then clears it.
+## [member _pending_location_id], then clears it to [code]""[/code].
 ##
-## [b]TODO(Story-002):[/b] implement handshake.
+## Usage example:
+##   [codeblock]
+##   # In the incoming scene's root script:
+##   func _ready() -> void:
+##       SceneActManager.on_scene_loaded()
+##   [/codeblock]
 func on_scene_loaded() -> void:
-	pass  # TODO(Story-002)
+	var location_id: String = _pending_location_id
+	_pending_location_id = ""
+	scene_transition_complete.emit(StringName(location_id))
 
 
 ## Called by [code]GameCoordinator[/code] when scene loading fails.
 ## Emits [signal scene_transition_failed] and clears [member _pending_location_id].
 ##
-## [b]TODO(Story-002):[/b] implement failure handling.
+## Usage example:
+##   [codeblock]
+##   SceneActManager.on_scene_load_failed()
+##   [/codeblock]
 func on_scene_load_failed() -> void:
-	pass  # TODO(Story-002)
+	_pending_location_id = ""
+	scene_transition_failed.emit()
 
 
-# ── Serializer Stubs (Story-002) ──────────────────────────────────────────────
+# ── Serializer ────────────────────────────────────────────────────────────────
 
-## Serialize [code]world_state[/code], [member _current_act], and bark rotation
-## cursors for [code]SaveSystem[/code].
+## Serialize narrative state for [code]SaveSystem[/code] (registered as
+## [code]"scene_act"[/code]). Returns a payload with [code]world_state[/code],
+## [code]current_act[/code] and [code]bark_cursors[/code]. [code]world_state[/code]
+## values must be JSON primitives (bool, int, float, String).
 ##
-## [b]TODO(Story-002):[/b] implement full serialization.
+## Usage example:
+##   [codeblock]
+##   var payload: Dictionary = SceneActManager._serialize()
+##   [/codeblock]
 func _serialize() -> Dictionary:
-	return {}  # TODO(Story-002)
+	return {
+		"world_state": _world_state.duplicate(),
+		"current_act": _current_act,
+		"bark_cursors": _bark_rotation.duplicate(),
+	}
 
 
-## Restore [code]world_state[/code], [member _current_act], and bark rotation
-## cursors from [param _data] loaded by [code]SaveSystem[/code].
+## Restore narrative state from [param data] loaded by [code]SaveSystem[/code].
+## [b]Contract:[/b] a malformed payload is rejected whole — [code]push_warning[/code]
+## and return, with [member _current_act], [member _world_state] and
+## [member _bark_rotation] all left unchanged. Malformed means: [code]current_act[/code]
+## absent or not an int / finite integral float, or a present [code]world_state[/code] /
+## [code]bark_cursors[/code] that is not a [Dictionary]. An absent
+## [code]world_state[/code] or [code]bark_cursors[/code] (older saves) restores as empty
+## with a warning.
+## Per-entry problems do not reject the payload: an out-of-range [code]current_act[/code]
+## is clamped to 1-5, and non-String keys, unknown bark pair keys and non-numeric cursors
+## are skipped, each with a warning; negative cursors clamp to 0.
+## JSON parses every number as float, so integral floats are cast back to [int].
+## Does not call [method cleanup_expired_show_flags]; [code]GameCoordinator[/code] does.
 ##
-## [b]TODO(Story-002):[/b] implement full deserialization.
-func _deserialize(_data: Dictionary) -> void:
-	pass  # TODO(Story-002)
+## Usage example:
+##   [codeblock]
+##   SceneActManager._deserialize(payload)
+##   SceneActManager.cleanup_expired_show_flags()
+##   [/codeblock]
+func _deserialize(data: Dictionary) -> void:
+	var problem: String = _validate_payload(data)
+	if problem != "":
+		push_warning("SceneActManager: malformed save payload (%s), nothing restored" % problem)
+		return
+	var saved_act: int = int(data["current_act"])
+	var act: int = clampi(saved_act, 1, 5)
+	if act != saved_act:
+		push_warning("SceneActManager: saved current_act %d out of range, clamped to %d" % [saved_act, act])
+	# Build into locals, then assign together: the restore is all-or-nothing.
+	var flags: Dictionary[String, Variant] = _restore_flags(_section_or_empty(data, "world_state"))
+	var cursors: Dictionary[String, int] = _restore_cursors(_section_or_empty(data, "bark_cursors"))
+	_current_act = act
+	_world_state = flags
+	_bark_rotation = cursors
+
+
+## Return a description of the first structural problem in [param data], or
+## [code]""[/code] when the payload is well-formed. Never mutates state.
+## [code]current_act[/code] must be present and an int or a finite integral float;
+## [code]world_state[/code] and [code]bark_cursors[/code], when present, must be [Dictionary].
+func _validate_payload(data: Dictionary) -> String:
+	if not data.has("current_act"):
+		return "current_act missing"
+	var act: Variant = data["current_act"]
+	if not (act is int or (act is float and is_finite(act) and act == floorf(act))):
+		return "current_act is not an integer"
+	for section: String in ["world_state", "bark_cursors"]:
+		if data.has(section) and not (data[section] is Dictionary):
+			return "%s is not a Dictionary" % section
+	return ""
+
+
+## Return [code]data[section][/code] (already validated as a [Dictionary]), or an empty
+## [Dictionary] with a warning when the section is absent (older save format).
+func _section_or_empty(data: Dictionary, section: String) -> Dictionary:
+	if not data.has(section):
+		push_warning("SceneActManager: saved payload has no '%s', restoring empty" % section)
+		return {}
+	return data[section]
+
+
+## Build a [code]world_state[/code] copy from [param saved]. Non-String keys are skipped
+## with a warning. JSON has no int type (3 becomes 3.0 after a SaveSystem round trip), so
+## only exactly-integral, finite floats with [code]absf(v) < 9.0e15[/code] (the exactly
+## representable range) convert back to [int]; every other float is kept as is.
+func _restore_flags(saved: Dictionary) -> Dictionary[String, Variant]:
+	var flags: Dictionary[String, Variant] = {}
+	for key: Variant in saved:
+		if not (key is String):
+			push_warning("SceneActManager: skipping non-String world_state key '%s'" % str(key))
+			continue
+		var v: Variant = saved[key]
+		if v is float and is_finite(v) and v == floorf(v) and absf(v) < 9.0e15:
+			v = int(v)
+		flags[key as String] = v
+	return flags
+
+
+## Build a bark cursor copy from [param saved]. Skips, each with a warning: non-String
+## keys, pair keys not in the bark catalog, and non-numeric values. Valid cursors are
+## clamped to >= 0 so a corrupt negative value cannot index from the end of the bark array.
+func _restore_cursors(saved: Dictionary) -> Dictionary[String, int]:
+	var cursors: Dictionary[String, int] = {}
+	for pair_key: Variant in saved:
+		if not (pair_key is String):
+			push_warning("SceneActManager: skipping non-String bark cursor key '%s'" % str(pair_key))
+			continue
+		if not _bark_keys.has(pair_key):
+			push_warning("SceneActManager: skipping bark cursor for unknown '%s'" % pair_key)
+			continue
+		var cursor: Variant = saved[pair_key]
+		if not (cursor is int or cursor is float):
+			push_warning("SceneActManager: skipping non-numeric bark cursor for '%s'" % pair_key)
+			continue
+		cursors[pair_key as String] = maxi(0, int(cursor))
+	return cursors
 
 
 # ── Private — Loaders ─────────────────────────────────────────────────────────
