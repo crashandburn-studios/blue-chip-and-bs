@@ -6,6 +6,8 @@
 
 <p align="center">
   <em>Curate taste. Cut through noise. Make it legendary.</em>
+  <br />
+  A game by <strong>Crash and Burn Studios</strong>
 </p>
 
 A story-driven point-and-click adventure with a light sim layer. You play a scrappy,
@@ -64,7 +66,16 @@ and QA, configured in `.claude/` and `project.yaml`. Its own README is kept in
 [`docs/template-readme.md`](docs/template-readme.md), and `UPGRADING.md` explains how
 to sync template updates.
 
+## Credits
+
+**Blue Chip and Bullsh*t** is created by **Crash and Burn Studios**.
+
+Thank you to [**Donchitos**](https://github.com/Donchitos) for
+[Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios), the
+open-source studio framework this project is built on and keeps in sync with.
+
 ## License
 
-The `LICENSE` file is the studio framework's MIT license. The game's own licensing is
-still to be decided.
+[MIT](LICENSE). Copyright (c) 2026 Crash and Burn Studios for the game, its design and
+its code; the studio framework in `.claude/` and its documentation remain
+Copyright (c) 2026 Donchitos under the same license.
