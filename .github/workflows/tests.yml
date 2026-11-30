@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
 
+# The gdUnit4 action publishes results as a check run (dorny/test-reporter), which
+# needs `checks: write`; a private org repo's default token is read-only.
+permissions:
+  contents: read
+  checks: write
+
 jobs:
   test:
     name: Run GdUnit4 Tests
